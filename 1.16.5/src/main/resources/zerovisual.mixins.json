@@ -1,0 +1,15 @@
+{
+	"required": true,
+	"minVersion": "0.8",
+	"package": "com.zerovisual.mixins16",
+	"compatibilityLevel": "JAVA_8",
+	"client": [
+		"BipedEntityModelMixin",
+		"KeyboardMixin",
+		"NoWeatherMixin",
+		"TitleScreenMixin"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	}
+}

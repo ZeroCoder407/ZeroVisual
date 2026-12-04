@@ -55,6 +55,8 @@ const PROVIDERS = {
 		track: jamendoTrack,
 	},
 	openverse: {
+		// the anonymous limit is shared by the whole Cloudflare network and is usually used up: only with an app
+		ready: (env) => env.OPENVERSE_CLIENT_ID && env.OPENVERSE_CLIENT_SECRET,
 		search: openverseSearch,
 		popular: false,
 		track: openverseTrack,
@@ -120,6 +122,7 @@ function ready(env, svc) {
 /** One service's answer, cached on its own: a mixed search must not spend the YouTube quota on every new mix. */
 async function cachedSearch(env, svc, q, region) {
 	const p = PROVIDERS[svc];
+	if (!ready(env, svc)) throw new Error("not_configured");
 	const key = new Request(`https://cache.zerovisual/v5/one/${svc}/${region}/${encodeURIComponent(q.toLowerCase())}`);
 	const cached = await caches.default.match(key);
 	if (cached) return (await cached.json()).tracks;
@@ -174,7 +177,11 @@ function json(body, status = 200, ttl = 0) {
 
 async function getJson(url, init = {}) {
 	const response = await fetch(url, { ...init, headers: { Accept: "application/json", "User-Agent": "ZeroVisual relay", ...(init.headers ?? {}) } });
-	if (!response.ok) throw new Error("upstream");
+	if (!response.ok) {
+		const body = await response.clone().text().catch(() => "");
+		console.error("upstream", response.status, new URL(url).host + new URL(url).pathname, body.slice(0, 180).replace(/\s+/g, " "));
+		throw new Error("upstream");
+	}
 	return response.json();
 }
 
@@ -259,6 +266,14 @@ function unescapeHtml(s) {
 // --- Audius: free full tracks; gated (paid or follower-only) tracks are left out ---
 
 const AUDIUS = "https://api.audius.co/v1";
+/** api.audius.co answers Cloudflare Workers with a challenge page; a browser-like request may pass it. */
+const AUDIUS_HEADERS = {
+	"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+	Origin: "https://audius.co",
+	Referer: "https://audius.co/",
+};
+/** A 403 is remembered: no point in asking again on every search for an hour. */
+let audiusBlockedUntil = 0;
 
 function audiusQuery(env, extra) {
 	const params = new URLSearchParams({ app_name: APP, ...extra });
@@ -266,13 +281,28 @@ function audiusQuery(env, extra) {
 	return params;
 }
 
+async function audiusGet(env, path, extra) {
+	if (Date.now() < audiusBlockedUntil) return { data: [] };
+	const response = await fetch(`${AUDIUS}${path}?${audiusQuery(env, extra)}`, { headers: { Accept: "application/json", ...AUDIUS_HEADERS } });
+	if (response.status === 403) {
+		audiusBlockedUntil = Date.now() + 3600_000;
+		console.error("audius blocked", path);
+		return { data: [] };
+	}
+	if (!response.ok) {
+		console.error("audius", response.status, path);
+		throw new Error("upstream");
+	}
+	return response.json();
+}
+
 async function audiusList(env, path, extra) {
-	const body = await getJson(`${AUDIUS}${path}?${audiusQuery(env, extra)}`);
+	const body = await audiusGet(env, path, extra);
 	return (body.data ?? []).map((t) => audiusTrackOf(env, t));
 }
 
 async function audiusTrack(env, id) {
-	const body = await getJson(`${AUDIUS}/tracks/${id}?${audiusQuery(env, {})}`);
+	const body = await audiusGet(env, `/tracks/${id}`, {});
 	return [audiusTrackOf(env, body.data)];
 }
 

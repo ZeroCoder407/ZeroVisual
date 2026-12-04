@@ -2,6 +2,7 @@
 // players in the same room, and answers music searches (see music.js).
 // A room is a hash of the server address. Nothing is stored: when the last player leaves, the room is gone.
 import { handleMusic, SERVICES, TRACK_ID } from "./music.js";
+import { handleAi } from "./ai.js";
 import { LINK, PlayerLink } from "./link.js";
 import { playerPage } from "./player.js";
 
@@ -18,6 +19,7 @@ export default {
 	async fetch(request, env, ctx) {
 		const url = new URL(request.url);
 		if (url.pathname.startsWith("/music/")) return handleMusic(request, env, ctx);
+		if (url.pathname === "/ai/advice") return handleAi(request, env, ctx);
 		if (url.pathname === "/player") return playerPage();
 		const link = url.pathname.match(/^\/link\/([^/]+)$/);
 		if (link) {
@@ -45,12 +47,13 @@ export class EmoteRoom {
 		const pair = new WebSocketPair();
 		// hibernation: an idle room costs nothing, and the player id stays with the socket
 		this.state.acceptWebSocket(pair[1]);
-		pair[1].serializeAttachment({ uuid, emote: null, music: null, minute: 0, count: 0 });
-		// the newcomer sees who is already dancing and what the others listen to
+		pair[1].serializeAttachment({ uuid, emote: null, music: null, look: null, minute: 0, count: 0 });
+		// the newcomer sees who is already dancing, what the others listen to and their cosmetics
 		for (const other of sockets) {
 			const info = other.deserializeAttachment();
 			if (info?.emote) pair[1].send(JSON.stringify({ t: "play", uuid: info.uuid, id: info.emote }));
 			if (info?.music) pair[1].send(JSON.stringify(musicMessage(info)));
+			if (info?.look) pair[1].send(JSON.stringify({ t: "look", uuid: info.uuid, cos: info.look }));
 		}
 		return new Response(null, { status: 101, webSocket: pair[0] });
 	}
@@ -95,6 +98,10 @@ export class EmoteRoom {
 				info.music = null;
 			}
 			this.broadcast(socket, musicMessage(info));
+		} else if (message.t === "look") {
+			// which of the player's cosmetics are on: the same short object to everybody, no other data
+			info.look = lookOf(message.cos);
+			this.broadcast(socket, { t: "look", uuid: info.uuid, cos: info.look });
 		}
 		socket.serializeAttachment(info);
 	}
@@ -103,6 +110,7 @@ export class EmoteRoom {
 		const info = socket.deserializeAttachment();
 		if (info?.emote) this.broadcast(socket, { t: "stop", uuid: info.uuid });
 		if (info?.music) this.broadcast(socket, { t: "music", uuid: info.uuid });
+		if (info?.look) this.broadcast(socket, { t: "look", uuid: info.uuid });
 	}
 
 	webSocketError(socket) {
@@ -130,4 +138,20 @@ function musicMessage(info) {
 	const out = { t: "music", uuid: info.uuid, svc: m.svc, id: m.id, pos, paused: m.paused };
 	if (m.svc === "system") Object.assign(out, { title: m.title, artist: m.artist, app: m.app });
 	return out;
+}
+
+/** Only the known cosmetics and their ranges: an unknown or broken object clears the look. */
+function lookOf(cos) {
+	if (!cos || typeof cos !== "object") return null;
+	// the game sends the colour as a signed 32-bit int: back to the unsigned ARGB it is
+	const color = (v) => (Number.isInteger(v) ? (v | 0) >>> 0 : 0);
+	const index = (v) => (Number.isInteger(v) ? Math.max(0, Math.min(9, v)) : 0);
+	return {
+		h: cos.h === true,
+		hc: color(cos.hc),
+		w: cos.w === true,
+		ws: index(cos.ws),
+		c: cos.c === true,
+		a: color(cos.a),
+	};
 }

@@ -75,6 +75,7 @@ public class ModuleManager {
 		add(new com.zerovisual.module.impl.hud.Minimap());
 		add(new com.zerovisual.module.impl.hud.LowHealth());
 		add(new com.zerovisual.module.impl.hud.NowPlaying());
+		add(new com.zerovisual.module.impl.hud.FightHelper());
 
 		// Utilities
 		add(new ClickGui());

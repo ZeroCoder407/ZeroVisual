@@ -20,6 +20,11 @@ new_sqlite_classes = ["PlayerLink"]
 
 # Music search (src/music.js). Both are public identifiers (they are visible in every request), so they live here;
 # the secrets of the two apps are not used.
+[ai]
+binding = "AI"
+
 [vars]
+# After creating the gateway in the dashboard (AI -> AI Gateway) uncomment the line:
+# AI_BASE = "https://gateway.ai.cloudflare.com/v1/49846fb365576b1e342d3c6335ae14a1/default/groq"
 JAMENDO_CLIENT_ID = "cc3b86c8"
 AUDIUS_API_KEY = "39d020bc60958e402e44f5affccad86823d516a0"

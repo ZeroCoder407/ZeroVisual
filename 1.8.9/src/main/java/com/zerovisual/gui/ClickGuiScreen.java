@@ -38,6 +38,8 @@ public class ClickGuiScreen extends ZvScreen {
 	private String search = "";
 	private boolean searchFocused;
 	private float scale = 1f;
+	private int perRow = 1;
+	private float rowStep = 300;
 
 	public ClickGuiScreen(net.minecraft.client.gui.GuiScreen parent) {
 		this.parent = parent;
@@ -48,10 +50,11 @@ public class ClickGuiScreen extends ZvScreen {
 		panels.clear();
 		Category[] categories = Category.values();
 		// as many panels per row as fit, the rest go to a second row
-		int perRow = Math.max(1, Math.min(categories.length, (int) ((width - 12 + GAP) / (Panel.WIDTH + GAP))));
+		perRow = Math.max(1, Math.min(categories.length, (int) ((width - 12 + GAP) / (Panel.WIDTH + GAP))));
 		float total = perRow * Panel.WIDTH + (perRow - 1) * GAP;
 		float startX = (width - total) / 2f;
-		float rowStep = Math.max(120, (height - 60) / 2f);
+		int rows = (categories.length + perRow - 1) / perRow;
+		rowStep = rows <= 1 ? height : Math.max(120, (height - 60) / (float) rows);
 		// After a resize (or with an old layout) a panel may be off screen: then lay all panels out again,
 		// clamping them one by one would stack them on top of each other.
 		boolean offScreen = false;
@@ -99,7 +102,11 @@ public class ClickGuiScreen extends ZvScreen {
 		ctx.getMatrices().translate(-width / 2f, -height / 2f, 0);
 		Render2D.setAlpha(eased);
 
-		for (Panel panel : panels) panel.render(ctx, mx, my, search, height);
+		for (int i = 0; i < panels.size(); i++) {
+			// each row gets its own vertical budget: in a small window a panel no longer grows into the next row
+			float bottom = 36 + (i / perRow) * rowStep + rowStep - 8;
+			panels.get(i).render(ctx, mx, my, search, bottom);
+		}
 		renderSearch(ctx, mx, my);
 		renderDescription(ctx, mx, my);
 

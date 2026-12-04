@@ -83,6 +83,7 @@ public final class EmoteSync {
 		connecting = true;
 		// the room sends everybody's current track again as soon as it accepts the connection
 		com.zerovisual.music.MusicRoom.clearOthers();
+		Looks.clearOthers();
 		final String target = room;
 		final UUID player = self;
 		Thread thread = new Thread(() -> {
@@ -142,6 +143,8 @@ public final class EmoteSync {
 			EmoteManager.stop(player);
 		} else if ("music".equals(type)) {
 			com.zerovisual.music.MusicRoom.receive(player, message);
+		} else if ("look".equals(type)) {
+			Looks.receive(player, message);
 		}
 	}
 

@@ -175,6 +175,7 @@ public class ZeroVisualClient implements ClientModInitializer {
 			Wings wings = modules.get(Wings.class);
 			if (wings.isEnabled()) wings.render(context);
 			// name tags and waypoints last: they are drawn on top
+			com.zerovisual.render.Badges.render(context);
 			Nametags nametags = modules.get(Nametags.class);
 			if (nametags.isEnabled()) nametags.render(context);
 			Waypoints waypointsModule = modules.get(Waypoints.class);

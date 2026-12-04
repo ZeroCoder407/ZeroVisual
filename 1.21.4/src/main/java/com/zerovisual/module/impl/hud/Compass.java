@@ -26,8 +26,8 @@ public class Compass extends HudModule {
 
 	@Override
 	protected float[] defaultPosition(float screenW, float screenH, float w, float h) {
-		// top center, below the boss bar area
-		return new float[]{screenW / 2f - w / 2, 22};
+		// top right: the left column holds the info and effect cards
+		return new float[]{screenW - w - 6, 22};
 	}
 
 	@Override

@@ -1,0 +1,32 @@
+{
+	"schemaVersion": 1,
+	"id": "zerovisual",
+	"version": "${version}",
+	"name": "ZeroVisual",
+	"description": "Free and open-source legit visual client: HUD, visuals and QoL. No cheats. Official builds only from github.com/ZeroCoder407/ZeroVisual; modified versions may not use the ZeroVisual name or logo.",
+	"authors": [
+		"ZeroCoder407"
+	],
+	"contact": {
+		"homepage": "https://github.com/ZeroCoder407/ZeroVisual",
+		"sources": "https://github.com/ZeroCoder407/ZeroVisual",
+		"issues": "https://github.com/ZeroCoder407/ZeroVisual/issues"
+	},
+	"license": "GPL-3.0-only",
+	"icon": "assets/zerovisual/icon.png",
+	"environment": "client",
+	"mixins": [
+		"zerovisual.mixins.json"
+	],
+	"entrypoints": {
+		"client": [
+			"com.zerovisual.ZeroVisualClient"
+		]
+	},
+	"depends": {
+		"fabricloader": ">=0.11.3",
+		"minecraft": "~1.16.5",
+		"java": ">=17",
+		"fabric": "*"
+	}
+}

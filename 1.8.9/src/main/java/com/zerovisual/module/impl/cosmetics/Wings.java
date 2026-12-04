@@ -3,6 +3,7 @@ package com.zerovisual.module.impl.cosmetics;
 import net.minecraft.client.renderer.GlStateManager;
 import com.zerovisual.render.Mesh;
 import com.zerovisual.emote.EmoteAnchor;
+import com.zerovisual.emote.Looks;
 import com.zerovisual.fx.Shapes;
 import com.zerovisual.gui.Theme;
 import com.zerovisual.module.Category;
@@ -30,10 +31,19 @@ public class Wings extends Module implements com.zerovisual.ZeroVisualClient.Wor
 	public final ModeSetting style = add(new ModeSetting("Style", "Angel", "Angel", "Dragon"));
 	public final NumberSetting size = add(new NumberSetting("Size", 0.7, 0.4, 1.2, 0.05));
 	public final NumberSetting flapSpeed = add(new NumberSetting("Flap speed", 1, 0.2, 3, 0.1));
-	public final BooleanSetting others = add(new BooleanSetting("Other players", false));
+	public final BooleanSetting others = add(new BooleanSetting("Other players", true));
 
 	public Wings() {
 		super("Wings", "Wings on your back (third-person view)", Category.COSMETICS);
+	}
+
+	/** 0 = Angel, 1 = Dragon; also travels to other players. */
+	public int styleIndex() {
+		return style.is("Dragon") ? 1 : 0;
+	}
+
+	private static String styleOf(int index) {
+		return index == 1 ? "Dragon" : "Angel";
 	}
 
 	@Override
@@ -53,15 +63,29 @@ public class Wings extends Module implements com.zerovisual.ZeroVisualClient.Wor
 			AbstractClientPlayer player = (AbstractClientPlayer) entry;
 			boolean self = player == mc.thePlayer;
 			if (self && !context.camera().isThirdPerson()) continue;
-			if (!self && !others.get()) continue;
+			String styleName;
+			int accent, light;
+			if (self) {
+				styleName = style.get();
+				accent = Theme.accent();
+				light = Theme.accentLight();
+			} else {
+				if (!others.get()) continue;
+				Looks.Look look = Looks.of(player.getUniqueID());
+				if (look == null || !look.wings()) continue;
+				styleName = styleOf(look.wingStyle());
+				accent = look.accent() >>> 24 == 0 ? Theme.accent() : look.accent();
+				light = ColorUtil.brighten(accent, 1.35f);
+			}
 			if (player.isInvisible()) continue;
 
 			Vec3d pos = Vec3d.lerpedPos(player, tickDelta);
 			float bodyYaw = com.zerovisual.util.Mth.lerpAngle(tickDelta, player.prevRenderYawOffset, player.renderYawOffset);
 			// faster flapping while moving
 			double speed = Vec3d.velocity(player).horizontalLength();
-			float beat = style.is("Dragon") ? 0.6f : 1f;
-			float flap = (float) Math.sin(time * flapSpeed.getFloat() * beat * (2.2 + speed * 8)) * (style.is("Dragon") ? 26f : 18f) + 22f;
+			boolean dragon = "Dragon".equals(styleName);
+			float beat = dragon ? 0.6f : 1f;
+			float flap = (float) Math.sin(time * flapSpeed.getFloat() * beat * (2.2 + speed * 8)) * (dragon ? 26f : 18f) + 22f;
 			float back = player.isSneaking() ? 0.35f : 0.18f;
 			float height = player.height * (player.isSneaking() ? 0.7f : 0.74f);
 
@@ -69,8 +93,8 @@ public class Wings extends Module implements com.zerovisual.ZeroVisualClient.Wor
 				.translate((float) (pos.x - cam.x), (float) (pos.y - cam.y), (float) (pos.z - cam.z))
 				.mul(EmoteAnchor.chest(player.getUniqueID(), bodyYaw, height))
 				.translate(0, 0, -back);
-			drawWing(base, 1, flap);
-			drawWing(base, -1, flap);
+			drawWing(base, 1, flap, dragon, accent, light);
+			drawWing(base, -1, flap, dragon, accent, light);
 		}
 
 		GlStateManager.enableCull();
@@ -79,7 +103,7 @@ public class Wings extends Module implements com.zerovisual.ZeroVisualClient.Wor
 	}
 
 	/** @param side 1 = right wing, -1 = left wing */
-	private void drawWing(Matrix4f base, int side, float flapDegrees) {
+	private void drawWing(Matrix4f base, int side, float flapDegrees, boolean dragonStyle, int accent, int light) {
 		float s = size.getFloat();
 		// hinge near the spine, the wing tips swing backwards (-z, away from the body) around the vertical axis
 		Matrix4f m = new Matrix4f(base)
@@ -87,10 +111,7 @@ public class Wings extends Module implements com.zerovisual.ZeroVisualClient.Wor
 			.rotateY((float) Math.toRadians(side * flapDegrees))
 			.scale(side * s, s, s);
 
-		int accent = Theme.accent();
-		int light = Theme.accentLight();
-
-		if (style.is("Dragon")) {
+		if (dragonStyle) {
 			Matrix4f dragon = new Matrix4f(m).scale(1.3f);
 			int membrane = ColorUtil.withAlpha(ColorUtil.lerp(accent, 0xFF000000, 0.45f), 0.82f);
 			int shade = ColorUtil.withAlpha(ColorUtil.lerp(accent, 0xFF000000, 0.7f), 0.92f);

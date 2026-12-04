@@ -158,6 +158,7 @@ public class ZeroVisualClient implements ClientModInitializer {
 		});
 
 		WorldRenderEvents.END.register(context -> {
+			com.zerovisual.render.Badges.render(context);
 			Nametags nametags = modules.get(Nametags.class);
 			if (nametags.isEnabled()) nametags.render(context);
 			Waypoints waypointsModule = modules.get(Waypoints.class);

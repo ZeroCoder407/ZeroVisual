@@ -1,0 +1,116 @@
+plugins {
+	id 'fabric-loom' version "${loom_version}"
+}
+
+version = "${project.mod_version}+${project.minecraft_version}"
+group = project.maven_group
+
+base {
+	archivesName = project.archives_base_name
+}
+
+repositories {
+	mavenCentral()
+}
+
+dependencies {
+	minecraft "com.mojang:minecraft:${project.minecraft_version}"
+	mappings "net.fabricmc:yarn:${project.yarn_mappings}:v2"
+	modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
+	modImplementation("net.fabricmc.fabric-api:fabric-api:${project.fabric_version}") {
+		exclude group: "net.fabricmc", module: "fabric-loader"
+	}
+
+	// JOML is not part of 1.16.5: the effects use it for their matrices
+	implementation "org.joml:joml:1.10.5"
+	include "org.joml:joml:1.10.5"
+
+	implementation "fr.delthas:javamp3:1.0.1"
+	include "fr.delthas:javamp3:1.0.1"
+	include "org.joml:joml:1.10.5"
+}
+
+processResources {
+	inputs.property 'version', project.version
+	inputs.property 'minecraft_version', project.minecraft_version
+	inputs.property 'loader_version', project.loader_version
+	filteringCharset = 'UTF-8'
+
+	filesMatching('fabric.mod.json') {
+		expand 'version': project.version,
+			'minecraft_version': project.minecraft_version,
+			'loader_version': project.loader_version
+	}
+}
+
+tasks.withType(JavaCompile).configureEach {
+	it.options.encoding = 'UTF-8'
+	it.options.release = 17
+	it.options.compilerArgs << '-Xmaxerrs' << '2000'
+}
+
+java {
+	withSourcesJar()
+	sourceCompatibility = JavaVersion.VERSION_17
+	targetCompatibility = JavaVersion.VERSION_17
+}
+
+jar {
+	from('../LICENSE') {
+		rename { "${it}_${project.base.archivesName.get()}" }
+	}
+}
+
+// The 1.16.5 port is staged: music, mixins, screens and the heavy world effects are ported separately.
+// Their sources stay in place, the build compiles the core first.
+sourceSets {
+	main {
+		java {
+			exclude 'com/zerovisual/mixin/**'
+			exclude 'com/zerovisual/pwf/**'
+			exclude 'com/zerovisual/pets/**'
+			exclude 'com/zerovisual/killfx/**'
+			exclude 'com/zerovisual/account/**'
+			exclude 'com/zerovisual/waypoint/**'
+			exclude 'com/zerovisual/util/DevScreenshots.java'
+			exclude 'com/zerovisual/util/TtfFont.java'
+			exclude 'com/zerovisual/util/EmoteRig.java'
+			exclude 'com/zerovisual/gui/ButtonStyle.java'
+			exclude 'com/zerovisual/module/impl/hud/Cooldowns.java'
+			exclude 'com/zerovisual/module/impl/hud/TotemCounter.java'
+			exclude 'com/zerovisual/module/impl/utilities/AutoSprint.java'
+			exclude 'com/zerovisual/module/impl/utilities/AutoTool.java'
+			exclude 'com/zerovisual/util/TargetTracker.java'
+			exclude 'com/zerovisual/fx/SeasonFx.java'
+			exclude 'com/zerovisual/util/EmoteRigHolder.java'
+			exclude 'com/zerovisual/util/EmoteState.java'
+			exclude 'com/zerovisual/module/impl/hud/TargetHud.java'
+			exclude 'com/zerovisual/module/impl/utilities/AutoReconnect.java'
+			exclude 'com/zerovisual/emote/EmoteSync.java'
+			exclude 'com/zerovisual/module/impl/cosmetics/Cape.java'
+			exclude 'com/zerovisual/module/impl/cosmetics/FireFlies.java'
+			exclude 'com/zerovisual/module/impl/cosmetics/HitParticles.java'
+			exclude 'com/zerovisual/module/impl/cosmetics/HitSound.java'
+			exclude 'com/zerovisual/module/impl/cosmetics/KillEffect.java'
+			exclude 'com/zerovisual/module/impl/cosmetics/Pet.java'
+			exclude 'com/zerovisual/module/impl/cosmetics/TotemPop.java'
+			exclude 'com/zerovisual/module/impl/cosmetics/Trails.java'
+			exclude 'com/zerovisual/module/impl/hud/ChatHeads.java'
+			exclude 'com/zerovisual/module/impl/hud/ChatTweaks.java'
+			exclude 'com/zerovisual/module/impl/hud/Compass.java'
+			exclude 'com/zerovisual/module/impl/hud/Minimap.java'
+			exclude 'com/zerovisual/module/impl/hud/PlayerView.java'
+			exclude 'com/zerovisual/module/impl/performance/**'
+			exclude 'com/zerovisual/module/impl/utilities/Waypoints.java'
+			exclude 'com/zerovisual/module/impl/utilities/PlayWithFriends.java'
+			exclude 'com/zerovisual/module/impl/visuals/**'
+			exclude 'com/zerovisual/gui/AccountButton.java'
+			exclude 'com/zerovisual/gui/AccountScreen.java'
+			exclude 'com/zerovisual/gui/Profile*.java'
+			exclude 'com/zerovisual/gui/PwfScreen.java'
+			exclude 'com/zerovisual/gui/WaypointsScreen.java'
+			exclude 'com/zerovisual/render/SpaceTextures.java'
+			exclude 'com/zerovisual/render/StarShape.java'
+		}
+	}
+}

@@ -1,6 +1,7 @@
 package com.zerovisual.module.impl.visuals;
 
 import com.zerovisual.emote.EmoteAnchor;
+import com.zerovisual.emote.Looks;
 import com.zerovisual.gui.Theme;
 import com.zerovisual.module.Category;
 import com.zerovisual.module.Module;
@@ -21,7 +22,7 @@ public class ChinaHat extends Module {
 
 	public final NumberSetting radius = add(new NumberSetting("Radius", 0.6, 0.3, 1, 0.05));
 	public final NumberSetting height = add(new NumberSetting("Height", 0.3, 0.1, 0.6, 0.05));
-	public final BooleanSetting others = add(new BooleanSetting("Other players", false));
+	public final BooleanSetting others = add(new BooleanSetting("Other players", true));
 
 	public ChinaHat() {
 		super("ChinaHat", "Cone hat above your head (third-person view)", Category.COSMETICS);
@@ -35,14 +36,24 @@ public class ChinaHat extends Module {
 		for (AbstractClientPlayer player : mc.level.players()) {
 			boolean self = player == mc.player;
 			if (self && !context.camera().isDetached()) continue;
-			if (!self && !others.get()) continue;
+			int accent, light;
+			if (self) {
+				accent = Theme.accent();
+				light = Theme.accentLight();
+			} else {
+				if (!others.get()) continue;
+				Looks.Look look = Looks.of(player.getUUID());
+				if (look == null || !look.hat()) continue;
+				accent = look.accent() >>> 24 == 0 ? Theme.accent() : look.accent();
+				light = ColorUtil.brighten(accent, 1.35f);
+			}
 			if (player.isInvisible()) continue;
-			drawHat(player, tickDelta, cam);
+			drawHat(player, tickDelta, cam, accent, light);
 		}
 
 	}
 
-	private void drawHat(AbstractClientPlayer player, float tickDelta, Vec3 cam) {
+	private void drawHat(AbstractClientPlayer player, float tickDelta, Vec3 cam, int accent, int light) {
 		Vec3 pos = player.getPosition(tickDelta);
 		float yaw = Mth.rotLerp(tickDelta, player.yHeadRotO, player.yHeadRot);
 		float bodyYaw = Mth.rotLerp(tickDelta, player.yBodyRotO, player.yBodyRot);
@@ -52,8 +63,6 @@ public class ChinaHat extends Module {
 
 		float r = radius.getFloat();
 		float h = height.getFloat();
-		int accent = Theme.accent();
-		int light = Theme.accentLight();
 
 		int tip = ColorUtil.withAlpha(light, 0.75f);
 		WorldRender.geometry(ZvPipelines.WORLD_COLOR_TYPE, buffer -> {

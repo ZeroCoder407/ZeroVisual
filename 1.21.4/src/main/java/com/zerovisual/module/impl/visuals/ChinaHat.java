@@ -2,6 +2,7 @@ package com.zerovisual.module.impl.visuals;
 
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.zerovisual.emote.EmoteAnchor;
+import com.zerovisual.emote.Looks;
 import com.zerovisual.gui.Theme;
 import com.zerovisual.module.Category;
 import com.zerovisual.module.Module;
@@ -26,7 +27,7 @@ public class ChinaHat extends Module {
 
 	public final NumberSetting radius = add(new NumberSetting("Radius", 0.6, 0.3, 1, 0.05));
 	public final NumberSetting height = add(new NumberSetting("Height", 0.3, 0.1, 0.6, 0.05));
-	public final BooleanSetting others = add(new BooleanSetting("Other players", false));
+	public final BooleanSetting others = add(new BooleanSetting("Other players", true));
 
 	public ChinaHat() {
 		super("ChinaHat", "Cone hat above your head (third-person view)", Category.COSMETICS);
@@ -47,9 +48,19 @@ public class ChinaHat extends Module {
 		for (AbstractClientPlayerEntity player : mc.world.getPlayers()) {
 			boolean self = player == mc.player;
 			if (self && !context.camera().isThirdPerson()) continue;
-			if (!self && !others.get()) continue;
+			int accent, light;
+			if (self) {
+				accent = Theme.accent();
+				light = Theme.accentLight();
+			} else {
+				if (!others.get()) continue;
+				Looks.Look look = Looks.of(player.getUuid());
+				if (look == null || !look.hat()) continue;
+				accent = look.accent() >>> 24 == 0 ? Theme.accent() : look.accent();
+				light = ColorUtil.brighten(accent, 1.35f);
+			}
 			if (player.isInvisible()) continue;
-			drawHat(player, tickDelta, cam);
+			drawHat(player, tickDelta, cam, accent, light);
 		}
 
 		RenderSystem.enableCull();
@@ -57,7 +68,7 @@ public class ChinaHat extends Module {
 		RenderSystem.disableBlend();
 	}
 
-	private void drawHat(AbstractClientPlayerEntity player, float tickDelta, Vec3d cam) {
+	private void drawHat(AbstractClientPlayerEntity player, float tickDelta, Vec3d cam, int accent, int light) {
 		Vec3d pos = player.getLerpedPos(tickDelta);
 		float yaw = MathHelper.lerpAngleDegrees(tickDelta, player.prevHeadYaw, player.headYaw);
 		float bodyYaw = MathHelper.lerpAngleDegrees(tickDelta, player.prevBodyYaw, player.bodyYaw);
@@ -67,8 +78,6 @@ public class ChinaHat extends Module {
 
 		float r = radius.getFloat();
 		float h = height.getFloat();
-		int accent = Theme.accent();
-		int light = Theme.accentLight();
 
 		BufferBuilder fan = Tessellator.getInstance().begin(VertexFormat.DrawMode.TRIANGLE_FAN, VertexFormats.POSITION_COLOR);
 		fan.vertex(m, 0, h, 0).color(ColorUtil.withAlpha(light, 0.75f));

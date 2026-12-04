@@ -3,6 +3,7 @@ package com.zerovisual.module.impl.visuals;
 import net.minecraft.client.renderer.GlStateManager;
 import com.zerovisual.render.Mesh;
 import com.zerovisual.emote.EmoteAnchor;
+import com.zerovisual.emote.Looks;
 import com.zerovisual.gui.Theme;
 import com.zerovisual.module.Category;
 import com.zerovisual.module.Module;
@@ -21,7 +22,7 @@ public class ChinaHat extends Module implements com.zerovisual.ZeroVisualClient.
 
 	public final NumberSetting radius = add(new NumberSetting("Radius", 0.6, 0.3, 1, 0.05));
 	public final NumberSetting height = add(new NumberSetting("Height", 0.3, 0.1, 0.6, 0.05));
-	public final BooleanSetting others = add(new BooleanSetting("Other players", false));
+	public final BooleanSetting others = add(new BooleanSetting("Other players", true));
 
 	public ChinaHat() {
 		super("ChinaHat", "Cone hat above your head (third-person view)", Category.COSMETICS);
@@ -43,9 +44,19 @@ public class ChinaHat extends Module implements com.zerovisual.ZeroVisualClient.
 			AbstractClientPlayer player = (AbstractClientPlayer) entry;
 			boolean self = player == mc.thePlayer;
 			if (self && !context.camera().isThirdPerson()) continue;
-			if (!self && !others.get()) continue;
+			int accent, light;
+			if (self) {
+				accent = Theme.accent();
+				light = Theme.accentLight();
+			} else {
+				if (!others.get()) continue;
+				Looks.Look look = Looks.of(player.getUniqueID());
+				if (look == null || !look.hat()) continue;
+				accent = look.accent() >>> 24 == 0 ? Theme.accent() : look.accent();
+				light = ColorUtil.brighten(accent, 1.35f);
+			}
 			if (player.isInvisible()) continue;
-			drawHat(player, tickDelta, cam);
+			drawHat(player, tickDelta, cam, accent, light);
 		}
 
 		GlStateManager.enableCull();
@@ -53,7 +64,7 @@ public class ChinaHat extends Module implements com.zerovisual.ZeroVisualClient.
 		GlStateManager.disableBlend();
 	}
 
-	private void drawHat(AbstractClientPlayer player, float tickDelta, Vec3d cam) {
+	private void drawHat(AbstractClientPlayer player, float tickDelta, Vec3d cam, int accent, int light) {
 		Vec3d pos = Vec3d.lerpedPos(player, tickDelta);
 		float yaw = com.zerovisual.util.Mth.lerpAngle(tickDelta, player.prevRotationYawHead, player.rotationYawHead);
 		float bodyYaw = com.zerovisual.util.Mth.lerpAngle(tickDelta, player.prevRenderYawOffset, player.renderYawOffset);
@@ -63,9 +74,6 @@ public class ChinaHat extends Module implements com.zerovisual.ZeroVisualClient.
 
 		float r = radius.getFloat();
 		float h = height.getFloat();
-		int accent = Theme.accent();
-		int light = Theme.accentLight();
-
 		Mesh fan = Mesh.begin(Mesh.TRIANGLE_FAN);
 		fan.vertex(m, 0, h, 0).color(ColorUtil.withAlpha(light, 0.75f));
 		for (int i = 0; i <= SEGMENTS; i++) {

@@ -167,6 +167,11 @@ public class ZeroVisualClient {
 			com.zerovisual.render.WorldRenderContext.end();
 			GlStateManager.popMatrix();
 		}
+		GlStateManager.pushMatrix();
+		com.zerovisual.render.WorldRenderContext.begin();
+		com.zerovisual.render.Badges.render(context);
+		com.zerovisual.render.WorldRenderContext.end();
+		GlStateManager.popMatrix();
 		GlStateManager.color(1, 1, 1, 1);
 	}
 
