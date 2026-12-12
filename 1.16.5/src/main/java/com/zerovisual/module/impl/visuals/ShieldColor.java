@@ -47,7 +47,7 @@ public class ShieldColor extends Module {
 	public void onShieldBreak(Entity entity) {
 		if (entity == mc.player || !(entity instanceof LivingEntity)) return;
 		syncWorld();
-		brokenUntil.put(entity.getId(), entity.getWorld().getTime() + DISABLE_TICKS);
+		brokenUntil.put(entity.getEntityId(), entity.world.getTime() + DISABLE_TICKS);
 	}
 
 	/** ItemModelManagerMixin: overlay coordinates for this stack held by {@code holder}, or -1 to keep vanilla. */
@@ -56,15 +56,15 @@ public class ShieldColor extends Module {
 		boolean broken;
 		if (holder == mc.player) {
 			if (!ownShield.get()) return -1;
-			broken = mc.player.getItemCooldownManager().isCoolingDown(stack);
+			broken = mc.player.getItemCooldownManager().isCoolingDown(stack.getItem());
 		} else {
 			if (!otherShields.get()) return -1;
 			syncWorld();
-			Long until = brokenUntil.get(holder.getId());
-			long now = holder.getWorld().getTime();
+			Long until = brokenUntil.get(holder.getEntityId());
+			long now = holder.world.getTime();
 			// blocking again a bit after the hit: the cooldown is over (or was shorter than an axe's)
 			if (until != null && (now >= until || (holder.isBlocking() && now > until - DISABLE_TICKS + 10))) {
-				brokenUntil.remove(holder.getId());
+				brokenUntil.remove(holder.getEntityId());
 				until = null;
 			}
 			broken = until != null;

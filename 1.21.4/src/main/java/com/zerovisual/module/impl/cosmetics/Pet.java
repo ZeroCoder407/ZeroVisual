@@ -239,32 +239,37 @@ public class Pet extends Module {
 		// legs reach the ground: the lowest outline point is sin(54 deg) * r below the center
 		float centerY = r * 0.81f + hop;
 
+		boolean previousDepthMask = org.lwjgl.opengl.GL11.glGetBoolean(org.lwjgl.opengl.GL11.GL_DEPTH_WRITEMASK);
+		boolean previousCull = org.lwjgl.opengl.GL11.glIsEnabled(org.lwjgl.opengl.GL11.GL_CULL_FACE);
 		RenderSystem.enableDepthTest();
 		RenderSystem.depthMask(true);
 		RenderSystem.disableCull();
+		try {
+			if (type.is("Dragon")) {
+				dragon.render(p, cam, yawNow, running, cycle, size.getFloat());
+				return;
+			}
 
-		if (type.is("Dragon")) {
-			dragon.render(p, cam, yawNow, running, cycle, size.getFloat());
-			return;
+			if (type.is("Mini me")) {
+				drawShadow(p, cam, 0.25f * size.getFloat(), 0);
+				renderMini(p, cam, yawNow, cycle, running, MathHelper.lerp(delta, prevSit, sit), time, delta);
+				return;
+			}
+
+			drawShadow(p, cam, r, hop);
+
+			Matrix4f model = new Matrix4f()
+				.translate((float) (p.x - cam.x), (float) (p.y - cam.y) + centerY, (float) (p.z - cam.z))
+				.rotateY((float) Math.toRadians(-yawNow))
+				.rotateX((float) Math.toRadians(lean))
+				.scale(1 + breathe, 1 - breathe, 1 + breathe);
+			drawBody(model, r, legSwing, running, time);
+		} finally {
+			// the other effects after Pet rely on the depth mask and culling they were given
+			RenderSystem.depthMask(previousDepthMask);
+			if (previousCull) RenderSystem.enableCull();
+			else RenderSystem.disableCull();
 		}
-
-		if (type.is("Mini me")) {
-			drawShadow(p, cam, 0.25f * size.getFloat(), 0);
-			RenderSystem.enableCull();
-			renderMini(p, cam, yawNow, cycle, running, MathHelper.lerp(delta, prevSit, sit), time, delta);
-			return;
-		}
-
-		drawShadow(p, cam, r, hop);
-
-		Matrix4f model = new Matrix4f()
-			.translate((float) (p.x - cam.x), (float) (p.y - cam.y) + centerY, (float) (p.z - cam.z))
-			.rotateY((float) Math.toRadians(-yawNow))
-			.rotateX((float) Math.toRadians(lean))
-			.scale(1 + breathe, 1 - breathe, 1 + breathe);
-		drawBody(model, r, legSwing, running, time);
-
-		RenderSystem.enableCull();
 	}
 
 	/** A small copy of the player's own model, posed by the pet's movement. */

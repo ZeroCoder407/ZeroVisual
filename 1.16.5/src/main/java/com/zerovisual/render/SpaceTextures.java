@@ -5,6 +5,8 @@ import net.minecraft.client.texture.NativeImage;
 import net.minecraft.client.texture.NativeImageBackedTexture;
 import net.minecraft.util.Identifier;
 import org.joml.Vector3f;
+import org.lwjgl.opengl.GL11;
+import org.lwjgl.opengl.GL12;
 
 import java.util.concurrent.CompletableFuture;
 
@@ -49,10 +51,12 @@ public final class SpaceTextures {
 		Identifier[] result = new Identifier[6];
 		for (int f = 0; f < 6; f++) {
 			NativeImageBackedTexture texture = new NativeImageBackedTexture(images[f]);
-			texture.setFilter(true, false);
 			// clamp, not repeat: with smoothing, repeat blends each edge with the opposite one and every cube edge shows a seam
-			texture.setClamp(true);
-			result[f] = Identifier.of("zerovisual", "sky/" + palette.name + "_" + f);
+			texture.bindTexture();
+			texture.setFilter(true, false);
+			GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_S, GL12.GL_CLAMP_TO_EDGE);
+			GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, GL12.GL_CLAMP_TO_EDGE);
+			result[f] = new Identifier("zerovisual", "sky/" + palette.name + "_" + f);
 			MinecraftClient.getInstance().getTextureManager().registerTexture(result[f], texture);
 		}
 		ids = result;
@@ -68,11 +72,12 @@ public final class SpaceTextures {
 			NativeImage image = new NativeImage(SIZE, SIZE, false);
 			for (int y = 0; y < SIZE; y++) {
 				for (int x = 0; x < SIZE; x++) {
-					float s = (x + 0.5f) / SIZE * 2 - 1, t = (y + 0.5f) / SIZE * 2 - 1;
+					// Adjacent faces sample the same direction at their shared edge.
+					float s = x * 2f / (SIZE - 1) - 1, t = y * 2f / (SIZE - 1) - 1;
 					d.set(face[0][0] + face[1][0] * s + face[2][0] * t,
 						face[0][1] + face[1][1] * s + face[2][1] * t,
 						face[0][2] + face[1][2] * s + face[2][2] * t).normalize();
-					image.setColorArgb(x, y, color(d, bandNormal));
+					image.setPixelColor(x, y, color(d, bandNormal));
 				}
 			}
 			images[f] = image;

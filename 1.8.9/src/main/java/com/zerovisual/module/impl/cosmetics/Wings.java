@@ -62,6 +62,7 @@ public class Wings extends Module implements com.zerovisual.ZeroVisualClient.Wor
 			if (!(entry instanceof AbstractClientPlayer)) continue;
 			AbstractClientPlayer player = (AbstractClientPlayer) entry;
 			boolean self = player == mc.thePlayer;
+			if (self && !isEnabled()) continue;
 			if (self && !context.camera().isThirdPerson()) continue;
 			String styleName;
 			int accent, light;
@@ -70,7 +71,7 @@ public class Wings extends Module implements com.zerovisual.ZeroVisualClient.Wor
 				accent = Theme.accent();
 				light = Theme.accentLight();
 			} else {
-				if (!others.get()) continue;
+				if (!others.get() || !com.zerovisual.module.impl.cosmetics.Social.showsOthers()) continue;
 				Looks.Look look = Looks.of(player.getUniqueID());
 				if (look == null || !look.wings()) continue;
 				styleName = styleOf(look.wingStyle());

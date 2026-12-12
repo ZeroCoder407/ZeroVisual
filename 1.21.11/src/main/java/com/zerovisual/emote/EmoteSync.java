@@ -6,12 +6,15 @@ import com.google.gson.JsonParser;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.WebSocket;
+import java.time.Duration;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
+import java.util.concurrent.TimeUnit;
 
 /**
  * Lets players with ZeroVisual see each other's emotes: vanilla servers do not pass mod data between players, so a
@@ -20,8 +23,14 @@ import java.util.concurrent.CompletionStage;
  */
 public final class EmoteSync {
 	/** The relay (see relay/); -Dzerovisual.relay points a test build at a local one, empty keeps emotes local. */
-	public static final String RELAY_URL = System.getProperty("zerovisual.relay", "wss://zerovisual-relay.zerovisual.workers.dev");
+	public static final String RELAY_URL = System.getProperty("zerovisual.relay", "wss://zerovisual-relay.zerovisual.workers.dev:8443");
 	private static final long RETRY_MS = 15_000;
+	/** Cloudflare answers on these TLS ports too; some networks drop 443 only. */
+	private static final int[] PORTS = {8443, 2053, 2083, 2087, 2096, 443};
+	private static final boolean FALLBACK = RELAY_URL.contains("workers.dev");
+	private static volatile int portIndex;
+	/** Failures in a row: after a full round of ports wait longer before trying again. */
+	private static volatile int failCount;
 
 	private static volatile String room;
 	private static volatile UUID self;
@@ -30,6 +39,11 @@ public final class EmoteSync {
 	private static volatile long nextTry;
 	/** Goes up on every new connection: the room forgot what this player shared before. */
 	private static volatile int generation;
+	/** One HTTP client per game: creating a new one for every reconnect leaks selector threads. */
+	private static final HttpClient HTTP = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
+	private static final Object SEND_LOCK = new Object();
+	/** Sends are chained: the JDK WebSocket refuses a second message while one is still pending. */
+	private static CompletableFuture<WebSocket> sendQueue = CompletableFuture.completedFuture(null);
 
 	private EmoteSync() {
 	}
@@ -69,7 +83,12 @@ public final class EmoteSync {
 
 	private static void send(String text) {
 		WebSocket s = socket;
-		if (s != null) s.sendText(text, true).exceptionally(e -> null);
+		if (s == null) return;
+		synchronized (SEND_LOCK) {
+			sendQueue = sendQueue
+				.thenCompose(done -> s.sendText(text, true).exceptionally(e -> null))
+				.completeOnTimeout(null, 10, TimeUnit.SECONDS);
+		}
 	}
 
 	private static void connect() {
@@ -79,20 +98,42 @@ public final class EmoteSync {
 		Looks.clearOthers();
 		String target = room;
 		UUID player = self;
-		URI uri = URI.create(RELAY_URL + "/room/" + target + "?uuid=" + player);
-		HttpClient.newHttpClient().newWebSocketBuilder().buildAsync(uri, new Listener(target)).whenComplete((ws, error) -> {
+		URI uri = URI.create(endpoint() + "/room/" + target + "?uuid=" + player);
+		HTTP.newWebSocketBuilder().buildAsync(uri, new Listener(target)).whenComplete((ws, error) -> {
 			connecting = false;
 			if (error != null) {
-				nextTry = System.currentTimeMillis() + RETRY_MS;
+				if (FALLBACK) {
+					failCount++;
+					portIndex = (portIndex + 1) % PORTS.length;
+					nextTry = System.currentTimeMillis() + (failCount < PORTS.length ? 1500 : RETRY_MS);
+				} else {
+					nextTry = System.currentTimeMillis() + RETRY_MS;
+				}
 				return;
 			}
 			if (target.equals(room)) {
+				failCount = 0;
 				socket = ws;
+				synchronized (SEND_LOCK) {
+					sendQueue = CompletableFuture.completedFuture(null);
+				}
 				generation++;
 			} else {
 				ws.abort();
 			}
 		});
+	}
+
+	/** The relay on the current fallback port (Cloudflare workers.dev drops 443 on some networks). */
+	private static String endpoint() {
+		if (!FALLBACK) return RELAY_URL;
+		try {
+			URI base = URI.create(RELAY_URL);
+			int port = PORTS[Math.floorMod(portIndex, PORTS.length)];
+			return base.getScheme() + "://" + base.getHost() + ":" + port;
+		} catch (RuntimeException e) {
+			return RELAY_URL;
+		}
 	}
 
 	private static void lost(WebSocket ws) {
@@ -126,19 +167,22 @@ public final class EmoteSync {
 		}
 	}
 
-	private record Listener(String target) implements WebSocket.Listener {
-		private static final StringBuilder BUFFER = new StringBuilder();
+	private static final class Listener implements WebSocket.Listener {
+		private final StringBuilder buffer = new StringBuilder();
+
+		private Listener(String target) {
+		}
 
 		@Override
 		public CompletionStage<?> onText(WebSocket ws, CharSequence data, boolean last) {
-			BUFFER.append(data);
+			buffer.append(data);
 			if (last) {
 				try {
-					receive(BUFFER.toString());
+					receive(buffer.toString());
 				} catch (RuntimeException ignored) {
 					// a malformed message changes nothing
 				}
-				BUFFER.setLength(0);
+				buffer.setLength(0);
 			}
 			ws.request(1);
 			return null;

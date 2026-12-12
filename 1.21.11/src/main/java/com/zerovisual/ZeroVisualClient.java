@@ -153,7 +153,7 @@ public class ZeroVisualClient implements ClientModInitializer {
 			TotemPop totemPopWorld = modules.get(TotemPop.class);
 			if (totemPopWorld.isEnabled()) totemPopWorld.renderWorld(context);
 			ChinaHat chinaHat = modules.get(ChinaHat.class);
-			if (chinaHat.isEnabled()) chinaHat.render(context);
+			if (chinaHat.isEnabled() || com.zerovisual.module.impl.cosmetics.Social.showsOthers()) chinaHat.render(context);
 			HitParticles hitParticles = modules.get(HitParticles.class);
 			if (hitParticles.isEnabled()) hitParticles.render(context);
 			Trails trails = modules.get(Trails.class);
@@ -167,13 +167,13 @@ public class ZeroVisualClient implements ClientModInitializer {
 			com.zerovisual.module.impl.visuals.Seasons seasons = modules.get(com.zerovisual.module.impl.visuals.Seasons.class);
 			if (seasons.isEnabled()) seasons.render(context);
 			Halo halo = modules.get(Halo.class);
-			if (halo.isEnabled()) halo.render(context);
+			if (halo.isEnabled() || com.zerovisual.module.impl.cosmetics.Social.showsOthers()) halo.render(context);
 			KillEffect killEffect = modules.get(KillEffect.class);
 			if (killEffect.isEnabled()) killEffect.render(context);
 			DamageNumbers damageNumbers = modules.get(DamageNumbers.class);
 			if (damageNumbers.isEnabled()) damageNumbers.render(context);
 			Wings wings = modules.get(Wings.class);
-			if (wings.isEnabled()) wings.render(context);
+			if (wings.isEnabled() || com.zerovisual.module.impl.cosmetics.Social.showsOthers()) wings.render(context);
 			// name tags and waypoints last: they are drawn on top
 			com.zerovisual.render.Badges.render(context);
 			Nametags nametags = modules.get(Nametags.class);

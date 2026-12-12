@@ -32,7 +32,7 @@ public final class TargetTracker {
 	public static LivingEntity get(long keepMs) {
 		MinecraftClient mc = MinecraftClient.getInstance();
 		if (target == null || mc.player == null) return null;
-		if (!target.isAlive() || target.isRemoved() || target.getWorld() != mc.world
+		if (!target.isAlive() || target.removed || target.world != mc.world
 			|| System.currentTimeMillis() - lastAttack > keepMs
 			|| target.squaredDistanceTo(mc.player) > 32 * 32) {
 			return null;

@@ -35,13 +35,14 @@ public class ChinaHat extends Module {
 
 		for (AbstractClientPlayer player : mc.level.players()) {
 			boolean self = player == mc.player;
+			if (self && !isEnabled()) continue;
 			if (self && !context.camera().isDetached()) continue;
 			int accent, light;
 			if (self) {
 				accent = Theme.accent();
 				light = Theme.accentLight();
 			} else {
-				if (!others.get()) continue;
+				if (!others.get() || !com.zerovisual.module.impl.cosmetics.Social.showsOthers()) continue;
 				Looks.Look look = Looks.of(player.getUUID());
 				if (look == null || !look.hat()) continue;
 				accent = look.accent() >>> 24 == 0 ? Theme.accent() : look.accent();

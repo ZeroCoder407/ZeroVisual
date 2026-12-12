@@ -35,6 +35,6 @@ public class PlayerView extends HudModule {
 		if (background.get()) Theme.card(ctx, x, y, W, H);
 		ctx.draw();
 		// the model looks slightly to the left, towards the screen center
-		InventoryScreen.drawEntity(ctx, x, y + 4, x + (int) W, y + (int) H - 2, 36, 0.0625f, x - 40, y + 20, mc.player);
+		InventoryScreen.drawEntity(x + (int) W / 2, y + (int) H - 6, 36, 8, 0, mc.player);
 	}
 }

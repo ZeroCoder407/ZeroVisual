@@ -11,6 +11,7 @@ base {
 
 repositories {
 	mavenCentral()
+	maven { url = 'https://maven.terraformersmc.com/releases/' }
 }
 
 dependencies {
@@ -20,6 +21,10 @@ dependencies {
 	modImplementation("net.fabricmc.fabric-api:fabric-api:${project.fabric_version}") {
 		exclude group: "net.fabricmc", module: "fabric-loader"
 	}
+	modCompileOnly "com.terraformersmc:modmenu:1.16.23"
+	modLocalRuntime("com.terraformersmc:modmenu:1.16.23") {
+		exclude group: "net.fabricmc", module: "fabric-loader"
+	}
 
 	// JOML is not part of 1.16.5: the effects use it for their matrices
 	implementation "org.joml:joml:1.10.5"
@@ -27,7 +32,6 @@ dependencies {
 
 	implementation "fr.delthas:javamp3:1.0.1"
 	include "fr.delthas:javamp3:1.0.1"
-	include "org.joml:joml:1.10.5"
 }
 
 processResources {
@@ -61,56 +65,46 @@ jar {
 	}
 }
 
-// The 1.16.5 port is staged: music, mixins, screens and the heavy world effects are ported separately.
-// Their sources stay in place, the build compiles the core first.
-sourceSets {
-	main {
-		java {
-			exclude 'com/zerovisual/mixin/**'
-			exclude 'com/zerovisual/pwf/**'
-			exclude 'com/zerovisual/pets/**'
-			exclude 'com/zerovisual/killfx/**'
-			exclude 'com/zerovisual/account/**'
-			exclude 'com/zerovisual/waypoint/**'
-			exclude 'com/zerovisual/util/DevScreenshots.java'
-			exclude 'com/zerovisual/util/TtfFont.java'
-			exclude 'com/zerovisual/util/EmoteRig.java'
-			exclude 'com/zerovisual/gui/ButtonStyle.java'
-			exclude 'com/zerovisual/module/impl/hud/Cooldowns.java'
-			exclude 'com/zerovisual/module/impl/hud/TotemCounter.java'
-			exclude 'com/zerovisual/module/impl/utilities/AutoSprint.java'
-			exclude 'com/zerovisual/module/impl/utilities/AutoTool.java'
-			exclude 'com/zerovisual/util/TargetTracker.java'
-			exclude 'com/zerovisual/fx/SeasonFx.java'
-			exclude 'com/zerovisual/util/EmoteRigHolder.java'
-			exclude 'com/zerovisual/util/EmoteState.java'
-			exclude 'com/zerovisual/module/impl/hud/TargetHud.java'
-			exclude 'com/zerovisual/module/impl/utilities/AutoReconnect.java'
-			exclude 'com/zerovisual/emote/EmoteSync.java'
-			exclude 'com/zerovisual/module/impl/cosmetics/Cape.java'
-			exclude 'com/zerovisual/module/impl/cosmetics/FireFlies.java'
-			exclude 'com/zerovisual/module/impl/cosmetics/HitParticles.java'
-			exclude 'com/zerovisual/module/impl/cosmetics/HitSound.java'
-			exclude 'com/zerovisual/module/impl/cosmetics/KillEffect.java'
-			exclude 'com/zerovisual/module/impl/cosmetics/Pet.java'
-			exclude 'com/zerovisual/module/impl/cosmetics/TotemPop.java'
-			exclude 'com/zerovisual/module/impl/cosmetics/Trails.java'
-			exclude 'com/zerovisual/module/impl/hud/ChatHeads.java'
-			exclude 'com/zerovisual/module/impl/hud/ChatTweaks.java'
-			exclude 'com/zerovisual/module/impl/hud/Compass.java'
-			exclude 'com/zerovisual/module/impl/hud/Minimap.java'
-			exclude 'com/zerovisual/module/impl/hud/PlayerView.java'
-			exclude 'com/zerovisual/module/impl/performance/**'
-			exclude 'com/zerovisual/module/impl/utilities/Waypoints.java'
-			exclude 'com/zerovisual/module/impl/utilities/PlayWithFriends.java'
-			exclude 'com/zerovisual/module/impl/visuals/**'
-			exclude 'com/zerovisual/gui/AccountButton.java'
-			exclude 'com/zerovisual/gui/AccountScreen.java'
-			exclude 'com/zerovisual/gui/Profile*.java'
-			exclude 'com/zerovisual/gui/PwfScreen.java'
-			exclude 'com/zerovisual/gui/WaypointsScreen.java'
-			exclude 'com/zerovisual/render/SpaceTextures.java'
-			exclude 'com/zerovisual/render/StarShape.java'
+// Sign the remapped release jar with the same Ed25519 key and digest as the other versions.
+// The key is read by Gradle from ~/.gradle/gradle.properties (zvSigningKey) or ZV_SIGNING_KEY.
+tasks.register("signModJar") {
+	group = "zerovisual"
+	description = "Signs the mod jar with the ZeroVisual release key"
+	dependsOn remapJar
+	def modJar = remapJar.archiveFile
+	def key = project.findProperty("zvSigningKey") ?: System.getenv("ZV_SIGNING_KEY")
+	inputs.file(modJar)
+	doLast {
+		def jarFile = modJar.get().asFile
+		if (!key) {
+			logger.warn("No signing key: ${jarFile.name} is unsigned (Unofficial build)")
+			return
 		}
+		def sigEntry = "META-INF/zerovisual.sig"
+		def total = java.security.MessageDigest.getInstance("SHA-256")
+		new java.util.zip.ZipFile(jarFile).withCloseable { zip ->
+			zip.entries().toList()
+				.findAll { !it.directory && it.name != sigEntry }
+				.sort { a, b -> a.name <=> b.name }
+				.each { entry ->
+					total.update(entry.name.getBytes("UTF-8"))
+					total.update((byte) 0)
+					zip.getInputStream(entry).withCloseable { total.update(java.security.MessageDigest.getInstance("SHA-256").digest(it.readAllBytes())) }
+				}
+		}
+		def privateKey = java.security.KeyFactory.getInstance("Ed25519")
+			.generatePrivate(new java.security.spec.PKCS8EncodedKeySpec(Base64.decoder.decode(
+				key.toString().trim().replaceFirst(/^zvSigningKey\s*=\s*/, ""))))
+		def signer = java.security.Signature.getInstance("Ed25519")
+		signer.initSign(privateKey)
+		signer.update(total.digest())
+		def signature = Base64.encoder.encodeToString(signer.sign())
+		java.nio.file.FileSystems.newFileSystem(jarFile.toPath(), (ClassLoader) null).withCloseable { fs ->
+			def target = fs.getPath(sigEntry)
+			java.nio.file.Files.createDirectories(target.parent)
+			java.nio.file.Files.writeString(target, signature)
+		}
+		logger.lifecycle("Signed ${jarFile.name}")
 	}
 }
+remapJar.finalizedBy signModJar

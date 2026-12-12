@@ -234,27 +234,31 @@ public class Pet extends Module implements com.zerovisual.ZeroVisualClient.World
 		// legs reach the ground: the lowest outline point is sin(54 deg) * r below the center
 		float centerY = r * 0.81f + hop;
 
+		boolean previousDepthMask = org.lwjgl.opengl.GL11.glGetBoolean(org.lwjgl.opengl.GL11.GL_DEPTH_WRITEMASK);
+		boolean previousCull = org.lwjgl.opengl.GL11.glIsEnabled(org.lwjgl.opengl.GL11.GL_CULL_FACE);
 		GlStateManager.enableDepth();
 		GlStateManager.depthMask(true);
 		GlStateManager.disableCull();
+		try {
+			if (type.is("Mini me")) {
+				drawShadow(p, cam, 0.25f * size.getFloat(), 0);
+				renderMini(p, cam, yawNow, cycle, running, com.zerovisual.util.Mth.lerp(delta, prevSit, sit), time, delta);
+				return;
+			}
 
-		if (type.is("Mini me")) {
-			drawShadow(p, cam, 0.25f * size.getFloat(), 0);
-			GlStateManager.enableCull();
-			renderMini(p, cam, yawNow, cycle, running, com.zerovisual.util.Mth.lerp(delta, prevSit, sit), time, delta);
-			return;
+			drawShadow(p, cam, r, hop);
+
+			Matrix4f model = new Matrix4f()
+				.translate((float) (p.x - cam.x), (float) (p.y - cam.y) + centerY, (float) (p.z - cam.z))
+				.rotateY((float) Math.toRadians(-yawNow))
+				.rotateX((float) Math.toRadians(lean))
+				.scale(1 + breathe, 1 - breathe, 1 + breathe);
+			drawBody(model, r, legSwing, running, time);
+		} finally {
+			GlStateManager.depthMask(previousDepthMask);
+			if (previousCull) GlStateManager.enableCull();
+			else GlStateManager.disableCull();
 		}
-
-		drawShadow(p, cam, r, hop);
-
-		Matrix4f model = new Matrix4f()
-			.translate((float) (p.x - cam.x), (float) (p.y - cam.y) + centerY, (float) (p.z - cam.z))
-			.rotateY((float) Math.toRadians(-yawNow))
-			.rotateX((float) Math.toRadians(lean))
-			.scale(1 + breathe, 1 - breathe, 1 + breathe);
-		drawBody(model, r, legSwing, running, time);
-
-		GlStateManager.enableCull();
 	}
 
 	/** Mini me has no name tag. */

@@ -13,7 +13,6 @@ import com.zerovisual.waypoint.WaypointManager;
 import com.zerovisual.waypoint.WaypointManager.Waypoint;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.MapColor;
-import net.minecraft.client.gl.ShaderProgramKeys;
 import com.zerovisual.render.DrawContext;
 import net.minecraft.client.render.BufferBuilder;
 import net.minecraft.client.render.BufferRenderer;
@@ -25,12 +24,13 @@ import net.minecraft.client.texture.NativeImage;
 import net.minecraft.client.texture.NativeImageBackedTexture;
 import net.minecraft.client.world.ClientWorld;
 import net.minecraft.fluid.FluidState;
-import net.minecraft.registry.tag.FluidTags;
+import net.minecraft.tag.FluidTags;
+import net.minecraft.util.math.Vec3f;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.ChunkSectionPos;
 import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.RotationAxis;
+import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.Heightmap;
 import org.joml.Matrix4f;
 
@@ -40,7 +40,7 @@ import org.joml.Matrix4f;
  */
 public class Minimap extends HudModule {
 	private static final int RES = 128;
-	private static final Identifier TEXTURE = Identifier.of("zerovisual", "minimap");
+	private static final Identifier TEXTURE = new Identifier("zerovisual", "minimap");
 
 	public final NumberSetting size = add(new NumberSetting("Size", 100, 60, 160, 5));
 	public final ModeSetting zoom = add(new ModeSetting("Zoom", "Normal", "Near", "Normal", "Far"));
@@ -101,21 +101,21 @@ public class Minimap extends HudModule {
 		double cos = Math.cos(angle), sin = Math.sin(angle);
 		boolean circle = shape.is("Circle");
 		boolean ceiling = world.getDimension().hasCeiling();
-		int startY = mc.player.getBlockY() + 1;
+		int startY = net.minecraft.util.math.MathHelper.floor(mc.player.getY()) + 1;
 		float half = RES / 2f;
 
 		for (int iy = 0; iy < RES; iy++) {
 			for (int ix = 0; ix < RES; ix++) {
 				float sx = ix + 0.5f - half, sy = iy + 0.5f - half;
 				if (!insideMask(sx, sy, half, circle)) {
-					image.setColorArgb(ix, iy, 0);
+					image.setPixelColor(ix, iy, 0);
 					continue;
 				}
 				// screen offset -> world offset (rotated clockwise by the map angle)
 				double dx = (sx * cos - sy * sin) * bpp;
 				double dz = (sx * sin + sy * cos) * bpp;
 				int wx = MathHelper.floor(px + dx), wz = MathHelper.floor(pz + dz);
-				image.setColorArgb(ix, iy, columnColor(world, wx, wz, ceiling, startY));
+				image.setPixelColor(ix, iy, columnColor(world, wx, wz, ceiling, startY));
 			}
 		}
 		texture.upload();
@@ -130,24 +130,26 @@ public class Minimap extends HudModule {
 	private int columnColor(ClientWorld world, int x, int z, boolean ceiling, int startY) {
 		if (!world.isChunkLoaded(ChunkSectionPos.getSectionCoord(x), ChunkSectionPos.getSectionCoord(z))) return 0xFF101016;
 		int y = surfaceY(world, x, z, ceiling, startY);
-		if (y < world.getBottomY()) return 0xFF101016;
+		if (y < 0) return 0xFF101016;
 		pos.set(x, y, z);
 		BlockState state = world.getBlockState(pos);
-		MapColor color = state.getMapColor(world, pos);
+		MapColor color = state.getTopMaterialColor(world, pos);
 		if (color == MapColor.CLEAR) return 0xFF101016;
 
-		MapColor.Brightness brightness;
+		float shade;
 		FluidState fluid = state.getFluidState();
 		if (fluid.isIn(FluidTags.WATER)) {
 			// deeper water is darker, like vanilla maps
 			int depth = 0;
 			while (depth < 10 && world.getFluidState(pos.move(0, -1, 0)).isIn(FluidTags.WATER)) depth++;
-			brightness = depth > 6 ? MapColor.Brightness.LOW : depth > 2 ? MapColor.Brightness.NORMAL : MapColor.Brightness.HIGH;
+			shade = depth > 6 ? 0.55f : depth > 2 ? 0.75f : 1f;
 		} else {
 			int north = surfaceY(world, x, z - 1, ceiling, startY);
-			brightness = north < y ? MapColor.Brightness.HIGH : north > y ? MapColor.Brightness.LOW : MapColor.Brightness.NORMAL;
+			shade = north < y ? 1f : north > y ? 0.6f : 0.8f;
 		}
-		return color.getRenderColor(brightness);
+		int base = color.color;
+		int r = (int) (((base >> 16) & 255) * shade), g = (int) (((base >> 8) & 255) * shade), b = (int) ((base & 255) * shade);
+		return 0xFF000000 | (r << 16) | (g << 8) | b;
 	}
 
 	/** Top block of the column; under a ceiling (Nether) the first floor below the player. */
@@ -155,12 +157,12 @@ public class Minimap extends HudModule {
 		if (!ceiling) return world.getTopY(Heightmap.Type.WORLD_SURFACE, x, z) - 1;
 		BlockPos.Mutable p = new BlockPos.Mutable(x, startY, z);
 		boolean air = false;
-		for (int i = 0; i < 64 && p.getY() > world.getBottomY(); i++, p.move(0, -1, 0)) {
+		for (int i = 0; i < 64 && p.getY() > 0; i++, p.move(0, -1, 0)) {
 			boolean empty = world.getBlockState(p).isAir();
 			if (air && !empty) return p.getY();
 			air |= empty;
 		}
-		return world.getBottomY() - 1;
+		return 0 - 1;
 	}
 
 	@Override
@@ -180,7 +182,7 @@ public class Minimap extends HudModule {
 		ctx.getMatrices().push();
 		ctx.getMatrices().translate(x, y, 0);
 		ctx.getMatrices().scale(s / RES, s / RES, 1);
-		ctx.drawTexture(RenderLayer::getGuiTextured, TEXTURE, 0, 0, 0, 0, RES, RES, RES, RES);
+		ctx.drawTexture(TEXTURE, 0, 0, 0, 0, RES, RES, RES, RES);
 		ctx.getMatrices().pop();
 		Render2D.outline(ctx, x, y, s, s, radius, 1.5f, ColorUtil.withAlpha(accent, 0.8f));
 
@@ -197,7 +199,7 @@ public class Minimap extends HudModule {
 		if (waypoints.get()) {
 			String dimension = WaypointManager.currentDimension();
 			double rad = Math.toRadians(-angle), cos = Math.cos(rad), sin = Math.sin(rad);
-			double px = mc.player.getLerpedPos(tickDelta).x, pz = mc.player.getLerpedPos(tickDelta).z;
+			double px = lerped(mc.player, tickDelta).x, pz = lerped(mc.player, tickDelta).z;
 			for (Waypoint w : ZeroVisualClient.get().waypoints().current()) {
 				if (!w.visible || !w.dimension.equals(dimension)) continue;
 				double dx = w.x + 0.5 - px, dz = w.z + 0.5 - pz;
@@ -220,7 +222,7 @@ public class Minimap extends HudModule {
 		drawArrow(ctx, cx, cy, rotate.get() ? 0 : mc.player.getYaw(tickDelta) - 180f);
 
 		if (coordinates.get()) {
-			String coords = mc.player.getBlockX() + ", " + mc.player.getBlockY() + ", " + mc.player.getBlockZ();
+			String coords = net.minecraft.util.math.MathHelper.floor(mc.player.getX()) + ", " + net.minecraft.util.math.MathHelper.floor(mc.player.getY()) + ", " + net.minecraft.util.math.MathHelper.floor(mc.player.getZ());
 			Render2D.centeredText(ctx, coords, cx, y + s + 3, Theme.TEXT_MUTED);
 		}
 	}
@@ -229,26 +231,35 @@ public class Minimap extends HudModule {
 		ctx.draw();
 		ctx.getMatrices().push();
 		ctx.getMatrices().translate(cx, cy, 0);
-		ctx.getMatrices().multiply(RotationAxis.POSITIVE_Z.rotationDegrees(degrees));
-		Matrix4f m = ctx.getMatrices().peek().getPositionMatrix();
+		ctx.getMatrices().multiply(Vec3f.POSITIVE_Z.getDegreesQuaternion(degrees));
+		net.minecraft.util.math.Matrix4f m = ctx.getMatrices().peek().getModel();
 		RenderSystem.enableBlend();
 		RenderSystem.defaultBlendFunc();
-		RenderSystem.setShader(ShaderProgramKeys.POSITION_COLOR);
-		BufferBuilder b = Tessellator.getInstance().begin(VertexFormat.DrawMode.TRIANGLES, VertexFormats.POSITION_COLOR);
+		BufferBuilder b = Tessellator.getInstance().getBuffer();
+		b.begin(4, VertexFormats.POSITION_COLOR);
 		arrow(b, m, 1.6f, 0xFF0C0C12);
 		arrow(b, m, 1f, 0xFFFFFFFF);
-		BufferRenderer.drawWithGlobalProgram(b.end());
+		b.end();
+		BufferRenderer.draw(b);
 		RenderSystem.disableBlend();
 		ctx.getMatrices().pop();
 	}
 
-	private static void arrow(BufferBuilder b, Matrix4f m, float k, int color) {
+	private static void arrow(BufferBuilder b, net.minecraft.util.math.Matrix4f m, float k, int color) {
+		int a = (color >>> 24) & 255, r = (color >> 16) & 255, g = (color >> 8) & 255, bl = color & 255;
 		float tipY = -5 * k, baseY = 4 * k, notchY = 1.5f * k, side = 3.6f * k;
-		b.vertex(m, 0, tipY, 0).color(color);
-		b.vertex(m, -side, baseY, 0).color(color);
-		b.vertex(m, 0, notchY, 0).color(color);
-		b.vertex(m, 0, tipY, 0).color(color);
-		b.vertex(m, 0, notchY, 0).color(color);
-		b.vertex(m, side, baseY, 0).color(color);
+		b.vertex(m, 0, tipY, 0).color(r, g, bl, a).next();
+		b.vertex(m, -side, baseY, 0).color(r, g, bl, a).next();
+		b.vertex(m, 0, notchY, 0).color(r, g, bl, a).next();
+		b.vertex(m, 0, tipY, 0).color(r, g, bl, a).next();
+		b.vertex(m, 0, notchY, 0).color(r, g, bl, a).next();
+		b.vertex(m, side, baseY, 0).color(r, g, bl, a).next();
+	}
+
+	private static Vec3d lerped(net.minecraft.entity.Entity p, float delta) {
+		return new Vec3d(
+			p.prevX + (p.getX() - p.prevX) * delta,
+			p.prevY + (p.getY() - p.prevY) * delta,
+			p.prevZ + (p.getZ() - p.prevZ) * delta);
 	}
 }

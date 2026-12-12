@@ -66,7 +66,8 @@ public class Panel {
 
 		// header
 		Render2D.gradientV(ctx, x + 8, y + 7, 12, 12, 4, Theme.accentLight(), accent);
-		Render2D.centeredText(ctx, category.getIcon(), x + 14.5f, y + 9, 0xFFFFFFFF);
+		// Category symbols use Minecraft's glyphs and their original baseline.
+		Render2D.centeredSymbol(ctx, category.getIcon(), x + 14, y + 9);
 		Render2D.text(ctx, category.getDisplayName(), x + 26, y + 9, Theme.TEXT);
 
 		long enabled = buttons.stream().filter(b -> b.getModule().isToggleable() && b.getModule().isEnabled()).count();

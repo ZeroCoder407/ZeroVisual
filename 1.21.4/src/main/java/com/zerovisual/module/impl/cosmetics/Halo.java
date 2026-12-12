@@ -40,12 +40,13 @@ public class Halo extends Module {
 		WorldRender.begin();
 		for (AbstractClientPlayerEntity player : mc.world.getPlayers()) {
 			boolean self = player == mc.player;
+			if (self && !isEnabled()) continue;
 			if (self && !context.camera().isThirdPerson()) continue;
 			int base;
 			if (self) {
 				base = colorForSelf();
 			} else {
-				if (!others.get()) continue;
+				if (!others.get() || !com.zerovisual.module.impl.cosmetics.Social.showsOthers()) continue;
 				Looks.Look look = Looks.of(player.getUuid());
 				if (look == null || !look.halo()) continue;
 				base = look.haloColor() >>> 24 == 0 ? Theme.accent() : look.haloColor();

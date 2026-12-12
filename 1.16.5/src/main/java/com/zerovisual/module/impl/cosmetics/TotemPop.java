@@ -58,8 +58,8 @@ public class TotemPop extends Module {
 	/** Entity status 35: someone used a totem of undying. */
 	public void onPop(Entity entity) {
 		if (!isEnabled()) return;
-		pops.merge(entity.getId(), 1, Integer::sum);
-		lastPop.put(entity.getId(), System.currentTimeMillis());
+		pops.merge(entity.getEntityId(), 1, Integer::sum);
+		lastPop.put(entity.getEntityId(), System.currentTimeMillis());
 		if (entity == mc.player && animation.get()) startAnimation();
 	}
 
@@ -98,7 +98,7 @@ public class TotemPop extends Module {
 		float cx = ctx.getScaledWindowWidth() / 2f, cy = ctx.getScaledWindowHeight() / 2f;
 		float size = Math.min(ctx.getScaledWindowWidth(), ctx.getScaledWindowHeight()) * 0.2f;
 		ctx.draw();
-		Matrix4f base = new Matrix4f(ctx.getMatrices().peek().getPositionMatrix()).translate(cx, cy, 0);
+		Matrix4f base = com.zerovisual.render.Render2D.toMatrix(ctx.getMatrices().peek().getModel()).translate(cx, cy, 0);
 		RenderSystem.disableCull();
 		try {
 			drawAnimation(ctx, base, s, cx, cy, size);
@@ -148,7 +148,7 @@ public class TotemPop extends Module {
 		long now = System.currentTimeMillis();
 		lastPop.values().removeIf(t -> now - t > LABEL_MS);
 		Vec3d cam = context.camera().getPos();
-		float delta = context.tickCounter().getTickDelta(false);
+		float delta = context.tickDelta();
 		VertexConsumerProvider.Immediate consumers = mc.getBufferBuilders().getEntityVertexConsumers();
 		TextRenderer font = mc.textRenderer;
 
@@ -159,16 +159,17 @@ public class TotemPop extends Module {
 			float alpha = t < 0.8f ? 1f : 1f - (t - 0.8f) / 0.2f;
 			// pops up a little at the start
 			float rise = 0.25f * easeOut(Math.min(1f, t * 4));
-			Vec3d pos = entity.getLerpedPos(delta).add(0, entity.getHeight() + 0.75 + rise, 0);
+			Vec3d pos = lerped(entity, delta).add(0, entity.getHeight() + 0.75 + rise, 0);
 			float s = 0.03f;
-			Matrix4f m = new Matrix4f()
-				.translate((float) (pos.x - cam.x), (float) (pos.y - cam.y), (float) (pos.z - cam.z))
-				.rotate(context.camera().getRotation())
-				.scale(s, -s, s);
-			Text text = Render2D.styled("✦ -" + pops.getOrDefault(entry.getKey(), 1));
+			net.minecraft.util.math.Quaternion q = context.camera().getRotation();
+			net.minecraft.util.math.Matrix4f m = new net.minecraft.util.math.Matrix4f();
+			m.multiply(net.minecraft.util.math.Matrix4f.translate((float) (pos.x - cam.x), (float) (pos.y - cam.y), (float) (pos.z - cam.z)));
+			m.multiply(new net.minecraft.util.math.Matrix4f(q));
+			m.multiply(net.minecraft.util.math.Matrix4f.scale(s, -s, s));
+			String text = "✦ -" + pops.getOrDefault(entry.getKey(), 1);
 			int color = ColorUtil.withAlpha(ColorUtil.lerp(StarShape.LEFT, StarShape.RIGHT, 0.5f), Math.max(0.05f, alpha));
-			font.draw(text, -font.getWidth(text) / 2f, 0, color, false, m, consumers, TextRenderer.TextLayerType.NORMAL,
-				ColorUtil.withAlpha(0xFF0C0C12, 0.55f * alpha), LightmapTextureManager.MAX_LIGHT_COORDINATE);
+			font.draw(text, -font.getWidth(text) / 2f, 0, color, false, m, consumers, false,
+				ColorUtil.withAlpha(0xFF0C0C12, 0.55f * alpha), 0xF000F0);
 		}
 		consumers.draw();
 	}
@@ -182,5 +183,12 @@ public class TotemPop extends Module {
 
 	private static float easeOut(float t) {
 		return 1f - (1f - t) * (1f - t) * (1f - t);
+	}
+
+	private static Vec3d lerped(Entity p, float delta) {
+		return new Vec3d(
+			p.prevX + (p.getX() - p.prevX) * delta,
+			p.prevY + (p.getY() - p.prevY) * delta,
+			p.prevZ + (p.getZ() - p.prevZ) * delta);
 	}
 }

@@ -8,21 +8,21 @@ import com.zerovisual.pwf.PwfSession;
 import com.zerovisual.render.Render2D;
 import com.zerovisual.render.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.screen.multiplayer.ConnectScreen;
+import net.minecraft.client.gui.screen.ConnectScreen;
 import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.client.gui.widget.TextFieldWidget;
 import net.minecraft.client.network.ServerAddress;
 import net.minecraft.client.network.ServerInfo;
 import net.minecraft.server.integrated.IntegratedServer;
 import net.minecraft.text.Text;
-import net.minecraft.util.NetworkUtils;
+import net.minecraft.client.util.NetworkUtils;
 import org.jetbrains.annotations.Nullable;
 
 /**
  * Play With Friends. Host: opens the world to LAN, shows the invite code and takes the friend's answer code.
  * Friend: takes the invite, shows the answer code and joins once the direct connection is up.
  */
-public class PwfScreen extends Screen {
+public class PwfScreen extends ZScreen16 {
 	private static final int W = 320, H = 252;
 
 	@Nullable
@@ -36,7 +36,7 @@ public class PwfScreen extends Screen {
 	private boolean joinStarted;
 
 	private PwfScreen(@Nullable Screen parent, boolean host) {
-		super(Text.translatableWithFallback("zerovisual.pwf.title", "Play with friends"));
+		super(new net.minecraft.text.TranslatableText("zerovisual.pwf.title"));
 		this.parent = parent;
 		this.host = host;
 	}
@@ -60,7 +60,7 @@ public class PwfScreen extends Screen {
 	}
 
 	private static Text t(String key, String fallback) {
-		return Text.translatableWithFallback("zerovisual.pwf." + key, fallback);
+		return new net.minecraft.text.TranslatableText("zerovisual.pwf." + key);
 	}
 
 	@Override
@@ -83,34 +83,34 @@ public class PwfScreen extends Screen {
 
 		if (host) {
 			codeField = field(x, y + 52, W - 32 - 84, false);
-			addDrawableChild(ButtonWidget.builder(t("copy", "Copy"), b -> copyCode()).dimensions(x + W - 32 - 78, y + 49, 78, 20).build());
+			addDrawableChild(Button16.builder(t("copy", "Copy"), b -> copyCode()).dimensions(x + W - 32 - 78, y + 49, 78, 20).build());
 			inputField = field(x, y + 104, W - 32 - 84, true);
-			actionButton = addDrawableChild(ButtonWidget.builder(t("connect", "Connect"), b -> acceptAnswer()).dimensions(x + W - 32 - 78, y + 101, 78, 20).build());
-			addDrawableChild(ButtonWidget.builder(licenseLabel(), b -> {
+			actionButton = addDrawableChild(Button16.builder(t("connect", "Connect"), b -> acceptAnswer()).dimensions(x + W - 32 - 78, y + 101, 78, 20).build());
+			addDrawableChild(Button16.builder(licenseLabel(), b -> {
 				noLicense().set(!noLicense().get());
 				var srv = client.getServer();
 				if (srv != null) srv.setOnlineMode(!noLicense().get());
 				ZeroVisualClient.get().config().save();
 				b.setMessage(licenseLabel());
 			}).dimensions(x, y + 172, W - 32, 20).build());
-			addDrawableChild(ButtonWidget.builder(t("new_friend", "Invite another"), b -> {
+			addDrawableChild(Button16.builder(t("new_friend", "Invite another"), b -> {
 				session = PwfManager.newHost(client.getServer().getServerPort());
 				inputField.setText("");
 				setNotice("", 0);
 			}).dimensions(x, y + H - 32, (W - 40) / 2, 20).build());
 		} else {
 			inputField = field(x, y + 52, W - 32 - 84, true);
-			actionButton = addDrawableChild(ButtonWidget.builder(t("next", "Next"), b -> startJoin()).dimensions(x + W - 32 - 78, y + 49, 78, 20).build());
+			actionButton = addDrawableChild(Button16.builder(t("next", "Next"), b -> startJoin()).dimensions(x + W - 32 - 78, y + 49, 78, 20).build());
 			codeField = field(x, y + 104, W - 32 - 84, false);
-			addDrawableChild(ButtonWidget.builder(t("copy", "Copy"), b -> copyCode()).dimensions(x + W - 32 - 78, y + 101, 78, 20).build());
+			addDrawableChild(Button16.builder(t("copy", "Copy"), b -> copyCode()).dimensions(x + W - 32 - 78, y + 101, 78, 20).build());
 		}
-		addDrawableChild(ButtonWidget.builder(t("done", "Done"), b -> close())
+		addDrawableChild(Button16.builder(t("done", "Done"), b -> close())
 			.dimensions(host ? x + (W - 40) / 2 + 8 : x, y + H - 32, host ? (W - 40) / 2 : W - 32, 20).build());
 		setInitialFocus(inputField);
 	}
 
 	private TextFieldWidget field(int x, int y, int w, boolean editable) {
-		TextFieldWidget f = new TextFieldWidget(textRenderer, x, y, w, 16, Text.empty());
+		TextFieldWidget f = new TextFieldWidget(textRenderer, x, y, w, 16, new net.minecraft.text.LiteralText(""));
 		f.setMaxLength(600);
 		f.setEditable(editable);
 		addDrawableChild(f);
@@ -152,8 +152,8 @@ public class PwfScreen extends Screen {
 	}
 
 	private void connect(int port) {
-		ServerInfo info = new ServerInfo("ZeroVisual PWF", "127.0.0.1:" + port, ServerInfo.ServerType.OTHER);
-		ConnectScreen.connect(parent != null ? parent : this, client, new ServerAddress("127.0.0.1", port), info, false, null);
+		ServerInfo info = new ServerInfo("ZeroVisual PWF", "127.0.0.1:" + port, false);
+		client.openScreen(new ConnectScreen(parent != null ? parent : this, client, info));
 	}
 
 	private void setNotice(String text, int color) {
@@ -165,7 +165,7 @@ public class PwfScreen extends Screen {
 	public void tick() {
 		if (session != null && session.code() != null && !session.code().equals(codeField.getText())) {
 			codeField.setText(session.code());
-			codeField.setCursorToStart(false);
+			codeField.setCursorToStart();
 		}
 	}
 
@@ -261,6 +261,6 @@ public class PwfScreen extends Screen {
 
 	@Override
 	public void close() {
-		client.setScreen(parent);
+		client.openScreen(parent);
 	}
 }

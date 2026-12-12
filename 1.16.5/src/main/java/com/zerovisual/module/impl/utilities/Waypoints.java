@@ -1,6 +1,6 @@
 package com.zerovisual.module.impl.utilities;
 
-import com.mojang.blaze3d.platform.GlConst;
+import org.lwjgl.opengl.GL11;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.zerovisual.ZeroVisualClient;
 import com.zerovisual.gui.WaypointsScreen;
@@ -57,30 +57,28 @@ public class Waypoints extends Module {
 	public void onTick() {
 		if (mc.player == null) return;
 		while (openKey != null && openKey.wasPressed()) {
-			if (mc.currentScreen == null) mc.setScreen(new WaypointsScreen(null));
+			if (mc.currentScreen == null) mc.openScreen(new WaypointsScreen(null));
 		}
 		boolean dead = mc.player.isDead();
 		if (dead && !wasDead && deathPoint.get()) {
 			String time = LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm"));
 			Waypoint waypoint = ZeroVisualClient.get().waypoints().add(I18n.translate("zerovisual.waypoints.death", time),
-				mc.player.getBlockX(), mc.player.getBlockY(), mc.player.getBlockZ());
+				net.minecraft.util.math.MathHelper.floor(mc.player.getX()), net.minecraft.util.math.MathHelper.floor(mc.player.getY()), net.minecraft.util.math.MathHelper.floor(mc.player.getZ()));
 			waypoint.color = 0xFFF43F5E;
 			ZeroVisualClient.get().waypoints().save();
 		}
 		wasDead = dead;
 	}
 
-	/**
-	 * Called from WorldRenderEvents.END, after clouds and weather. The depth buffer is cleared first so markers and
-	 * labels show through walls; the game clears depth again before drawing the hand, so nothing else is affected.
-	 */
+	/** Late world overlay: show markers through walls without destroying scene depth. */
 	public void render(WorldRenderContext context) {
 		if (mc.player == null) return;
 		String dimension = WaypointManager.currentDimension();
 		if (ZeroVisualClient.get().waypoints().current().stream().noneMatch(w -> w.visible && w.dimension.equals(dimension))) return;
-		RenderSystem.clear(GlConst.GL_DEPTH_BUFFER_BIT);
+		RenderSystem.disableDepthTest();
+		RenderSystem.depthMask(false);
 		// at END the camera rotation is no longer on the model-view stack, so it goes into our matrices
-		Matrix4f view = new Matrix4f(context.positionMatrix());
+		Matrix4f view = com.zerovisual.render.Render2D.toMatrix(context.matrixStack().peek().getModel());
 		Vec3d cam = context.camera().getPos();
 		VertexConsumerProvider.Immediate consumers = mc.getBufferBuilders().getEntityVertexConsumers();
 		TextRenderer font = mc.textRenderer;
@@ -98,20 +96,30 @@ public class Waypoints extends Module {
 
 			Matrix4f m = new Matrix4f(view)
 				.translate((float) (drawPos.x - cam.x), (float) (drawPos.y - cam.y), (float) (drawPos.z - cam.z))
-				.rotate(context.camera().getRotation())
-				.scale(s, -s, s);
+				.rotate(rot(context))
+				.scale(-s, -s, s);
 
 			// diamond marker
 			Matrix4f icon = new Matrix4f(m).translate(0, -10, 0).rotateZ((float) Math.toRadians(45));
-			Render2D.shape(icon, -4.5f, -4.5f, 9, 9, 2, 0, 4, ColorUtil.fade(w.color, 0.5f), ColorUtil.fade(w.color, 0.5f),
+			Render2D.shapeRaw(icon, -4.5f, -4.5f, 9, 9, 2, 0, 4, ColorUtil.fade(w.color, 0.5f), ColorUtil.fade(w.color, 0.5f),
 				ColorUtil.fade(w.color, 0.5f), ColorUtil.fade(w.color, 0.5f));
-			Render2D.shape(icon, -4.5f, -4.5f, 9, 9, 2, 0, 0, w.color, ColorUtil.brighten(w.color, 1.3f), w.color, ColorUtil.brighten(w.color, 1.3f));
+			Render2D.shapeRaw(icon, -4.5f, -4.5f, 9, 9, 2, 0, 0, w.color, ColorUtil.brighten(w.color, 1.3f), w.color, ColorUtil.brighten(w.color, 1.3f));
 
 			String label = showDistance.get() ? w.name + "  " + Math.round(distance) + "m" : w.name;
-			Text text = Render2D.styled(label);
-			font.draw(text, -font.getWidth(text) / 2f, 0, 0xFFFFFFFF, false, m, consumers, TextRenderer.TextLayerType.NORMAL,
-				0x90000000, LightmapTextureManager.MAX_LIGHT_COORDINATE);
+			net.minecraft.util.math.Quaternion q = context.camera().getRotation();
+			net.minecraft.util.math.Matrix4f mm = new net.minecraft.util.math.Matrix4f(context.matrixStack().peek().getModel());
+			mm.multiply(net.minecraft.util.math.Matrix4f.translate((float) (drawPos.x - cam.x), (float) (drawPos.y - cam.y), (float) (drawPos.z - cam.z)));
+			mm.multiply(new net.minecraft.util.math.Matrix4f(q));
+			// Match the vanilla nameplate orientation in the camera plane.
+			mm.multiply(net.minecraft.util.math.Matrix4f.scale(-s, -s, s));
+			font.draw(label, -font.getWidth(label) / 2f, 0, 0xFFFFFFFF, false, mm, consumers, true,
+				0x90000000, 0xF000F0);
 		}
 		consumers.draw();
+	}
+
+	private static org.joml.Quaternionf rot(WorldRenderContext c) {
+		net.minecraft.util.math.Quaternion q = c.camera().getRotation();
+		return new org.joml.Quaternionf(q.getX(), q.getY(), q.getZ(), q.getW());
 	}
 }

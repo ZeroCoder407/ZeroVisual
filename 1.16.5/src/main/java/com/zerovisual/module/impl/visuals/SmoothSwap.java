@@ -21,6 +21,8 @@ public class SmoothSwap extends Module {
 
 	private record Change(int slot, ItemStack stack) {
 	}
+	private record Pending(Change change, long at) {
+	}
 
 	private record Flight(ItemStack stack, Slot from, Slot to, long start) {
 	}
@@ -28,9 +30,20 @@ public class SmoothSwap extends Module {
 	private ScreenHandler handler;
 	private ItemStack[] last;
 	private final List<Flight> flights = new ArrayList<>();
+	private final List<Pending> pendingLost = new ArrayList<>();
+	private final List<Pending> pendingGained = new ArrayList<>();
 
 	public SmoothSwap() {
 		super("SmoothSwap", "Items glide between inventory slots", Category.VISUALS);
+	}
+
+	@Override
+	protected void onDisable() {
+		flights.clear();
+		pendingLost.clear();
+		pendingGained.clear();
+		last = null;
+		handler = null;
 	}
 
 	/** Before the slots are drawn: finds the stacks that moved since the last frame. */
@@ -39,6 +52,8 @@ public class SmoothSwap extends Module {
 		if (handler != this.handler || last == null || last.length != slots.size()) {
 			this.handler = handler;
 			flights.clear();
+			pendingLost.clear();
+			pendingGained.clear();
 			snapshot(slots);
 			return;
 		}
@@ -46,23 +61,36 @@ public class SmoothSwap extends Module {
 		for (int i = 0; i < slots.size(); i++) {
 			ItemStack before = last[i], now = slots.get(i).getStack();
 			if (ItemStack.areEqual(before, now)) continue;
-			boolean same = ItemStack.areItemsAndComponentsEqual(before, now);
+			boolean same = (ItemStack.areItemsEqual(before, now) && ItemStack.areTagsEqual(before, now));
 			if (!before.isEmpty() && (!same || now.getCount() < before.getCount())) {
-				lost.add(new Change(i, before.copyWithCount(same ? before.getCount() - now.getCount() : before.getCount())));
+				lost.add(new Change(i, withCount(before, same ? before.getCount() - now.getCount() : before.getCount())));
 			}
 			if (!now.isEmpty() && (!same || now.getCount() > before.getCount())) {
-				gained.add(new Change(i, now.copyWithCount(same ? now.getCount() - before.getCount() : now.getCount())));
+				gained.add(new Change(i, withCount(now, same ? now.getCount() - before.getCount() : now.getCount())));
 			}
 		}
-		// a whole new container content (sorting, server resync) is not animated
-		if (!gained.isEmpty() && lost.size() + gained.size() <= 24) {
-			long now = System.currentTimeMillis();
-			for (Change g : gained) {
-				for (Change l : lost) {
-					if (l.slot() != g.slot() && ItemStack.areItemsAndComponentsEqual(l.stack(), g.stack())) {
-						flights.add(new Flight(g.stack(), slots.get(l.slot()), slots.get(g.slot()), now));
-						break;
-					}
+		// Slot packets may arrive in different frames: retain each half of a move briefly.
+		long now = System.currentTimeMillis();
+		pendingLost.removeIf(p -> now - p.at() > 300);
+		pendingGained.removeIf(p -> now - p.at() > 300);
+		if (lost.size() + gained.size() > 24) {
+			pendingLost.clear();
+			pendingGained.clear();
+		} else {
+			for (Change change : lost) pendingLost.add(new Pending(change, now));
+			for (Change change : gained) pendingGained.add(new Pending(change, now));
+			for (int gi = pendingGained.size() - 1; gi >= 0; gi--) {
+				Change g = pendingGained.get(gi).change();
+				for (int li = pendingLost.size() - 1; li >= 0; li--) {
+					Change l = pendingLost.get(li).change();
+					if (l.slot() == g.slot() || !ItemStack.areItemsEqual(l.stack(), g.stack())
+						|| !ItemStack.areTagsEqual(l.stack(), g.stack())) continue;
+					flights.add(new Flight(g.stack(), slots.get(l.slot()), slots.get(g.slot()), now));
+					if (System.getProperty("zerovisual.devSwapItemsMs") != null)
+						com.zerovisual.ZeroVisualClient.LOGGER.info("Dev SmoothSwap flight {} -> {}", l.slot(), g.slot());
+					pendingLost.remove(li);
+					pendingGained.remove(gi);
+					break;
 				}
 			}
 		}
@@ -92,8 +120,14 @@ public class SmoothSwap extends Module {
 			ctx.getMatrices().push();
 			ctx.getMatrices().translate(x, y, 250);
 			ctx.drawItem(f.stack(), 0, 0);
-			ctx.drawStackOverlay(mc.textRenderer, f.stack(), 0, 0);
+			ctx.drawStackOverlay(f.stack(), 0, 0);
 			ctx.getMatrices().pop();
 		}
+	}
+
+	private static ItemStack withCount(ItemStack stack, int count) {
+		ItemStack copy = stack.copy();
+		copy.setCount(count);
+		return copy;
 	}
 }

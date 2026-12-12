@@ -37,10 +37,10 @@ public class TotemCounter extends HudModule {
 	public void render(DrawContext ctx, float tickDelta) {
 		if (mc.player == null) return;
 		int count = 0;
-		PlayerInventory inventory = mc.player.getInventory();
+		PlayerInventory inventory = mc.player.inventory;
 		for (int i = 0; i < inventory.size(); i++) {
 			ItemStack stack = inventory.getStack(i);
-			if (stack.isOf(Items.TOTEM_OF_UNDYING)) count += stack.getCount();
+			if (stack.getItem() == Items.TOTEM_OF_UNDYING) count += stack.getCount();
 		}
 		if (count == 0 && !showZero.get() && !isEditing()) return;
 

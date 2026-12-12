@@ -26,17 +26,17 @@ public class AutoTool extends Module {
 	/** Drawn on the HUD after the vanilla hotbar. */
 	public void render(DrawContext ctx) {
 		if (mc.player == null || mc.world == null || mc.player.isSpectator()) return;
-		if (onlyWhileMining.get() && !mc.options.attackKey.isPressed()) return;
+		if (onlyWhileMining.get() && !mc.options.keyAttack.isPressed()) return;
 		if (!(mc.crosshairTarget instanceof BlockHitResult hit) || hit.getType() != HitResult.Type.BLOCK) return;
 
 		BlockState state = mc.world.getBlockState(hit.getBlockPos());
 		if (state.isAir() || state.getHardness(mc.world, hit.getBlockPos()) <= 0) return;
 
-		int selected = mc.player.getInventory().selectedSlot;
+		int selected = mc.player.inventory.selectedSlot;
 		int best = -1;
-		float bestSpeed = mc.player.getInventory().getStack(selected).getMiningSpeedMultiplier(state);
+		float bestSpeed = mc.player.inventory.getStack(selected).getMiningSpeedMultiplier(state);
 		for (int i = 0; i < 9; i++) {
-			ItemStack stack = mc.player.getInventory().getStack(i);
+			ItemStack stack = mc.player.inventory.getStack(i);
 			float speed = stack.getMiningSpeedMultiplier(state);
 			// a tool that cannot harvest the drop is not "better" even if it is faster
 			if (state.isToolRequired() && !stack.isSuitableFor(state)) continue;

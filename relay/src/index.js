@@ -59,14 +59,18 @@ export class EmoteRoom {
 	}
 
 	webSocketMessage(socket, text) {
-		if (typeof text !== "string" || text.length > 300) return;
 		const info = socket.deserializeAttachment();
 		const minute = Math.floor(Date.now() / 60000);
 		if (minute !== info.minute) {
 			info.minute = minute;
 			info.count = 0;
 		}
+		// the counter must survive every early return, or malformed messages bypass the limit
 		if (++info.count > MAX_MESSAGES_PER_MINUTE) {
+			socket.serializeAttachment(info);
+			return;
+		}
+		if (typeof text !== "string" || text.length > 300) {
 			socket.serializeAttachment(info);
 			return;
 		}
@@ -74,6 +78,7 @@ export class EmoteRoom {
 		try {
 			message = JSON.parse(text);
 		} catch {
+			socket.serializeAttachment(info);
 			return;
 		}
 		if (message.t === "play" && ID.test(message.id)) {

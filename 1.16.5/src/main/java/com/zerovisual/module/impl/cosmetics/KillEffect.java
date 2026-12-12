@@ -12,16 +12,14 @@ import com.zerovisual.util.TargetTracker;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
 import net.minecraft.client.render.VertexConsumerProvider;
 import net.minecraft.client.render.entity.EntityRenderer;
-import net.minecraft.client.render.entity.state.EntityRenderState;
-import net.minecraft.client.render.entity.state.LivingEntityRenderState;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityType;
 import net.minecraft.entity.LightningEntity;
 import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.SpawnReason;
 import net.minecraft.sound.SoundEvents;
-import net.minecraft.util.math.RotationAxis;
+import net.minecraft.util.math.Quaternion;
+import net.minecraft.util.math.Vec3f;
 import net.minecraft.util.math.Vec3d;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
@@ -92,7 +90,7 @@ public class KillEffect extends Module {
 	}
 
 	public boolean isHidden(Entity entity) {
-		return !hidden.isEmpty() && hidden.contains(entity.getId());
+		return !hidden.isEmpty() && hidden.contains(entity.getEntityId());
 	}
 
 	@Override
@@ -110,13 +108,13 @@ public class KillEffect extends Module {
 	public void trigger(LivingEntity entity) {
 		Vec3d pos = entity.getPos();
 		if (style.is("Lightning")) {
-			LightningEntity bolt = EntityType.LIGHTNING_BOLT.create(mc.world, SpawnReason.TRIGGERED);
+			LightningEntity bolt = EntityType.LIGHTNING_BOLT.create(mc.world);
 			if (bolt != null) {
 				// a negative id can never collide with a real (server) entity, addEntity removes duplicates by id
-				bolt.setId(nextClientId--);
+				bolt.setEntityId(nextClientId--);
 				bolt.refreshPositionAfterTeleport(pos);
 				bolt.setCosmetic(true);
-				mc.world.addEntity(bolt);
+				mc.world.addEntity(bolt.getEntityId(), bolt);
 			}
 		} else if (style.is("Black hole")) {
 			startHole(entity);
@@ -135,21 +133,13 @@ public class KillEffect extends Module {
 	@SuppressWarnings({"unchecked", "rawtypes"})
 	private void startHole(LivingEntity entity) {
 		EntityRenderer renderer = mc.getEntityRenderDispatcher().getRenderer(entity);
-		// an own copy of the render state: the renderer reuses its cached one for every entity
-		EntityRenderState state = renderer.createRenderState();
-		renderer.updateRenderState(entity, state, 1f);
-		state.displayName = null;
-		state.onFire = false;
-		if (state instanceof LivingEntityRenderState living) {
-			// standing up again and looking down at the ground
-			living.deathTime = 0;
-			living.hurt = false;
-			living.pitch = 45f;
-			living.limbAmplitudeMultiplier = 0;
-		}
+		// the body keeps its own renderer, but stands up again and looks down at the ground
+		entity.deathTime = 0;
+		entity.hurtTime = 0;
+		entity.pitch = 45f;
 		int light = mc.getEntityRenderDispatcher().getLight(entity, 1f);
-		holes.add(new Hole(state, renderer, entity.getId(), entity.getPos(), entity.getHeight(), light, System.currentTimeMillis()));
-		hidden.add(entity.getId());
+		holes.add(new Hole(entity, renderer, entity.getPos(), entity.getHeight(), light, System.currentTimeMillis()));
+		hidden.add(entity.getEntityId());
 		if (sound.get()) mc.player.playSound(SoundEvents.BLOCK_RESPAWN_ANCHOR_CHARGE, 0.5f, 0.5f);
 	}
 
@@ -164,7 +154,7 @@ public class KillEffect extends Module {
 		int accent = Theme.accent();
 		int light = Theme.accentLight();
 
-		WorldRender.begin();
+		WorldRender.begin(context);
 		Iterator<Wave> it = waves.iterator();
 		while (it.hasNext()) {
 			Wave wave = it.next();
@@ -186,7 +176,7 @@ public class KillEffect extends Module {
 			float flash = 1f - Math.min(1, t * 2.5f);
 			if (flash > 0) {
 				Vec3d mid = wave.pos.add(0, 1, 0);
-				WorldRender.glowDot(WorldRender.billboard(mid, cam, context.camera().getRotation()), 0.25f + (1 - flash) * 0.4f,
+				WorldRender.glowDot(WorldRender.billboard(mid, cam, cameraRotation(context)), 0.25f + (1 - flash) * 0.4f,
 					ColorUtil.withAlpha(light, flash));
 			}
 		}
@@ -197,7 +187,7 @@ public class KillEffect extends Module {
 
 	private void renderHoles(WorldRenderContext context) {
 		Vec3d cam = context.camera().getPos();
-		Quaternionf rotation = context.camera().getRotation();
+		Quaternionf rotation = cameraRotation(context);
 		long now = System.currentTimeMillis();
 		VertexConsumerProvider.Immediate consumers = mc.getBufferBuilders().getEntityVertexConsumers();
 
@@ -206,13 +196,13 @@ public class KillEffect extends Module {
 			Hole hole = it.next();
 			float s = (now - hole.start) / 1000f;
 			if (s >= HOLE_END) {
-				hidden.remove(hole.entityId);
+				hidden.remove(hole.entity.getEntityId());
 				it.remove();
 				continue;
 			}
 			if (s >= ABSORB_END && !hole.collapsed) {
 				hole.collapsed = true;
-				if (sound.get()) mc.player.playSound(SoundEvents.BLOCK_RESPAWN_ANCHOR_DEPLETE.value(), 0.6f, 0.7f);
+				if (sound.get()) mc.player.playSound(SoundEvents.BLOCK_RESPAWN_ANCHOR_DEPLETE, 0.6f, 0.7f);
 			}
 
 			// where the hole ends up: just above the head
@@ -227,10 +217,10 @@ public class KillEffect extends Module {
 			// the body: stays until the hole arrives, then is pulled up into it, shrinking and spinning
 			if (s < ABSORB_END) {
 				float pull = s < DESCEND_END ? 0 : easeIn((s - DESCEND_END) / (ABSORB_END - DESCEND_END));
-				renderBody(hole, cam, center, pull, consumers);
+				renderBody(hole, cam, center, pull, consumers, context);
 			}
 
-			WorldRender.begin();
+			WorldRender.begin(context);
 			if (s < COLLAPSE_END && holeSize > 0.01f) drawHole(center, cam, rotation, holeSize, s, appear);
 			if (s >= COLLAPSE_END) {
 				float w = (s - COLLAPSE_END) / (HOLE_END - COLLAPSE_END);
@@ -241,21 +231,23 @@ public class KillEffect extends Module {
 	}
 
 	@SuppressWarnings({"unchecked", "rawtypes"})
-	private void renderBody(Hole hole, Vec3d cam, Vec3d center, float pull, VertexConsumerProvider.Immediate consumers) {
+	private void renderBody(Hole hole, Vec3d cam, Vec3d center, float pull, VertexConsumerProvider.Immediate consumers, WorldRenderContext context) {
 		float scale = 1f - pull;
 		if (scale <= 0.02f) return;
 		// the feet travel up to the hole while the body shrinks around its middle
-		Vec3d feet = hole.pos.lerp(center.subtract(0, hole.height * 0.5 * scale, 0), pull);
-		MatrixStack matrices = new MatrixStack();
+		Vec3d feet = hole.pos.add(center.subtract(0, hole.height * 0.5 * scale, 0).subtract(hole.pos).multiply(pull));
+		MatrixStack matrices = context.matrixStack();
+		matrices.push();
 		matrices.translate(feet.x - cam.x, feet.y - cam.y, feet.z - cam.z);
 		matrices.translate(0, hole.height * 0.5 * scale, 0);
-		matrices.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(pull * pull * 720f));
+		matrices.multiply(new Quaternion(Vec3f.POSITIVE_Y, pull * pull * 720f, true));
 		matrices.scale(scale, scale, scale);
 		matrices.translate(0, -hole.height * 0.5, 0);
-		Vec3d offset = hole.renderer.getPositionOffset(hole.state);
+		Vec3d offset = hole.renderer.getPositionOffset(hole.entity, 1f);
 		matrices.translate(offset.x, offset.y, offset.z);
-		hole.renderer.render(hole.state, matrices, consumers, hole.light);
+		hole.renderer.render(hole.entity, hole.entity.yaw, 1f, matrices, consumers, hole.light);
 		consumers.draw();
+		matrices.pop();
 	}
 
 	/** Black core with a glowing accretion ring and particles circling around it, facing the camera. */
@@ -290,6 +282,11 @@ public class KillEffect extends Module {
 		WorldRender.ring(WorldRender.flat(center, cam), r * 0.8f, 0.05f * alpha + 0.01f, b, a, 0.15f);
 		float flash = 1f - Math.min(1f, w * 3f);
 		if (flash > 0) WorldRender.glowDot(WorldRender.billboard(center, cam, rotation), 0.12f + 0.2f * w, ColorUtil.withAlpha(0xFFFFFFFF, flash));
+	}
+
+	private static Quaternionf cameraRotation(WorldRenderContext context) {
+		Quaternion q = context.camera().getRotation();
+		return new Quaternionf(q.getX(), q.getY(), q.getZ(), q.getW());
 	}
 
 	private static float easeOut(float t) {
@@ -338,7 +335,7 @@ public class KillEffect extends Module {
 				double angle = i * 2.4 + local * 9;
 				float r = 0.62f * (1f - local * 0.7f);
 				Vec3d at = soul.pos.add(Math.cos(angle) * r, 0.2 + local * (2.4 + i * 0.12), Math.sin(angle) * r);
-				WorldRender.glowDot(WorldRender.billboard(at, cam, context.camera().getRotation()), 0.055f * (1f - local * 0.6f),
+				WorldRender.glowDot(WorldRender.billboard(at, cam, cameraRotation(context)), 0.055f * (1f - local * 0.6f),
 					ColorUtil.withAlpha(i % 2 == 0 ? light : accent, (1f - local) * fade));
 			}
 		}
@@ -348,21 +345,18 @@ public class KillEffect extends Module {
 	}
 
 	private static final class Hole {
-		final EntityRenderState state;
+		final LivingEntity entity;
 		@SuppressWarnings("rawtypes")
 		final EntityRenderer renderer;
-		final int entityId;
 		final Vec3d pos;
 		final float height;
 		final int light;
 		final long start;
 		boolean collapsed;
 
-		@SuppressWarnings("rawtypes")
-		Hole(EntityRenderState state, EntityRenderer renderer, int entityId, Vec3d pos, float height, int light, long start) {
-			this.state = state;
+		Hole(LivingEntity entity, @SuppressWarnings("rawtypes") EntityRenderer renderer, Vec3d pos, float height, int light, long start) {
+			this.entity = entity;
 			this.renderer = renderer;
-			this.entityId = entityId;
 			this.pos = pos;
 			this.height = height;
 			this.light = light;

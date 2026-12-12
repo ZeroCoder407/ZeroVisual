@@ -36,6 +36,8 @@ public class ModuleButton {
 
 	public ModuleButton(Module module) {
 		this.module = module;
+		if (net.fabricmc.loader.api.FabricLoader.getInstance().isDevelopmentEnvironment()
+			&& module.getName().equals(System.getProperty("zerovisual.devExpandModule"))) expanded = true;
 		this.enabled = new Anim(14f, module.isEnabled() ? 1f : 0f);
 		for (Setting<?> setting : module.getSettings()) {
 			if (setting instanceof BooleanSetting s) components.add(new BooleanComponent(s));

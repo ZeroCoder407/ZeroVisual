@@ -4,8 +4,8 @@
 // asks for advice only - it never performs an action, and the prompt says so.
 const GROQ = "https://api.groq.com/openai/v1";
 const MODEL = "openai/gpt-oss-20b";
-const MAX_BODY = 2000;
-const MAX_TIPS = 3;
+const MAX_BODY = 8000;
+const MAX_TIPS = 1;
 const TTL = 30;
 const LEVELS = new Set(["danger", "warn", "info"]);
 
@@ -46,12 +46,40 @@ export async function handleAi(request, env, ctx) {
 function clean(s) {
 	const num = (v, lo, hi) => (typeof v === "number" && Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : 0);
 	const words = (v, n) => (Array.isArray(v) ? v.filter((w) => typeof w === "string" && /^[a-z_]{1,24}$/.test(w)).slice(0, n) : []);
+	const item = (v) => (typeof v === "string" && /^[a-z0-9_]{1,40}$/.test(v) ? v : null);
 	const mobs = Array.isArray(s.mobs) ? s.mobs.filter((m) => m && typeof m.type === "string" && /^[a-z_]{1,24}$/.test(m.type)).slice(0, 8).map((m) => ({
 		type: m.type,
 		dist: Math.round(num(m.dist, 0, 64)),
 		targeting: m.targeting === true,
 		fuse: m.fuse === true,
 	})) : [];
+	const near = Array.isArray(s.near) ? s.near.slice(0, 12).map((p) => ({
+		d: Math.round(num(p?.d ?? p?.dist, 0, 64)),
+		friend: p?.friend === true,
+		danger: p?.danger === true,
+		ar: Math.round(num(p?.ar, 0, 30)),
+		wp: typeof p?.wp === "string" && /^(sword|axe|bow|trident)$/.test(p.wp) ? p.wp : undefined,
+		sp: p?.sp === true,
+		lk: p?.lk === true,
+	})) : [];
+	const inventory = Array.isArray(s.inventory) ? s.inventory.slice(0, 48).map((i) => {
+		const n = item(i?.n);
+		return n ? { n, c: Math.round(num(i.c, 1, 64)), d: i.d === undefined ? undefined : Math.round(num(i.d, 0, 100)) } : null;
+	}).filter(Boolean) : [];
+	const lidar = Array.isArray(s.terrain?.lidar) ? s.terrain.lidar.slice(0, 8).map((r) => ({
+		a: Math.round(num(r?.a, 0, 360)),
+		wall: Math.round(num(r?.wall, 0, 10)),
+		drop: Math.round(num(r?.drop, 0, 16)),
+		lava: r?.lava === true,
+		water: r?.water === true,
+		fire: r?.fire === true,
+	})) : [];
+	const attacker = s.attacker && typeof s.attacker === "object" ? {
+		hp: Math.round(num(s.attacker.hp, 0, 40)),
+		ar: Math.round(num(s.attacker.ar, 0, 30)),
+		wp: typeof s.attacker.wp === "string" && /^(sword|axe|bow|trident)$/.test(s.attacker.wp) ? s.attacker.wp : undefined,
+		dir: ["front", "behind", "left", "right"].includes(s.attacker.dir) ? s.attacker.dir : undefined,
+	} : null;
 	const t = s.terrain && typeof s.terrain === "object" ? s.terrain : {};
 	return {
 		hp: num(s.hp, 0, 1),
@@ -60,21 +88,35 @@ function clean(s) {
 		effects: words(s.effects, 6),
 		mobs,
 		players: Math.round(num(s.players, 0, 50)),
+		friends: Math.round(num(s.friends, 0, 50)),
+		near,
+		inventory,
 		arrows: Math.round(num(s.arrows, 0, 10)),
+		hit: s.hit === true,
+		hits: Math.round(num(s.hits, 0, 20)),
+		attacker,
+		underAttack: s.underAttack === true,
 		fall: Math.round(num(s.fall, 0, 64)),
 		night: s.night === true,
-		terrain: { lava: t.lava === true, cliff: t.cliff === true, fire: t.fire === true, water: t.water === true },
+		terrain: { lava: t.lava === true, cliff: t.cliff === true, fire: t.fire === true, water: t.water === true, lidar },
 		lang: typeof s.lang === "string" ? s.lang : "en",
 	};
 }
 
+
 async function ask(env, state, lang) {
 	const system = `You are a Minecraft survival coach. The player's client sends a JSON snapshot of the situation. ` +
 		`Reply with JSON only, exactly {"tips":[{"text":"...","level":"danger|warn|info"}]}. ` +
-		`Give at most ${MAX_TIPS} tips, the most dangerous first. Each tip is one concrete action the player can do right now: ` +
+		`Give one tip (at most ${MAX_TIPS}), the most dangerous first. Each tip is one concrete action the player can do right now: ` +
 		`move away, retreat, eat, drink, block with a shield, jump, place a block, swim up, light the area, stop fighting. ` +
-		`Use only the data; never invent mobs, items or terrain. Do not suggest cheats, macros, automation, or controlling other players or mobs. ` +
-		`Each text is imperative and under 60 characters. If the situation is safe, return {"tips":[]}. ` +
+		`Consider the whole inventory (weapons, food, blocks, potions), the terrain lidar (walls, drops, lava, water, fire), the mobs and the players. ` +
+		`near[].danger is true only for a non-friend who has kept closing in with a sword or axe for a couple of seconds; ` +
+		`near[].wp/sp/lk show the weapon, sprint and look signals. Players merely standing nearby are not threats. ` +
+		`Friends are not threats. Use only the data; never invent mobs, items or terrain. Do not suggest cheats, macros, automation, or controlling other players or mobs. ` +
+		`If underAttack is true the player is being hit right now: the tip must be the fastest survival action (run, block with a shield, eat, jump away, place blocks). ` +
+		`hits is how many hits were taken in the last 5 seconds; three or more means a combo - advise breaking it off at once. ` +
+		`attacker (when present) is the player hitting you: their hp, armour, weapon and the direction they hit from (front/behind/left/right). ` +
+		`Each text is imperative and under 60 characters. If the situation is safe, return {"tips":[]} - the client shows "calm" itself. ` +
 		`Write in ${lang === "ru" ? "Russian" : "English"}.`;
 	if (env.AI) {
 		// the same open-weight model on Cloudflare's own GPUs: Groq answers Cloudflare's egress with 403
@@ -168,10 +210,16 @@ function signature(state, lang) {
 		effects: [...state.effects].sort(),
 		mobs,
 		players: Math.min(2, state.players),
+		friends: Math.min(2, state.friends),
+		near: state.near.map((p) => `${p.friend ? 1 : 0}:${p.d <= 5 ? 0 : p.d <= 12 ? 1 : 2}:${p.danger ? 1 : 0}`).sort(),
+		items: state.inventory.map((i) => i.n).sort().slice(0, 40),
 		arrows: Math.min(1, state.arrows),
 		fall: state.fall > 3,
 		night: state.night,
-		terrain: state.terrain,
+		terrain: {
+			lava: state.terrain.lava, cliff: state.terrain.cliff, fire: state.terrain.fire, water: state.terrain.water,
+			lidar: state.terrain.lidar.map((r) => `${Math.round(r.a / 45)}:${r.wall <= 2 ? 0 : r.wall <= 5 ? 1 : 2}:${r.drop > 3 ? 1 : 0}:${r.lava || r.fire ? 1 : 0}`),
+		},
 		lang,
 	});
 }

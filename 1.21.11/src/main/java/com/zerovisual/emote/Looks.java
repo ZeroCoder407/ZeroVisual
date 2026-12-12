@@ -29,6 +29,7 @@ public final class Looks {
 	private static Look sent;
 	private static int sentGeneration = -1;
 	private static long lastSend;
+	private static boolean sentClear;
 
 	private Looks() {
 	}
@@ -72,6 +73,7 @@ public final class Looks {
 		OTHERS.clear();
 		sent = null;
 		sentGeneration = -1;
+		sentClear = false;
 	}
 
 	/**
@@ -83,10 +85,25 @@ public final class Looks {
 	public static void tick(boolean room, boolean share) {
 		if (!room) {
 			sent = null;
+			sentClear = false;
 			return;
 		}
 		long now = System.currentTimeMillis();
-		Look mine = share ? own() : EMPTY;
+		if (!share) {
+			// not sharing: tell the room once that there is nothing to show, the badge goes with it
+			if (!sentClear || EmoteSync.generation() != sentGeneration) {
+				JsonObject clear = new JsonObject();
+				clear.addProperty("t", "look");
+				EmoteSync.sendRaw(clear.toString());
+				sentClear = true;
+				sent = null;
+				sentGeneration = EmoteSync.generation();
+				lastSend = now;
+			}
+			return;
+		}
+		sentClear = false;
+		Look mine = own();
 		boolean changed = !Objects.equals(mine, sent) || EmoteSync.generation() != sentGeneration;
 		if (!changed || now - lastSend < SEND_GAP_MS) return;
 

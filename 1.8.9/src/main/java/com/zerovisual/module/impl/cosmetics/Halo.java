@@ -45,12 +45,13 @@ public class Halo extends Module implements com.zerovisual.ZeroVisualClient.Worl
 			if (!(entry instanceof AbstractClientPlayer)) continue;
 			AbstractClientPlayer player = (AbstractClientPlayer) entry;
 			boolean self = player == mc.thePlayer;
+			if (self && !isEnabled()) continue;
 			if (self && !context.camera().isThirdPerson()) continue;
 			int base;
 			if (self) {
 				base = colorForSelf();
 			} else {
-				if (!others.get()) continue;
+				if (!others.get() || !com.zerovisual.module.impl.cosmetics.Social.showsOthers()) continue;
 				Looks.Look look = Looks.of(player.getUniqueID());
 				if (look == null || !look.halo()) continue;
 				base = look.haloColor() >>> 24 == 0 ? Theme.accent() : look.haloColor();

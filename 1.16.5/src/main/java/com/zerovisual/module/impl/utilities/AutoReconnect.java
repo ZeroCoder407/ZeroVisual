@@ -9,7 +9,7 @@ import net.fabricmc.fabric.api.client.screen.v1.Screens;
 import net.minecraft.client.gui.screen.DisconnectedScreen;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.screen.TitleScreen;
-import net.minecraft.client.gui.screen.multiplayer.ConnectScreen;
+import net.minecraft.client.gui.screen.ConnectScreen;
 import net.minecraft.client.gui.screen.multiplayer.MultiplayerScreen;
 import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.client.gui.widget.ClickableWidget;
@@ -41,20 +41,19 @@ public class AutoReconnect extends Module {
 		ServerInfo server = lastServer;
 
 		int bottom = screen.height / 2;
-		for (ClickableWidget widget : Screens.getButtons(screen)) bottom = Math.max(bottom, widget.getY() + widget.getHeight());
+		for (ClickableWidget widget : Screens.getButtons(screen)) bottom = Math.max(bottom, widget.y + widget.getHeight());
 		int y = bottom + 4;
 
 		long[] deadline = {auto.get() ? System.currentTimeMillis() + Math.round(delay.get() * 1000) : 0};
-		ButtonWidget reconnect = ButtonWidget.builder(label(deadline[0]), b -> reconnect(server))
-			.dimensions(screen.width / 2 - 100, y, 200, 20).build();
+		ButtonWidget reconnect = new ButtonWidget(screen.width / 2 - 100, y, 200, 20, label(deadline[0]), b -> reconnect(server));
 		Screens.getButtons(screen).add(reconnect);
 
 		if (deadline[0] > 0) {
-			ButtonWidget cancel = ButtonWidget.builder(Text.translatable("zerovisual.reconnect.cancel"), b -> {
+			ButtonWidget cancel = new ButtonWidget(screen.width / 2 - 100, y + 24, 200, 20, new net.minecraft.text.TranslatableText("zerovisual.reconnect.cancel"), b -> {
 				deadline[0] = 0;
 				reconnect.setMessage(label(0));
 				b.visible = false;
-			}).dimensions(screen.width / 2 - 100, y + 24, 200, 20).build();
+			});
 			Screens.getButtons(screen).add(cancel);
 
 			ScreenEvents.afterTick(screen).register(s -> {
@@ -70,13 +69,13 @@ public class AutoReconnect extends Module {
 	}
 
 	private static Text label(long deadline) {
-		if (deadline == 0) return Text.translatable("zerovisual.reconnect");
+		if (deadline == 0) return new net.minecraft.text.TranslatableText("zerovisual.reconnect");
 		long seconds = Math.max(0, (deadline - System.currentTimeMillis() + 999) / 1000);
-		return Text.translatable("zerovisual.reconnect.timer", seconds);
+		return new net.minecraft.text.TranslatableText("zerovisual.reconnect.timer", seconds);
 	}
 
 	private void reconnect(ServerInfo server) {
-		ConnectScreen.connect(new MultiplayerScreen(new TitleScreen()), mc, ServerAddress.parse(server.address), server, false, null);
+		mc.openScreen(new ConnectScreen(new MultiplayerScreen(new TitleScreen()), mc, server));
 	}
 
 	public static boolean isDisconnectScreen(Screen screen) {

@@ -12,11 +12,9 @@ import com.zerovisual.setting.BooleanSetting;
 import com.zerovisual.setting.ModeSetting;
 import com.zerovisual.setting.NumberSetting;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
-import net.minecraft.client.gl.ShaderProgramKeys;
 import net.minecraft.client.render.BufferBuilder;
 import net.minecraft.client.render.BufferRenderer;
 import net.minecraft.client.render.Tessellator;
-import net.minecraft.client.render.VertexFormat;
 import net.minecraft.client.render.VertexFormats;
 import net.minecraft.entity.Entity;
 import net.minecraft.util.Identifier;
@@ -31,7 +29,7 @@ import java.util.Random;
 
 /** Glowing stars (or circles) bursting out of the entity you hit. */
 public class HitParticles extends Module {
-	private static final Identifier STAR = Identifier.of(ZeroVisualClient.MOD_ID, "textures/gui/star_white.png");
+	private static final Identifier STAR = new Identifier(ZeroVisualClient.MOD_ID, "textures/gui/star_white.png");
 	private static final int MAX_PARTICLES = 400;
 
 	public final ModeSetting shape = add(new ModeSetting("Shape", "Stars", "Stars", "Circles"));
@@ -90,7 +88,7 @@ public class HitParticles extends Module {
 		if (particles.isEmpty()) return;
 
 		Vec3d cam = context.camera().getPos();
-		Quaternionf rotation = context.camera().getRotation();
+		Quaternionf rotation = rot(context);
 		int accent = Theme.accent();
 		int light = Theme.accentLight();
 
@@ -102,20 +100,19 @@ public class HitParticles extends Module {
 			RenderSystem.enableBlend();
 			// additive blending makes overlapping stars glow
 			RenderSystem.blendFunc(GlStateManager.SrcFactor.SRC_ALPHA, GlStateManager.DstFactor.ONE);
-			RenderSystem.setShader(ShaderProgramKeys.POSITION_TEX_COLOR);
-			RenderSystem.setShaderTexture(0, STAR);
-			BufferBuilder buffer = Tessellator.getInstance().begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_TEXTURE_COLOR);
+			RenderSystem.enableTexture();
+			mc.getTextureManager().bindTexture(STAR);
+			BufferBuilder buffer = Tessellator.getInstance().getBuffer();
+			buffer.begin(7, VertexFormats.POSITION_TEXTURE_COLOR);
 			for (Particle p : particles) {
 				float t = p.age / life;
 				float s = size.getFloat() * p.scale * (1f - t * 0.5f);
 				int color = ColorUtil.withAlpha(ColorUtil.lerp(accent, light, p.hue), 1f - t * t);
 				Matrix4f m = billboard(p, cam, rotation);
-				buffer.vertex(m, -s, -s, 0).texture(0, 1).color(color);
-				buffer.vertex(m, s, -s, 0).texture(1, 1).color(color);
-				buffer.vertex(m, s, s, 0).texture(1, 0).color(color);
-				buffer.vertex(m, -s, s, 0).texture(0, 0).color(color);
+				quad(buffer, com.zerovisual.render.WorldRender.view(m), -s, s, color);
 			}
-			BufferRenderer.drawWithGlobalProgram(buffer.end());
+			buffer.end();
+			BufferRenderer.draw(buffer);
 			RenderSystem.defaultBlendFunc();
 			RenderSystem.disableBlend();
 		} else {
@@ -157,5 +154,23 @@ public class HitParticles extends Module {
 			this.spin = spin;
 			this.hue = hue;
 		}
+	}
+
+	private static void quad(BufferBuilder b, Matrix4f m, float s, float size, int color) {
+		int a = (color >>> 24) & 255, r = (color >> 16) & 255, g = (color >> 8) & 255, bl = color & 255;
+		vertex(b, m, -size, -size, 0, 1, r, g, bl, a);
+		vertex(b, m, size, -size, 1, 1, r, g, bl, a);
+		vertex(b, m, size, size, 1, 0, r, g, bl, a);
+		vertex(b, m, -size, size, 0, 0, r, g, bl, a);
+	}
+
+	private static void vertex(BufferBuilder b, Matrix4f m, float x, float y, float u, float v, int r, int g, int bl, int a) {
+		org.joml.Vector3f p = m.transformPosition(x, y, 0, new org.joml.Vector3f());
+		b.vertex(p.x, p.y, p.z).texture(u, v).color(r, g, bl, a).next();
+	}
+
+	private static org.joml.Quaternionf rot(net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext c) {
+		net.minecraft.util.math.Quaternion q = c.camera().getRotation();
+		return new org.joml.Quaternionf(q.getX(), q.getY(), q.getZ(), q.getW());
 	}
 }

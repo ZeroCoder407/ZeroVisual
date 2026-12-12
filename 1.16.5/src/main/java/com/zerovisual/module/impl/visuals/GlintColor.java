@@ -34,14 +34,14 @@ public class GlintColor extends Module {
 		else c = useAccent.get() ? Theme.accent() : color.get();
 		float k = brightness.getFloat();
 		float r = ((c >> 16) & 0xFF) / 255f, g = ((c >> 8) & 0xFF) / 255f, b = (c & 0xFF) / 255f;
-		RenderSystem.setShaderColor(r / TEX_R * k, g / TEX_G * k, b / TEX_B * k, 1f);
+		RenderSystem.color4f(r / TEX_R * k, g / TEX_G * k, b / TEX_B * k, 1f);
 		applied = true;
 	}
 
 	/** Glint texturing was cleared: restore the shader color. */
 	public void reset() {
 		if (!applied) return;
-		RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
+		RenderSystem.color4f(1f, 1f, 1f, 1f);
 		applied = false;
 	}
 }

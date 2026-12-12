@@ -2,13 +2,12 @@ package com.zerovisual.module.impl.hud;
 
 import com.zerovisual.module.Category;
 import com.zerovisual.module.Module;
-import com.zerovisual.render.DrawContext;
-import net.minecraft.client.gui.PlayerSkinDrawer;
 import net.minecraft.client.gui.hud.ChatHudLine;
 import net.minecraft.client.network.ClientPlayNetworkHandler;
 import net.minecraft.client.network.PlayerListEntry;
-import net.minecraft.client.util.SkinTextures;
+import net.minecraft.text.OrderedText;
 import net.minecraft.text.Text;
+import net.minecraft.util.Identifier;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Collections;
@@ -26,16 +25,16 @@ public class ChatHeads extends Module {
 	/** The name must start within this many characters, so names mentioned later in a message are ignored. */
 	private static final int MAX_NAME_POSITION = 40;
 
-	private final Map<ChatHudLine.Visible, Head> heads = Collections.synchronizedMap(new WeakHashMap<>());
+	private final Map<OrderedText, Identifier> heads = Collections.synchronizedMap(new WeakHashMap<>());
 	@Nullable
-	private SkinTextures pending;
+	private Identifier pending;
 
 	public ChatHeads() {
 		super("ChatHeads", "Player heads next to their chat messages", Category.HUD);
 		setEnabled(true);
 	}
 
-	/** Start of ChatHud#addVisibleMessage: find the sender of the message. */
+	/** Start of ChatHud#addMessage: find the sender of the message. */
 	public void beginMessage(Text content) {
 		pending = isEnabled() ? findSender(content.getString()) : null;
 	}
@@ -45,31 +44,25 @@ public class ChatHeads extends Module {
 		return pending != null ? width - OFFSET : width;
 	}
 
-	/** End of ChatHud#addVisibleMessage: the first {@code count} visible lines belong to the message. */
-	public void endMessage(List<ChatHudLine.Visible> visible, int count) {
+	/** End of ChatHud#addMessage: the first {@code added} visible lines belong to the message, topmost gets the head. */
+	public void endMessage(List<ChatHudLine<OrderedText>> visible, int added) {
 		if (pending == null) return;
-		count = Math.min(count, visible.size());
-		for (int i = 0; i < count; i++) {
+		added = Math.min(added, visible.size());
+		if (added > 0) {
 			// lines are inserted at the front, so the first line of the message has the highest index
-			heads.put(visible.get(i), new Head(pending, i == count - 1));
+			heads.put(visible.get(added - 1).getText(), pending);
 		}
 		pending = null;
 	}
 
-	/** Draws the head for a chat line and returns the text offset (0 when the line has no head). */
-	public int drawHead(DrawContext ctx, ChatHudLine.Visible line, int y, int color) {
-		if (!isEnabled() || line == null) return 0;
-		Head head = heads.get(line);
-		if (head == null) return 0;
-		if (head.first) {
-			int alpha = (color >>> 24) & 0xFF;
-			PlayerSkinDrawer.draw(ctx, head.skin, 0, y, 8, (Math.max(alpha, 4) << 24) | 0xFFFFFF);
-		}
-		return OFFSET;
+	/** Skin to draw in front of this chat line, or null. */
+	@Nullable
+	public Identifier head(OrderedText text) {
+		return isEnabled() ? heads.get(text) : null;
 	}
 
 	@Nullable
-	private SkinTextures findSender(String message) {
+	private Identifier findSender(String message) {
 		ClientPlayNetworkHandler network = mc.getNetworkHandler();
 		if (network == null) return null;
 		PlayerListEntry best = null;
@@ -82,7 +75,7 @@ public class ChatHeads extends Module {
 				bestIndex = index;
 			}
 		}
-		return best != null ? best.getSkinTextures() : null;
+		return best != null && best.hasSkinTexture() ? best.getSkinTexture() : null;
 	}
 
 	/** Position of {@code name} in {@code text} as a whole word (Steve must not match Steve123), or -1. */
@@ -101,8 +94,5 @@ public class ChatHeads extends Module {
 
 	private static boolean isNameChar(char c) {
 		return c == '_' || Character.isLetterOrDigit(c);
-	}
-
-	private record Head(SkinTextures skin, boolean first) {
 	}
 }

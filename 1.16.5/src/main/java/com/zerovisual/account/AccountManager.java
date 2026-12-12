@@ -7,12 +7,10 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.zerovisual.ZeroVisualClient;
-import com.zerovisual.mixin.MinecraftClientAccessor;
+import com.zerovisual.mixins165.MinecraftClientAccessor;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.session.ProfileKeys;
-import net.minecraft.client.session.Session;
-import net.minecraft.util.Uuids;
+import net.minecraft.client.util.Session;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -21,7 +19,6 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import java.util.Optional;
 import java.util.Random;
 import java.util.regex.Pattern;
 
@@ -41,12 +38,11 @@ public class AccountManager {
 
 	/** The session the game was launched with, so it can be restored. */
 	private Session originalSession;
-	private ProfileKeys originalProfileKeys;
 
 	public void load() {
 		if (!Files.exists(file)) return;
 		try {
-			JsonObject root = JsonParser.parseString(Files.readString(file, StandardCharsets.UTF_8)).getAsJsonObject();
+			JsonObject root = new JsonParser().parse(Files.readString(file, StandardCharsets.UTF_8)).getAsJsonObject();
 			for (JsonElement e : root.getAsJsonArray("offline")) {
 				String name = e.getAsString();
 				if (VALID_NAME.matcher(name).matches() && !accounts.contains(name)) accounts.add(name);
@@ -113,12 +109,10 @@ public class AccountManager {
 	public void login(String name) {
 		MinecraftClient mc = MinecraftClient.getInstance();
 		rememberOriginal(mc);
-		Session session = new Session(name, Uuids.getOfflinePlayerUuid(name), "0",
-			Optional.empty(), Optional.empty(), Session.AccountType.LEGACY);
+		java.util.UUID uuid = java.util.UUID.nameUUIDFromBytes(("OfflinePlayer:" + name).getBytes(StandardCharsets.UTF_8));
+		Session session = new Session(name, uuid.toString(), "0", "legacy");
 		MinecraftClientAccessor accessor = (MinecraftClientAccessor) mc;
 		accessor.zerovisual$setSession(session);
-		// Offline sessions cannot sign chat; keys of the previous account must not be reused.
-		accessor.zerovisual$setProfileKeys(ProfileKeys.MISSING);
 		ZeroVisualClient.LOGGER.info("Switched to offline account {}", name);
 	}
 
@@ -126,13 +120,11 @@ public class AccountManager {
 		if (originalSession == null) return;
 		MinecraftClientAccessor accessor = (MinecraftClientAccessor) MinecraftClient.getInstance();
 		accessor.zerovisual$setSession(originalSession);
-		accessor.zerovisual$setProfileKeys(originalProfileKeys);
 		ZeroVisualClient.LOGGER.info("Restored original account {}", originalSession.getUsername());
 	}
 
 	private void rememberOriginal(MinecraftClient mc) {
 		if (originalSession != null) return;
 		originalSession = mc.getSession();
-		originalProfileKeys = mc.getProfileKeys();
 	}
 }

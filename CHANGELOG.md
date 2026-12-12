@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.7.0
+
+- **Minecraft 1.16.5 (Fabric)**: ZeroVisual now also comes for 1.16.5, with the same feature set as 1.21.4 where the version allows it: the ClickGUI and HUD editor, the emote wheel with group dances and the relay room, MusicMenu, cosmetics, kill effects, pets and the rest.
+- **New dances** for the emote wheel: China Hit, Dancin' Melody, Hype and TuTu France, all tracked from real videos and all solo.
+- **Social**, a separate cosmetics switch: share your own halo, wings and hat with the other ZeroVisual players on the server, see theirs (even with your own modules off) and show the small ZeroVisual badge above their name tags. Every part can be turned off: sharing, seeing others, badges. With Social off the cosmetics are private and the badge goes away.
+- **FightHelper** (HUD): short situational hints worked out on the client — players and mobs around, health, hunger, armor, projectiles and the ground under your feet. Advice only: it never moves, attacks or uses anything for you.
+- Fixed the group dance beat when the second player joins: every client adds the newcomer to the roster before splitting it into groups, so the dancer joins the beat of the first one instead of starting their own.
+
+- **FightHelper now thinks with you**: the HUD card shows the players in the chosen radius, up to three real warnings (lava, fire, falling, low health, hunger, breaking gear, creepers, mobs, arrows, cliffs) and one line of AI advice. The client streams a compact situation snapshot (health, food, armour, inventory, nearby mobs and players, an eight-ray terrain lidar) to the relay and the model answers with one concrete tip; on a calm situation it says so. The card has a moving gradient border and a status word.
+- **Real threat detection for players**: armour, a weapon in hand, sprinting past or simply standing nearby are not threats. A player is flagged only after 1.2 s of closing the distance with a sword or axe while looking at you or sprinting at you; when you take a hit the attacker is taken from the damage source and the warning says from which side the hit came (front, behind, left, right). Three hits in five seconds turn it into "taking heavy damage - retreat". A drawn bow aimed at you is reported too.
+- **Instant local advice in combat**: while the AI is still answering, the advice line already shows the quickest action from your own inventory - a golden apple, a shield in the offhand, an ender pearl, or simply backing off. The AI answer replaces it when it arrives.
+- **Friends** (`.friends add/remove/list/clear`): handled locally in chat, never sent to the server. Friends are never counted as threats by FightHelper and their name tag gets a tinted background; the tint colour is a Nametags setting.
+- **Waypoints by coordinates**: the waypoint screen takes typed X/Y/Z, the Add button creates the point there and Here fills the fields with your position.
+- **The relay now works on networks that block port 443**: Cloudflare answers on 8443, 2053, 2083, 2087 and 2096 as well, so the client starts on 8443 and falls back through the other ports (443 last). This fixes the endless "Analyzing..." and the emotes not syncing for players whose ISP drops the default port.
+- Fixed the Play With Friends screen showing raw translation keys on English clients, the English group-dance notification keys, and the 1.16.5 music/YouTube relay still using port 443.
+- Fixed FightHelper keeping the old combat state after a world change or respawn, and the relay reconnect hammering every 1.5 s during an outage (it now backs off to 15 s after a full round of ports).
+- The AI request uses the same port fallback as the emotes and shows "AI unavailable" instead of "Analyzing..." when every port fails.
+
 ## 0.6.0
 
 - **Minecraft 1.8.9 (Forge)**: ZeroVisual now also comes for Forge 1.8.9, with the ClickGUI, HUD editor, emotes, Play with friends, the title screen and the visual, cosmetic, HUD and performance modules. Left out, because 1.8.9 has no shields, totems or item cooldowns: ShieldColor, TotemPop, TotemCounter and Cooldowns. Hell and ArmsLegs kill effects and the dragon pet need the newer render states, so they live in the 1.21.4, 1.21.11 and 26.3 builds only.

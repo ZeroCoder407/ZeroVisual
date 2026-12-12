@@ -1,32 +1,29 @@
 package com.zerovisual.gui;
 
-import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.client.input.KeyEvent;
 import com.zerovisual.ZeroVisualClient;
 import com.zerovisual.render.Anim;
 import com.zerovisual.render.ColorUtil;
 import com.zerovisual.render.Render2D;
 import com.zerovisual.waypoint.WaypointManager;
 import com.zerovisual.waypoint.WaypointManager.Waypoint;
-import org.jetbrains.annotations.Nullable;
 import com.mojang.blaze3d.platform.InputConstants;
-
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.network.chat.Component;
+import org.jetbrains.annotations.Nullable;
 
-/**
- * Waypoint list of the current world. Add at your position, LMB on a row: show / hide,
- * RMB on a row: change color, ✕: delete.
- */
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+/** Waypoint list: add at typed X/Y/Z coordinates ("Here" fills them from the player). */
 public class WaypointsScreen extends Screen {
-	private static final float W = 300;
+	private static final float W = 320;
 	private static final float ROW_H = 24;
 	private static final int VISIBLE_ROWS = 7;
 
@@ -37,7 +34,12 @@ public class WaypointsScreen extends Screen {
 	private final Map<Object, Anim> hover = new HashMap<>();
 
 	private EditBox nameField;
+	private EditBox xField;
+	private EditBox yField;
+	private EditBox zField;
 	private int scroll;
+	private String status = "";
+	private int statusColor = Theme.TEXT_DIM;
 
 	public WaypointsScreen(@Nullable Screen parent) {
 		super(Component.literal("Waypoints"));
@@ -45,33 +47,37 @@ public class WaypointsScreen extends Screen {
 		this.manager = ZeroVisualClient.get().waypoints();
 	}
 
-	private float panelX() {
-		return (width - W) / 2f;
-	}
-
-	private float panelH() {
-		return 76 + VISIBLE_ROWS * ROW_H + 36;
-	}
-
-	private float panelY() {
-		return (height - panelH()) / 2f;
-	}
-
-	private float listY() {
-		return panelY() + 76;
-	}
+	private float panelX() { return (width - W) / 2f; }
+	private float panelH() { return 108 + VISIBLE_ROWS * ROW_H + 30; }
+	private float panelY() { return (height - panelH()) / 2f; }
+	private float listY() { return panelY() + 108; }
 
 	@Override
 	protected void init() {
 		float x = panelX(), y = panelY();
-		nameField = new EditBox(font, (int) x + 22, (int) y + 50, 170, 10, Component.literal("Name"));
-		nameField.setBordered(false);
-		nameField.setMaxLength(32);
+		nameField = box(x + 14, y + 50, 178, "Name");
 		nameField.setHint(Component.translatable("zerovisual.waypoints.placeholder").withStyle(ChatFormatting.DARK_GRAY));
-		// ARGB since 1.21.6: without the alpha the text would be invisible
-		nameField.setTextColor(Theme.TEXT);
-		addRenderableWidget(nameField);
+		xField = box(x + 24, y + 78, 56, "0");
+		yField = box(x + 92, y + 78, 56, "0");
+		zField = box(x + 160, y + 78, 56, "0");
+		fillHere();
 		setInitialFocus(nameField);
+	}
+
+	private EditBox box(float x, float y, int width, String name) {
+		EditBox field = new EditBox(font, (int) x, (int) y, width, 10, Component.literal(name));
+		field.setBordered(false);
+		field.setMaxLength(32);
+		field.setTextColor(Theme.TEXT);
+		addRenderableWidget(field);
+		return field;
+	}
+
+	private void fillHere() {
+		if (minecraft == null || minecraft.player == null) return;
+		xField.setValue(String.valueOf(minecraft.player.getBlockX()));
+		yField.setValue(String.valueOf(minecraft.player.getBlockY()));
+		zField.setValue(String.valueOf(minecraft.player.getBlockZ()));
 	}
 
 	@Override
@@ -89,9 +95,16 @@ public class WaypointsScreen extends Screen {
 		String world = WaypointManager.worldKey().replaceFirst("^(sp|mp):", "");
 		Render2D.text(ctx, world + "  •  " + WaypointManager.currentDimension().replace("minecraft:", ""), x + 36, y + 22, Theme.TEXT_DIM);
 
-		boolean focused = nameField != null && nameField.isFocused();
-		Render2D.rect(ctx, x + 14, y + 43, 186, 22, 7, Theme.SURFACE);
-		Render2D.outline(ctx, x + 14, y + 43, 186, 22, 7, 1, focused ? Theme.accent() : 0x18FFFFFF);
+		for (EditBox field : new EditBox[]{nameField, xField, yField, zField}) {
+			if (field == null) continue;
+			Render2D.rect(ctx, field.getX() - 5, field.getY() - 5, field.getWidth() + 10, 20, 5, Theme.SURFACE);
+			Render2D.outline(ctx, field.getX() - 5, field.getY() - 5, field.getWidth() + 10, 20, 5, 1,
+				field.isFocused() ? Theme.accent() : 0x18FFFFFF);
+		}
+		Render2D.text(ctx, "X", x + 14, y + 72, Theme.TEXT_DIM);
+		Render2D.text(ctx, "Y", x + 82, y + 72, Theme.TEXT_DIM);
+		Render2D.text(ctx, "Z", x + 150, y + 72, Theme.TEXT_DIM);
+		if (!status.isEmpty()) Render2D.text(ctx, status, x + 14, y + 94, statusColor);
 		Render2D.setAlpha(1f);
 	}
 
@@ -100,7 +113,8 @@ public class WaypointsScreen extends Screen {
 		super.render(ctx, mouseX, mouseY, delta);
 		Render2D.setAlpha(openAnim.get());
 		float x = panelX(), y = panelY();
-		button(ctx, "add", I18n.get("zerovisual.button.add"), x + 206, y + 43, 80, 22, mouseX, mouseY);
+		button(ctx, "add", I18n.get("zerovisual.button.add"), x + 200, y + 43, 106, 22, mouseX, mouseY);
+		button(ctx, "here", I18n.get("zerovisual.waypoints.here"), x + 226, y + 75, 80, 20, mouseX, mouseY);
 		renderList(ctx, mouseX, mouseY);
 		Render2D.text(ctx, I18n.get("zerovisual.waypoints.hint"), x + 14, y + panelH() - 22, 0xFF4E4E5C);
 		Render2D.setAlpha(1f);
@@ -122,11 +136,9 @@ public class WaypointsScreen extends Screen {
 			boolean hovered = mouseX >= x && mouseX <= x + w && mouseY >= ry && mouseY < ry + ROW_H - 3;
 			float hv = hover.computeIfAbsent(wp, k -> new Anim(18f, 0f)).update(hovered);
 			float dim = wp.visible ? 1f : 0.45f;
-
 			Render2D.rect(ctx, x, ry, w, ROW_H - 3, 6, ColorUtil.withAlpha(0xFFFFFF, 0.025f + 0.045f * hv));
 			Render2D.circle(ctx, x + 11, ry + (ROW_H - 3) / 2, 3.5f, ColorUtil.fade(wp.color, dim));
 			Render2D.text(ctx, wp.name, x + 22, ry + 3, ColorUtil.fade(ColorUtil.lerp(Theme.TEXT_MUTED, Theme.TEXT, hv), dim));
-
 			String info = wp.x + " " + wp.y + " " + wp.z;
 			if (wp.dimension.equals(dimension) && minecraft != null && minecraft.player != null) {
 				info += "  •  " + Math.round(Math.sqrt(minecraft.player.distanceToSqr(wp.x + 0.5, wp.y, wp.z + 0.5))) + "m";
@@ -136,7 +148,7 @@ public class WaypointsScreen extends Screen {
 			Render2D.scaledText(ctx, info, x + 22, ry + 12.5f, 0.75f, ColorUtil.fade(Theme.TEXT_DIM, dim));
 			if (hv > 0.05f) {
 				boolean overDelete = mouseX >= x + w - 20;
-				Render2D.text(ctx, "✕", x + w - 14, ry + 7, ColorUtil.fade(overDelete ? 0xFFFF5C6C : Theme.TEXT_DIM, hv));
+				Render2D.text(ctx, "X", x + w - 14, ry + 7, ColorUtil.fade(overDelete ? 0xFFFF5C6C : Theme.TEXT_DIM, hv));
 			}
 		}
 	}
@@ -157,8 +169,13 @@ public class WaypointsScreen extends Screen {
 		double mx = event.x(), my = event.y();
 		int button = event.button();
 		float x = panelX(), y = panelY();
-		if (button == InputConstants.MOUSE_BUTTON_LEFT && inside(mx, my, x + 206, y + 43, 80, 22)) {
-			addHere();
+		if (button == InputConstants.MOUSE_BUTTON_LEFT && inside(mx, my, x + 200, y + 43, 106, 22)) {
+			addPoint();
+			return true;
+		}
+		if (button == InputConstants.MOUSE_BUTTON_LEFT && inside(mx, my, x + 226, y + 75, 80, 20)) {
+			fillHere();
+			setStatus(I18n.get("zerovisual.waypoints.here_done"), Theme.TEXT_MUTED);
 			return true;
 		}
 		float lx = x + 14, ly = listY(), lw = W - 28;
@@ -167,12 +184,9 @@ public class WaypointsScreen extends Screen {
 			float ry = ly + i * ROW_H;
 			if (!inside(mx, my, lx, ry, lw, ROW_H - 3)) continue;
 			Waypoint wp = list.get(i + scroll);
-			if (button == InputConstants.MOUSE_BUTTON_LEFT && mx >= lx + lw - 20) {
-				manager.remove(wp);
-			} else if (button == InputConstants.MOUSE_BUTTON_LEFT) {
-				wp.visible = !wp.visible;
-				manager.save();
-			} else if (button == InputConstants.MOUSE_BUTTON_RIGHT) {
+			if (button == InputConstants.MOUSE_BUTTON_LEFT && mx >= lx + lw - 20) manager.remove(wp);
+			else if (button == InputConstants.MOUSE_BUTTON_LEFT) { wp.visible = !wp.visible; manager.save(); }
+			else if (button == InputConstants.MOUSE_BUTTON_RIGHT) {
 				int index = 0;
 				for (int c = 0; c < WaypointManager.PALETTE.length; c++) if (WaypointManager.PALETTE[c] == wp.color) index = c;
 				wp.color = WaypointManager.PALETTE[(index + 1) % WaypointManager.PALETTE.length];
@@ -191,21 +205,40 @@ public class WaypointsScreen extends Screen {
 
 	@Override
 	public boolean keyPressed(KeyEvent event) {
-		int keyCode = event.key(), scanCode = event.scancode(), modifiers = event.modifiers();
-		if ((keyCode == InputConstants.KEY_RETURN || keyCode == InputConstants.KEY_NUMPADENTER) && nameField.isFocused()) {
-			addHere();
+		int keyCode = event.key();
+		if (keyCode == InputConstants.KEY_RETURN || keyCode == InputConstants.KEY_NUMPADENTER) {
+			addPoint();
 			return true;
 		}
 		return super.keyPressed(event);
 	}
 
-	private void addHere() {
+	private void addPoint() {
 		if (minecraft == null || minecraft.player == null) return;
+		Integer px = parse(xField), py = parse(yField), pz = parse(zField);
+		if (px == null || py == null || pz == null) {
+			setStatus(I18n.get("zerovisual.waypoints.bad_coords"), 0xFFFF5C6C);
+			return;
+		}
 		String name = nameField.getValue().trim();
 		if (name.isEmpty()) name = I18n.get("zerovisual.waypoints.default_name", manager.current().size() + 1);
-		manager.add(name, minecraft.player.getBlockX(), minecraft.player.getBlockY(), minecraft.player.getBlockZ());
+		manager.add(name, px, py, pz);
 		nameField.setValue("");
 		scroll = Math.max(0, manager.current().size() - VISIBLE_ROWS);
+		setStatus(I18n.get("zerovisual.waypoints.added", name), Theme.TEXT_MUTED);
+	}
+
+	private static Integer parse(EditBox field) {
+		try {
+			return Integer.parseInt(field.getValue().trim());
+		} catch (NumberFormatException e) {
+			return null;
+		}
+	}
+
+	private void setStatus(String text, int color) {
+		status = text;
+		statusColor = color;
 	}
 
 	@Override

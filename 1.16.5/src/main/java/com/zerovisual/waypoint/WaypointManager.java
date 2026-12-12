@@ -31,7 +31,7 @@ public class WaypointManager {
 	public void load() {
 		if (!Files.exists(file)) return;
 		try {
-			JsonObject root = JsonParser.parseString(Files.readString(file, StandardCharsets.UTF_8)).getAsJsonObject();
+			JsonObject root = new JsonParser().parse(Files.readString(file, StandardCharsets.UTF_8)).getAsJsonObject();
 			for (Map.Entry<String, JsonElement> world : root.entrySet()) {
 				List<Waypoint> list = new ArrayList<>();
 				for (JsonElement e : world.getValue().getAsJsonArray()) {

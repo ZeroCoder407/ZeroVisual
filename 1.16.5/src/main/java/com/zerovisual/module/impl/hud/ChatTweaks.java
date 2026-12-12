@@ -31,7 +31,7 @@ public class ChatTweaks extends Module {
 	}
 
 	public Text addTimestamp(Text message) {
-		MutableText time = Text.literal("[" + LocalTime.now().format(TIME) + "] ").formatted(Formatting.DARK_GRAY);
+		MutableText time = new net.minecraft.text.LiteralText("[" + LocalTime.now().format(TIME) + "] ").formatted(Formatting.DARK_GRAY);
 		return time.append(message);
 	}
 

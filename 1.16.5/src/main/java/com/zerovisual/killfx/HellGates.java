@@ -47,8 +47,8 @@ public final class HellGates {
 	}
 
 	public void start(LivingEntity entity) {
-		gates.add(new Gate(CapturedBody.of(entity), entity.getYaw(), System.currentTimeMillis()));
-		module.hide(entity.getId());
+		gates.add(new Gate(CapturedBody.of(entity), entity.yaw, System.currentTimeMillis()));
+		module.hide(entity.getEntityId());
 		if (module.soundEnabled() && mc().player != null) mc().player.playSound(SoundEvents.BLOCK_PORTAL_TRIGGER, 0.55f, 0.6f);
 	}
 
@@ -62,7 +62,7 @@ public final class HellGates {
 
 	public void render(WorldRenderContext context) {
 		Vec3d cam = context.camera().getPos();
-		com.zerovisual.render.WorldRender.begin();
+		com.zerovisual.render.WorldRender.begin(context);
 		boolean first = true;
 		Iterator<Gate> it = gates.iterator();
 		while (it.hasNext()) {
@@ -117,7 +117,7 @@ public final class HellGates {
 					Vec3d from = g.body.pos, to = bodyPos;
 					for (int i = 0; i < 3; i++) {
 						float a0 = i / 3f, a1 = (i + 1) / 3f;
-						Vec3d p0 = from.lerp(to, a0), p1 = from.lerp(to, a1);
+						Vec3d p0 = from.add(to.subtract(from).multiply(a0)), p1 = from.add(to.subtract(from).multiply(a1));
 						int c = ColorUtil.withAlpha(0xFF14100E, 0.4f * drag);
 						Matrix4f m = WorldRender.flat(new Vec3d((p0.x + p1.x) / 2, g.base.y + 0.03, (p0.z + p1.z) / 2), cam);
 						float r = 0.28f;
@@ -525,13 +525,16 @@ public final class HellGates {
 
 	private void drawBody(Gate g, Vec3d cam, Vec3d bodyPos, float drag, WorldRenderContext context) {
 		float scale = drag > 0.8f ? 1f - (drag - 0.8f) / 0.2f * 0.9f : 1f;
-		MatrixStack matrices = new MatrixStack();
+		MatrixStack matrices = context.matrixStack();
+		matrices.push();
 		matrices.translate(bodyPos.x - cam.x, bodyPos.y - cam.y, bodyPos.z - cam.z);
 		// dragged backwards: the body tips over towards the door
-		matrices.multiply(new Quaternionf().rotateX((float) Math.toRadians(-drag * 24f))
-			.rotateY((float) Math.toRadians(drag * 140f)));
+		Quaternionf q = new Quaternionf().rotateX((float) Math.toRadians(-drag * 24f))
+			.rotateY((float) Math.toRadians(drag * 140f));
+		matrices.multiply(new net.minecraft.util.math.Quaternion(q.x(), q.y(), q.z(), q.w()));
 		matrices.scale(scale, scale, scale);
 		g.body.submit(matrices, consumers());
+		matrices.pop();
 	}
 
 	/** Hands with palms and curling fingers reach out of the fire and grab. */
@@ -550,7 +553,7 @@ public final class HellGates {
 			double ang = i * 2.5 + s * 0.6;
 			Vec3d grab = bodyPos.add(Math.cos(ang) * 0.26, 0.2f + (i % 3) * 0.32, Math.sin(ang) * 0.26);
 			Vec3d end = start.add(grab.subtract(start).multiply(eff, eff, eff));
-			Vec3d mid = start.add(end.subtract(start).multiply(0.55f, 0.55f, 0.55f)).add(0, -0.06f * MathHelper.sin(eff * MathHelper.PI), 0);
+			Vec3d mid = start.add(end.subtract(start).multiply(0.55f, 0.55f, 0.55f)).add(0, -0.06f * MathHelper.sin(eff * (float) Math.PI), 0);
 
 			WorldRender.quads( b -> {
 				segment(b, start, mid, 0.05f, 0.038f, cam);

@@ -7,7 +7,7 @@ import com.zerovisual.setting.ModeSetting;
 import com.zerovisual.setting.NumberSetting;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.RotationAxis;
+import net.minecraft.util.math.Vec3f;
 
 /**
  * First-person swing animation styles. Purely visual: the attack itself is unchanged.
@@ -34,9 +34,9 @@ public class Animations extends Module {
 	 */
 	public void applySwing(MatrixStack m, float progress, float equipProgress, int side) {
 		if (noEquip.get()) equipProgress = 0;
-		float sqrt = MathHelper.sin(MathHelper.sqrt(progress) * MathHelper.PI);
-		float sin = MathHelper.sin(progress * MathHelper.PI);
-		float sinSq = MathHelper.sin(progress * progress * MathHelper.PI);
+		float sqrt = MathHelper.sin(MathHelper.sqrt(progress) * (float) Math.PI);
+		float sin = MathHelper.sin(progress * (float) Math.PI);
+		float sinSq = MathHelper.sin(progress * progress * (float) Math.PI);
 
 		// equip offset, same as vanilla
 		m.translate(side * 0.56f, -0.52f + equipProgress * -0.6f, -0.72f);
@@ -119,14 +119,14 @@ public class Animations extends Module {
 	}
 
 	private static void rotateX(MatrixStack m, float degrees) {
-		m.multiply(RotationAxis.POSITIVE_X.rotationDegrees(degrees));
+		m.multiply(Vec3f.POSITIVE_X.getDegreesQuaternion(degrees));
 	}
 
 	private static void rotateY(MatrixStack m, float degrees) {
-		m.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(degrees));
+		m.multiply(Vec3f.POSITIVE_Y.getDegreesQuaternion(degrees));
 	}
 
 	private static void rotateZ(MatrixStack m, float degrees) {
-		m.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(degrees));
+		m.multiply(Vec3f.POSITIVE_Z.getDegreesQuaternion(degrees));
 	}
 }

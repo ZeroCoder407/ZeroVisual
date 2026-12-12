@@ -313,6 +313,11 @@ public class ClickGuiScreen extends Screen {
 
 	// ---- Layout persistence ----
 
+	/** Used when rolling back a failed profile load. */
+	public static void resetLayout() {
+		LAYOUT.clear();
+	}
+
 	public static JsonObject saveLayout() {
 		JsonObject json = new JsonObject();
 		LAYOUT.forEach((category, state) -> {

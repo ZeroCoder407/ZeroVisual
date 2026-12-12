@@ -17,7 +17,9 @@ import net.minecraft.util.Uuids;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -62,10 +64,26 @@ public class AccountManager {
 		accounts.forEach(list::add);
 		root.add("offline", list);
 		try {
-			Files.createDirectories(file.getParent());
-			Files.writeString(file, GSON.toJson(root), StandardCharsets.UTF_8);
+			writeAccounts(GSON.toJson(root));
 		} catch (IOException e) {
 			ZeroVisualClient.LOGGER.error("Failed to save accounts", e);
+		}
+	}
+
+	/** Replace the file only after the whole list is written: a crash leaves the old accounts intact. */
+	private void writeAccounts(String json) throws IOException {
+		Path target = file.toAbsolutePath();
+		Files.createDirectories(target.getParent());
+		Path tmp = Files.createTempFile(target.getParent(), target.getFileName().toString(), ".tmp");
+		try {
+			Files.writeString(tmp, json, StandardCharsets.UTF_8);
+			try {
+				Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+			} catch (AtomicMoveNotSupportedException unsupported) {
+				Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING);
+			}
+		} finally {
+			Files.deleteIfExists(tmp);
 		}
 	}
 

@@ -19,6 +19,7 @@ public final class Badges {
 	}
 
 	public static void render(WorldContext context) {
+		if (!com.zerovisual.module.impl.cosmetics.Social.showsBadges()) return;
 		Minecraft mc = Minecraft.getInstance();
 		if (mc.level == null || mc.player == null) return;
 		ZeroVisualClient client = ZeroVisualClient.get();

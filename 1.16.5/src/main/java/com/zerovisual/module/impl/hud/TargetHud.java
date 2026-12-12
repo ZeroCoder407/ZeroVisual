@@ -8,7 +8,7 @@ import com.zerovisual.render.Render2D;
 import com.zerovisual.setting.BooleanSetting;
 import com.zerovisual.setting.NumberSetting;
 import com.zerovisual.render.DrawContext;
-import net.minecraft.client.gui.PlayerSkinDrawer;
+import net.minecraft.util.Identifier;
 import net.minecraft.client.network.AbstractClientPlayerEntity;
 import com.zerovisual.util.TargetTracker;
 import net.minecraft.entity.EquipmentSlot;
@@ -129,7 +129,9 @@ public class TargetHud extends HudModule {
 		Render2D.rect(ctx, x, y, size, size, 6, 0xFF14141B);
 		if (entity instanceof AbstractClientPlayerEntity player) {
 			ctx.draw();
-			PlayerSkinDrawer.draw(ctx, player.getSkinTextures(), (int) x + 3, (int) y + 3, (int) size - 6);
+			Identifier skin = player.getSkinTexture();
+			int head = (int) size - 6;
+			ctx.drawTexture(skin, (int) x + 3, (int) y + 3, 8, 8, head, head, 8, 8, 64, 64);
 			// red flash while hurt
 			if (player.hurtTime > 0) Render2D.rect(ctx, x + 3, y + 3, size - 6, size - 6, 2, ColorUtil.withAlpha(0xFF3040, player.hurtTime / 10f * 0.5f));
 		} else {

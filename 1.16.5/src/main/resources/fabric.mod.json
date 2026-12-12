@@ -16,11 +16,15 @@
 	"icon": "assets/zerovisual/icon.png",
 	"environment": "client",
 	"mixins": [
-		"zerovisual.mixins.json"
+		"zerovisual.mixins.json",
+		"zerovisual.mixins165.json"
 	],
 	"entrypoints": {
 		"client": [
 			"com.zerovisual.ZeroVisualClient"
+		],
+		"modmenu": [
+			"com.zerovisual.integration.ModMenuIntegration"
 		]
 	},
 	"depends": {
@@ -28,5 +32,8 @@
 		"minecraft": "~1.16.5",
 		"java": ">=17",
 		"fabric": "*"
+	},
+	"recommends": {
+		"modmenu": ">=1.16.23"
 	}
 }

@@ -47,7 +47,7 @@ public final class TentacleTear {
 
 	public void start(LivingEntity entity) {
 		tears.add(new Tear(CapturedBody.of(entity), System.currentTimeMillis()));
-		module.hide(entity.getId());
+		module.hide(entity.getEntityId());
 		if (module.soundEnabled() && mc().player != null) mc().player.playSound(SoundEvents.ENTITY_ENDERMAN_STARE, 0.45f, 0.5f);
 	}
 
@@ -61,7 +61,7 @@ public final class TentacleTear {
 
 	public void render(WorldRenderContext context) {
 		Vec3d cam = context.camera().getPos();
-		com.zerovisual.render.WorldRender.begin();
+		com.zerovisual.render.WorldRender.begin(context);
 		long now = System.currentTimeMillis();
 		Iterator<Tear> it = tears.iterator();
 		while (it.hasNext()) {
@@ -106,13 +106,16 @@ public final class TentacleTear {
 	private static final float STRETCH_Y = 1f;
 
 	private void drawBody(Tear t, Vec3d cam, float lift, float spread, Vec3d jitter, WorldRenderContext context) {
-		MatrixStack matrices = new MatrixStack();
+		MatrixStack matrices = context.matrixStack();
+		matrices.push();
 		Vec3d at = t.body.pos.add(jitter).add(0, LIFT_H * lift, 0);
 		matrices.translate(at.x - cam.x, at.y - cam.y, at.z - cam.z);
 		// limbs pulled out: scale sideways a touch and rotate slowly
 		matrices.scale(1f + spread * 0.24f, 1f - spread * 0.06f, 1f);
-		matrices.multiply(new Quaternionf().rotateY((float) Math.toRadians(spread * 18f)));
+		Quaternionf q = new Quaternionf().rotateY((float) Math.toRadians(spread * 18f));
+		matrices.multiply(new net.minecraft.util.math.Quaternion(q.x(), q.y(), q.z(), q.w()));
 		t.body.submit(matrices, consumers());
+		matrices.pop();
 	}
 
 	/** Where a limb anchor sits: wrists out to the sides, ankles below and slightly out. */
@@ -136,7 +139,7 @@ public final class TentacleTear {
 			float grow = easeOut(MathHelper.clamp((s - LIFT_END * 0.6f) / 0.6f, 0, 1));
 			if (grow <= 0.01f) continue;
 			// the tentacle arcs from its ground root to the limb, bowing out
-			Vec3d mid = ground.lerp(anchor, 0.5f).add((anchor.x - ground.x) * 0.35, -0.15f, (anchor.z - ground.z) * 0.35);
+			Vec3d mid = ground.add(anchor.subtract(ground).multiply(0.5)).add((anchor.x - ground.x) * 0.35, -0.15f, (anchor.z - ground.z) * 0.35);
 			float whip = pulling ? MathHelper.sin(s * 3f + i) * 0.03f : 0;
 			DrawTube.draw(cam, ground, mid.add(0, whip, 0), anchor, grow, BASE_PURPLE, TIP_CYAN);
 			// a taut line of light from the limb outwards: the magic is pulling

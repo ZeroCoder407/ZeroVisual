@@ -41,7 +41,6 @@ public class ClickGui extends Module {
 	public void onKeyPressed() {
 		// Deferred: opening immediately would let the same key event reach the new screen and close it.
 		mc.send(() -> {
-			// the 1.16.5 ClickGUI screen is ported in the next step
 			if (mc.currentScreen == null) mc.openScreen(new ClickGuiScreen(null));
 		});
 	}

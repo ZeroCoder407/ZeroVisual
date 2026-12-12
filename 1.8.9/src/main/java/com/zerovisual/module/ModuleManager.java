@@ -49,6 +49,7 @@ public class ModuleManager {
 		add(new com.zerovisual.module.impl.cosmetics.FireFlies());
 		add(new com.zerovisual.module.impl.cosmetics.Halo());
 		add(new com.zerovisual.module.impl.cosmetics.Wings());
+		add(new com.zerovisual.module.impl.cosmetics.Social());
 		add(new com.zerovisual.module.impl.cosmetics.HitSound());
 		add(new com.zerovisual.module.impl.cosmetics.KillEffect());
 		add(new com.zerovisual.module.impl.cosmetics.Pet());
@@ -86,6 +87,7 @@ public class ModuleManager {
 		add(new com.zerovisual.module.impl.utilities.ScreenshotPlus());
 		add(new com.zerovisual.module.impl.utilities.AutoReconnect());
 		add(new com.zerovisual.module.impl.utilities.PlayWithFriends());
+		add(new com.zerovisual.module.impl.utilities.Friends());
 		add(new com.zerovisual.module.impl.utilities.MusicMenu());
 		add(new com.zerovisual.module.impl.performance.EntityCulling());
 		add(new com.zerovisual.module.impl.performance.ParticleLimit());

@@ -41,3 +41,4 @@ node_modules/
 .wrangler/
 # relay secrets for wrangler dev
 .dev.vars
+tools/dance_data/

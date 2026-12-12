@@ -18,8 +18,14 @@ import java.util.UUID;
  */
 public final class EmoteSync {
 	/** The relay (see relay/); -Dzerovisual.relay points a test build at a local one, empty keeps emotes local. */
-	public static final String RELAY_URL = System.getProperty("zerovisual.relay", "wss://zerovisual-relay.zerovisual.workers.dev");
+	public static final String RELAY_URL = System.getProperty("zerovisual.relay", "wss://zerovisual-relay.zerovisual.workers.dev:8443");
 	private static final long RETRY_MS = 15_000;
+	/** Cloudflare answers on these TLS ports too; some networks drop 443 only. */
+	private static final int[] PORTS = {8443, 2053, 2083, 2087, 2096, 443};
+	private static final boolean FALLBACK = RELAY_URL.contains("workers.dev");
+	private static volatile int portIndex;
+	/** Failures in a row: after a full round of ports wait longer before trying again. */
+	private static volatile int failCount;
 
 	private static volatile String room;
 	private static volatile UUID self;
@@ -41,6 +47,7 @@ public final class EmoteSync {
 			com.zerovisual.music.MusicRoom.clear();
 			WsClient old = socket;
 			socket = null;
+			OUTBOX.clear();
 			if (old != null) old.close();
 			nextTry = 0;
 		}
@@ -65,18 +72,43 @@ public final class EmoteSync {
 		send(text);
 	}
 
-	private static void send(final String text) {
-		final WsClient s = socket;
-		if (s == null) return;
-		Thread thread = new Thread(() -> {
+	/** One sender thread and one queue: no thread per message, and play/stop keep their order. */
+	private static final java.util.concurrent.BlockingQueue<String> OUTBOX =
+		new java.util.concurrent.LinkedBlockingQueue<String>(256);
+	private static final Object SENDER_LOCK = new Object();
+	private static Thread sender;
+
+	private static void send(String text) {
+		if (socket == null) return;
+		if (!OUTBOX.offer(text)) {
+			OUTBOX.poll();
+			OUTBOX.offer(text);
+		}
+		synchronized (SENDER_LOCK) {
+			if (sender == null) {
+				sender = new Thread(EmoteSync::pump, "ZeroVisual emote send");
+				sender.setDaemon(true);
+				sender.start();
+			}
+		}
+	}
+
+	private static void pump() {
+		while (true) {
+			String text;
+			try {
+				text = OUTBOX.take();
+			} catch (InterruptedException e) {
+				return;
+			}
+			WsClient s = socket;
+			if (s == null) continue;
 			try {
 				s.sendText(text);
 			} catch (IOException e) {
 				lost(s);
 			}
-		}, "ZeroVisual emote send");
-		thread.setDaemon(true);
-		thread.start();
+		}
 	}
 
 	private static void connect() {
@@ -89,10 +121,16 @@ public final class EmoteSync {
 		Thread thread = new Thread(() -> {
 			WsClient ws;
 			try {
-				ws = WsClient.open(URI.create(RELAY_URL + "/room/" + target + "?uuid=" + player));
+				ws = WsClient.open(URI.create(endpoint() + "/room/" + target + "?uuid=" + player));
 			} catch (IOException | RuntimeException e) {
 				connecting = false;
-				nextTry = System.currentTimeMillis() + RETRY_MS;
+				if (FALLBACK) {
+					failCount++;
+					portIndex = (portIndex + 1) % PORTS.length;
+					nextTry = System.currentTimeMillis() + (failCount < PORTS.length ? 1500 : RETRY_MS);
+				} else {
+					nextTry = System.currentTimeMillis() + RETRY_MS;
+				}
 				return;
 			}
 			connecting = false;
@@ -101,11 +139,24 @@ public final class EmoteSync {
 				return;
 			}
 			socket = ws;
+			failCount = 0;
 			generation++;
 			listen(ws);
 		}, "ZeroVisual emote relay");
 		thread.setDaemon(true);
 		thread.start();
+	}
+
+	/** The relay on the current fallback port (Cloudflare workers.dev drops 443 on some networks). */
+	private static String endpoint() {
+		if (!FALLBACK) return RELAY_URL;
+		try {
+			URI base = URI.create(RELAY_URL);
+			int port = PORTS[Math.floorMod(portIndex, PORTS.length)];
+			return base.getScheme() + "://" + base.getHost() + ":" + port;
+		} catch (RuntimeException e) {
+			return RELAY_URL;
+		}
 	}
 
 	/** Reads messages until the connection ends. */

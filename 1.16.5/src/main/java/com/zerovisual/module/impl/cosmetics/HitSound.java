@@ -19,7 +19,7 @@ import java.util.Random;
  * "Custom" uses the sound event zerovisual:hit.custom, which a resource pack can replace with any .ogg.
  */
 public class HitSound extends Module {
-	private static final SoundEvent CUSTOM = SoundEvent.of(Identifier.of(ZeroVisualClient.MOD_ID, "hit.custom"));
+	private static final SoundEvent CUSTOM = new SoundEvent(new Identifier(ZeroVisualClient.MOD_ID, "hit.custom"));
 
 	public final ModeSetting sound = add(new ModeSetting("Sound", "Metallic", "Metallic", "Bell", "Pling", "Bass", "Custom"));
 	public final NumberSetting volume = add(new NumberSetting("Volume", 0.8, 0.1, 1, 0.05));
@@ -37,15 +37,15 @@ public class HitSound extends Module {
 		float pitch;
 		switch (sound.get()) {
 			case "Bell" -> {
-				event = SoundEvents.BLOCK_NOTE_BLOCK_BELL.value();
+				event = SoundEvents.BLOCK_NOTE_BLOCK_BELL;
 				pitch = 1.4f;
 			}
 			case "Pling" -> {
-				event = SoundEvents.BLOCK_NOTE_BLOCK_PLING.value();
+				event = SoundEvents.BLOCK_NOTE_BLOCK_PLING;
 				pitch = 1.6f;
 			}
 			case "Bass" -> {
-				event = SoundEvents.BLOCK_NOTE_BLOCK_BASS.value();
+				event = SoundEvents.BLOCK_NOTE_BLOCK_BASS;
 				pitch = 0.9f;
 			}
 			case "Custom" -> {

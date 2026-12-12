@@ -49,4 +49,15 @@ public abstract class Component {
 	protected boolean isHovered(double mouseX, double mouseY) {
 		return mouseX >= x && mouseX <= x + width && mouseY >= y && mouseY <= y + getHeight();
 	}
+
+	protected static String fitLabel(String label, float available) {
+		if (com.zerovisual.render.Render2D.textWidth(label) <= available) return label;
+		String ellipsis = "…";
+		if (com.zerovisual.render.Render2D.textWidth(ellipsis) > available) return "";
+		int end = label.length();
+		do {
+			end = label.offsetByCodePoints(end, -1);
+		} while (com.zerovisual.render.Render2D.textWidth(label.substring(0, end) + ellipsis) > available);
+		return label.substring(0, end) + ellipsis;
+	}
 }

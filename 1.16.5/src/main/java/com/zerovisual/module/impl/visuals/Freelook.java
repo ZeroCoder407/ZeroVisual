@@ -49,8 +49,8 @@ public class Freelook extends Module {
 
 	private void start() {
 		active = true;
-		yaw = mc.player.getYaw();
-		pitch = mc.player.getPitch();
+		yaw = mc.player.yaw;
+		pitch = mc.player.pitch;
 		previousPerspective = mc.options.getPerspective();
 		mc.options.setPerspective(frontView.get() ? Perspective.THIRD_PERSON_FRONT : Perspective.THIRD_PERSON_BACK);
 	}

@@ -111,9 +111,7 @@ public final class PwfSelfTest {
 			byte[] name = "PwfFriend".getBytes(StandardCharsets.UTF_8);
 			varInt(l, name.length);
 			l.write(name);
-			java.util.UUID id = java.util.UUID.nameUUIDFromBytes("OfflinePlayer:PwfFriend".getBytes(StandardCharsets.UTF_8));
-			l.writeLong(id.getMostSignificantBits());
-			l.writeLong(id.getLeastSignificantBits());
+			// Login Start in 1.16.5 contains only the player name. The UUID was added in later protocols.
 			packet(out, login.toByteArray());
 			DataInputStream in = new DataInputStream(s.getInputStream());
 			readVarInt(in);

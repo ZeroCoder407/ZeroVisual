@@ -32,11 +32,12 @@ public class KeyComponent extends Component {
 	@Override
 	protected void draw(DrawContext ctx, double mouseX, double mouseY) {
 		boolean hovered = isHovered(mouseX, mouseY);
-		Render2D.text(ctx, setting.getName(), x, y + 3, hovered ? Theme.TEXT_MUTED : Theme.TEXT_DIM);
 
 		String value = listening ? "..." : setting.displayName();
+		value = fitLabel(value, width - 24);
 		float vw = Render2D.textWidth(value);
 		float bx = x + width - vw - 8;
+		Render2D.text(ctx, fitLabel(setting.getName(), bx - x - 4), x, y + 3, hovered ? Theme.TEXT_MUTED : Theme.TEXT_DIM);
 		Render2D.rect(ctx, bx, y + 1, vw + 8, 12, 4, Theme.TRACK);
 		if (listening) Render2D.outline(ctx, bx, y + 1, vw + 8, 12, 4, 1, Theme.accent());
 		Render2D.text(ctx, value, bx + 4, y + 3, listening ? Theme.accentLight() : Theme.TEXT);

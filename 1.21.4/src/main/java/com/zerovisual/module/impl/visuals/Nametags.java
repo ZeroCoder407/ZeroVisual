@@ -2,11 +2,14 @@ package com.zerovisual.module.impl.visuals;
 
 import com.mojang.blaze3d.platform.GlConst;
 import com.mojang.blaze3d.systems.RenderSystem;
+import com.zerovisual.friend.FriendManager;
 import com.zerovisual.module.Category;
+import com.zerovisual.module.impl.utilities.Friends;
 import com.zerovisual.module.Module;
 import com.zerovisual.render.ColorUtil;
 import com.zerovisual.render.Render2D;
 import com.zerovisual.setting.BooleanSetting;
+import com.zerovisual.setting.ColorSetting;
 import com.zerovisual.setting.NumberSetting;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
 import net.minecraft.client.font.TextRenderer;
@@ -47,6 +50,7 @@ public class Nametags extends Module {
 	public final BooleanSetting ping = add(new BooleanSetting("Ping", false));
 	public final BooleanSetting items = add(new BooleanSetting("Items", true));
 	public final BooleanSetting self = add(new BooleanSetting("Self", false));
+	public final ColorSetting friendColor = add(new ColorSetting("Friend background", 0xFF14532D));
 
 	private final List<Tag> pending = new ArrayList<>();
 	private final ItemRenderState itemState = new ItemRenderState();
@@ -116,6 +120,7 @@ public class Nametags extends Module {
 			if (entry != null) latency = entry.getLatency() + "ms";
 		}
 
+		boolean friend = player != null && Friends.showsBadge() && FriendManager.isFriend(player.getGameProfile().getName());
 		Text hpText = hp != null ? Render2D.styled(hp + " ❤") : null;
 		Text pingText = latency != null ? Render2D.styled(latency) : null;
 		float gap = 5;
@@ -125,7 +130,8 @@ public class Nametags extends Module {
 		float h = 12;
 		float x = -w / 2f, y = -2;
 
-		Render2D.shape(m, x - 5, y - 1, w + 10, h, 4, 0, 0, 0xA00C0C12, 0xA00C0C12, 0xA00C0C12, 0xA00C0C12);
+		int bg = friend ? ColorUtil.withAlpha(friendColor.get(), 0.63f) : 0xA00C0C12;
+		Render2D.shape(m, x - 5, y - 1, w + 10, h, 4, 0, 0, bg, bg, bg, bg);
 		int accentA = 0xFF388CFF, accentB = 0xFFB050F5;
 		Render2D.shape(m, x - 2, y + h - 2.5f, w + 4, 1, 0.5f, 0, 0, ColorUtil.fade(accentA, 0.9f), ColorUtil.fade(accentB, 0.9f),
 			ColorUtil.fade(accentB, 0.9f), ColorUtil.fade(accentA, 0.9f));
@@ -133,7 +139,8 @@ public class Nametags extends Module {
 		float tx = x;
 		int light = LightmapTextureManager.MAX_LIGHT_COORDINATE;
 		font.draw(name, tx, y + 1.5f, 0xFFFFFFFF, false, m, consumers, TextRenderer.TextLayerType.NORMAL, 0, light);
-		tx += font.getWidth(name) + gap;
+		tx += font.getWidth(name);
+		tx += gap;
 		if (hpText != null) {
 			font.draw(hpText, tx, y + 1.5f, hpColor, false, m, consumers, TextRenderer.TextLayerType.NORMAL, 0, light);
 			tx += font.getWidth(hpText) + gap;

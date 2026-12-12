@@ -142,7 +142,7 @@ public class ClickGuiScreen extends Screen {
 		Render2D.shadow(ctx, bx, y + 2, bw, SEARCH_H, 8, 10, 0x80000000);
 		Render2D.rect(ctx, bx, y, bw, SEARCH_H, 8, ColorUtil.lerp(Theme.BACKGROUND, 0xF0181822, hv));
 		Render2D.outline(ctx, bx, y, bw, SEARCH_H, 8, 1, ColorUtil.lerp(0x14FFFFFF, accent, hv));
-		Render2D.centeredText(ctx, "☰ " + I18n.translate("zerovisual.profiles.title"), bx + bw / 2, y + 6, ColorUtil.lerp(Theme.TEXT_MUTED, Theme.TEXT, hv));
+		Render2D.centeredText(ctx, "≡ " + I18n.translate("zerovisual.profiles.title"), bx + bw / 2, y + 6, ColorUtil.lerp(Theme.TEXT_MUTED, Theme.TEXT, hv));
 	}
 
 	private float profilesX() {
@@ -177,6 +177,13 @@ public class ClickGuiScreen extends Screen {
 		// a key field waiting for input takes mouse buttons too (e.g. side buttons for zoom)
 		for (Panel panel : panels) {
 			if (panel.isListening() && panel.captureMouse(button)) return true;
+		}
+
+		if (button == 0 && mx >= profilesX() && mx <= profilesX() + 74
+			&& my >= searchY() && my <= searchY() + SEARCH_H) {
+			ZeroVisualClient.get().config().save();
+			client.openScreen(new ProfilesScreen(this));
+			return true;
 		}
 
 		searchFocused = mx >= searchX() && mx <= searchX() + SEARCH_W && my >= searchY() && my <= searchY() + SEARCH_H;
@@ -288,6 +295,11 @@ public class ClickGuiScreen extends Screen {
 	}
 
 	// ---- Layout persistence ----
+
+	/** Used when rolling back a failed profile load. */
+	public static void resetLayout() {
+		LAYOUT.clear();
+	}
 
 	public static JsonObject saveLayout() {
 		JsonObject json = new JsonObject();

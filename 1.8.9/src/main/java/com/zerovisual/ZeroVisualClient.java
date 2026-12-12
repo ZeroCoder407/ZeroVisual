@@ -159,8 +159,12 @@ public class ZeroVisualClient {
 		com.zerovisual.render.WorldRenderContext context = new com.zerovisual.render.WorldRenderContext(event.partialTicks);
 		// no pushAttrib here: it restores GL behind the back of the GlStateManager cache, and the game then draws
 		// with the wrong textures and blending. Each effect gets the state it expects, and the game's is set back.
+		boolean social = com.zerovisual.module.impl.cosmetics.Social.showsOthers();
 		for (com.zerovisual.module.Module module : modules.getModules()) {
-			if (!module.isEnabled() || !(module instanceof WorldEffect)) continue;
+			boolean cosmetic = module instanceof com.zerovisual.module.impl.cosmetics.Halo
+				|| module instanceof com.zerovisual.module.impl.cosmetics.Wings
+				|| module instanceof com.zerovisual.module.impl.visuals.ChinaHat;
+			if (!(module instanceof WorldEffect) || (!module.isEnabled() && !(social && cosmetic))) continue;
 			GlStateManager.pushMatrix();
 			com.zerovisual.render.WorldRenderContext.begin();
 			((WorldEffect) module).render(context);

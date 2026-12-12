@@ -8,17 +8,14 @@ import com.zerovisual.setting.BooleanSetting;
 import com.zerovisual.setting.ColorSetting;
 import com.zerovisual.setting.NumberSetting;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
-import net.minecraft.client.gl.ShaderProgramKeys;
 import net.minecraft.client.render.BufferBuilder;
 import net.minecraft.client.render.BufferRenderer;
-import net.minecraft.client.render.BuiltBuffer;
 import net.minecraft.client.render.Tessellator;
-import net.minecraft.client.render.VertexFormat;
 import net.minecraft.client.render.VertexFormats;
 import net.minecraft.entity.Entity;
 import net.minecraft.util.math.Box;
+import net.minecraft.util.math.Matrix4f;
 import net.minecraft.util.math.Vec3d;
-import org.joml.Matrix4f;
 
 /**
  * Colors the hitbox of the entity under the crosshair. With F3+B the vanilla box of that entity is recolored
@@ -51,20 +48,21 @@ public class HitboxColor extends Module {
 		if (!withoutF3.get() || mc.getEntityRenderDispatcher().shouldRenderHitboxes()) return;
 		Entity target = mc.targetedEntity;
 		if (target == null || target.isInvisible()) return;
-		float tickDelta = context.tickCounter().getTickDelta(true);
+		float tickDelta = context.tickDelta();
 		Vec3d cam = context.camera().getPos();
-		Vec3d offset = target.getLerpedPos(tickDelta).subtract(target.getPos()).subtract(cam);
+		Vec3d offset = lerped(target, tickDelta).subtract(target.getPos()).subtract(cam);
 		Box box = target.getBoundingBox().offset(offset);
 		int c = boxColor();
 		Matrix4f m = new Matrix4f();
 
 		RenderSystem.enableBlend();
+		RenderSystem.disableTexture();
 		RenderSystem.defaultBlendFunc();
 		RenderSystem.enableDepthTest();
 		RenderSystem.depthMask(false);
-		RenderSystem.setShader(ShaderProgramKeys.POSITION_COLOR);
 		RenderSystem.lineWidth(lineWidth.getFloat());
-		BufferBuilder lines = Tessellator.getInstance().begin(VertexFormat.DrawMode.DEBUG_LINES, VertexFormats.POSITION_COLOR);
+		BufferBuilder lines = Tessellator.getInstance().getBuffer();
+		lines.begin(3, VertexFormats.POSITION_COLOR);
 		float x1 = (float) box.minX, y1 = (float) box.minY, z1 = (float) box.minZ, x2 = (float) box.maxX, y2 = (float) box.maxY, z2 = (float) box.maxZ;
 		float[][] edges = {
 			{x1, y1, z1, x2, y1, z1}, {x2, y1, z1, x2, y1, z2}, {x2, y1, z2, x1, y1, z2}, {x1, y1, z2, x1, y1, z1},
@@ -72,13 +70,21 @@ public class HitboxColor extends Module {
 			{x1, y1, z1, x1, y2, z1}, {x2, y1, z1, x2, y2, z1}, {x2, y1, z2, x2, y2, z2}, {x1, y1, z2, x1, y2, z2}
 		};
 		for (float[] e : edges) {
-			lines.vertex(m, e[0], e[1], e[2]).color(c);
-			lines.vertex(m, e[3], e[4], e[5]).color(c);
+			lines.vertex(m, e[0], e[1], e[2]).color((c >> 16) & 0xFF, (c >> 8) & 0xFF, c & 0xFF, (c >>> 24) & 0xFF).next();
+			lines.vertex(m, e[3], e[4], e[5]).color((c >> 16) & 0xFF, (c >> 8) & 0xFF, c & 0xFF, (c >>> 24) & 0xFF).next();
 		}
-		BuiltBuffer built = lines.endNullable();
-		if (built != null) BufferRenderer.drawWithGlobalProgram(built);
+		lines.end();
+		BufferRenderer.draw(lines);
 		RenderSystem.lineWidth(1f);
 		RenderSystem.depthMask(true);
+		RenderSystem.enableTexture();
 		RenderSystem.disableBlend();
+	}
+
+	private static Vec3d lerped(Entity p, float delta) {
+		return new Vec3d(
+			p.prevX + (p.getX() - p.prevX) * delta,
+			p.prevY + (p.getY() - p.prevY) * delta,
+			p.prevZ + (p.getZ() - p.prevZ) * delta);
 	}
 }

@@ -33,8 +33,8 @@ public class NumberComponent extends Component {
 		float p = progress.update((float) setting.getProgress());
 		boolean active = dragging || isHovered(mouseX, mouseY);
 
-		Render2D.text(ctx, setting.getName(), x, y + 2, active ? Theme.TEXT_MUTED : Theme.TEXT_DIM);
 		String value = setting.format();
+		Render2D.text(ctx, fitLabel(setting.getName(), width - Render2D.textWidth(value) - 5), x, y + 2, active ? Theme.TEXT_MUTED : Theme.TEXT_DIM);
 		Render2D.text(ctx, value, x + width - Render2D.textWidth(value), y + 2, Theme.TEXT);
 
 		float ty = y + 15;

@@ -9,7 +9,9 @@ import net.minecraft.client.resource.language.I18n;
 import com.zerovisual.render.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.widget.TextFieldWidget;
+import net.minecraft.text.LiteralText;
 import net.minecraft.text.Text;
+import net.minecraft.text.TranslatableText;
 import net.minecraft.util.Formatting;
 import org.lwjgl.glfw.GLFW;
 
@@ -18,7 +20,7 @@ import java.util.List;
 import java.util.Map;
 
 /** Save the current settings as a named profile, load or delete profiles. Opened from the ClickGUI. */
-public class ProfilesScreen extends Screen {
+public class ProfilesScreen extends ZScreen16 {
 	private static final float W = 280;
 	private static final float ROW_H = 24;
 	private static final int VISIBLE_ROWS = 6;
@@ -35,7 +37,7 @@ public class ProfilesScreen extends Screen {
 	private int scroll;
 
 	public ProfilesScreen(Screen parent) {
-		super(Text.literal("Profiles"));
+		super(new LiteralText("Profiles"));
 		this.parent = parent;
 		this.config = ZeroVisualClient.get().config();
 	}
@@ -60,11 +62,10 @@ public class ProfilesScreen extends Screen {
 	protected void init() {
 		profiles = config.listProfiles();
 		float x = panelX(), y = panelY();
-		nameField = new TextFieldWidget(textRenderer, (int) x + 22, (int) y + 50, 150, 10, Text.literal("Profile"));
+		nameField = new TextFieldWidget(textRenderer, (int) x + 22, (int) y + 50, 150, 10, new LiteralText("Profile"));
 		nameField.setDrawsBackground(false);
 		nameField.setMaxLength(24);
 		nameField.setTextPredicate(s -> s.isEmpty() || ConfigManager.isValidProfileName(s));
-		nameField.setPlaceholder(Text.translatable("zerovisual.profiles.placeholder").formatted(Formatting.DARK_GRAY));
 		nameField.setEditableColor(Theme.TEXT & 0xFFFFFF);
 		addDrawableChild(nameField);
 		setInitialFocus(nameField);
@@ -81,7 +82,7 @@ public class ProfilesScreen extends Screen {
 		Render2D.outline(ctx, x, y, W, h, 12, 1, 0x18FFFFFF);
 
 		Render2D.gradientV(ctx, x + 14, y + 13, 14, 14, 4, Theme.accentLight(), Theme.accent());
-		Render2D.centeredText(ctx, "☰", x + 21.5f, y + 16, 0xFFFFFFFF);
+		Render2D.centeredText(ctx, "P", x + 21.5f, y + 16, 0xFFFFFFFF);
 		Render2D.text(ctx, I18n.translate("zerovisual.profiles.title"), x + 36, y + 12, Theme.TEXT);
 		Render2D.text(ctx, I18n.translate("zerovisual.profiles.subtitle"), x + 36, y + 22, Theme.TEXT_DIM);
 
@@ -122,7 +123,7 @@ public class ProfilesScreen extends Screen {
 			Render2D.text(ctx, name, x + 22, ry + 7, ColorUtil.lerp(Theme.TEXT_MUTED, Theme.TEXT, hv));
 			if (hv > 0.05f) {
 				boolean overDelete = mouseX >= x + w - 20;
-				Render2D.text(ctx, "✕", x + w - 14, ry + 7, ColorUtil.fade(overDelete ? 0xFFFF5C6C : Theme.TEXT_DIM, hv));
+				Render2D.text(ctx, "X", x + w - 14, ry + 7, ColorUtil.fade(overDelete ? 0xFFFF5C6C : Theme.TEXT_DIM, hv));
 			}
 		}
 	}
@@ -217,6 +218,6 @@ public class ProfilesScreen extends Screen {
 
 	@Override
 	public void close() {
-		client.setScreen(parent);
+		client.openScreen(parent);
 	}
 }

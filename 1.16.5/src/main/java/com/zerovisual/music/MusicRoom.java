@@ -1,7 +1,7 @@
 package com.zerovisual.music;
 
 import com.google.gson.JsonObject;
-import com.zerovisual.emote.LookSync;
+import com.zerovisual.emote.EmoteSync;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -110,7 +110,7 @@ public final class MusicRoom {
 	public static void tick(boolean share) {
 		long now = System.currentTimeMillis();
 		int changes = MusicPlayer.changes();
-		int generation = LookSync.generation();
+		int generation = EmoteSync.generation();
 		boolean dirty = changes != sentChanges || generation != sentGeneration;
 		if (share && dirty && !MusicPlayer.isLoading() && now - lastSend >= SEND_GAP_MS) {
 			MusicTrack t = MusicPlayer.current();
@@ -128,14 +128,14 @@ public final class MusicRoom {
 					m.addProperty("app", cut(t.label, 30));
 				}
 			}
-			LookSync.sendRaw(m.toString());
+			EmoteSync.sendRaw(m.toString());
 			sentChanges = changes;
 			sentGeneration = generation;
 			sentSomething = t != null;
 			lastSend = now;
 		} else if (!share && sentSomething) {
 			// sharing turned off: the others stop seeing the track
-			LookSync.sendRaw("{\"t\":\"music\"}");
+			EmoteSync.sendRaw("{\"t\":\"music\"}");
 			sentSomething = false;
 			sentChanges = -1;
 		}

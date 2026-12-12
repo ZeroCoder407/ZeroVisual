@@ -117,6 +117,7 @@ public class ModuleManager {
 		add(new Halo());
 		add(new KillEffect());
 		add(new Wings());
+		add(new com.zerovisual.module.impl.cosmetics.Social());
 		add(new HitSound());
 		add(new TotemPop());
 		add(new Pet());
@@ -156,6 +157,7 @@ public class ModuleManager {
 		add(new ScreenshotPlus());
 		add(new AutoReconnect());
 		add(new com.zerovisual.module.impl.utilities.PlayWithFriends());
+		add(new com.zerovisual.module.impl.utilities.Friends());
 		add(new com.zerovisual.module.impl.utilities.MusicMenu());
 		add(new EntityCulling());
 		add(new ParticleLimit());

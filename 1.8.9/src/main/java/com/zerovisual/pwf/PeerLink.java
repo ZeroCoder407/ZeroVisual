@@ -101,7 +101,9 @@ public final class PeerLink implements AutoCloseable {
 	private final Object recvLock = new Object();
 	private int expected;
 	private final TreeMap<Integer, byte[]> outOfOrder = new TreeMap<>();
-	private final LinkedBlockingQueue<byte[]> delivered = new LinkedBlockingQueue<>();
+	private static final int MAX_RECEIVE_SEGMENTS = 8192;
+	// One extra slot is reserved for EOF, including when a slow consumer fills the budget.
+	private final LinkedBlockingQueue<byte[]> delivered = new LinkedBlockingQueue<>(MAX_RECEIVE_SEGMENTS + 1);
 	private static final byte[] EOF = new byte[0];
 
 	private PeerLink(DatagramSocket socket, List<InetSocketAddress> localAddresses, InetSocketAddress publicAddress,
@@ -489,12 +491,18 @@ public final class PeerLink implements AutoCloseable {
 	}
 
 	private void onData(int seq, ByteBuffer b) {
+		if (!b.hasRemaining()) return;
 		byte[] data = new byte[b.remaining()];
 		b.get(data);
 		int cum;
+		boolean overflow = false;
 		long bitmap = 0;
 		synchronized (recvLock) {
-			if (seq == expected) {
+			if (closed) return;
+			if (seq >= expected && !outOfOrder.containsKey(seq)
+				&& delivered.size() + outOfOrder.size() >= MAX_RECEIVE_SEGMENTS) {
+				overflow = true;
+			} else if (seq == expected) {
 				delivered.add(data);
 				expected++;
 				byte[] next;
@@ -502,7 +510,7 @@ public final class PeerLink implements AutoCloseable {
 					delivered.add(next);
 					expected++;
 				}
-			} else if (seq > expected && seq - expected < 4096 && delivered.size() < 8192) {
+			} else if (seq > expected && seq - expected < 4096) {
 				outOfOrder.put(seq, data);
 			}
 			cum = expected;
@@ -510,6 +518,11 @@ public final class PeerLink implements AutoCloseable {
 				int bit = s - cum - 1;
 				if (bit >= 0 && bit < 64) bitmap |= 1L << bit;
 			}
+		}
+		if (overflow) {
+			// Never acquire sendLock while holding recvLock (shutdown also wakes writers).
+			shutdown("receive buffer full", false);
+			return;
 		}
 		ByteBuffer ack = header(TYPE_ACK, 12);
 		ack.putInt(cum).putLong(bitmap);
@@ -581,7 +594,11 @@ public final class PeerLink implements AutoCloseable {
 			for (int i = 0; i < 3; i++) send(header(TYPE_CLOSE, 0), remote);
 		}
 		closed = true;
-		delivered.add(EOF);
+		synchronized (recvLock) {
+			outOfOrder.clear();
+			if ("receive buffer full".equals(reason)) delivered.clear();
+			delivered.offer(EOF);
+		}
 		synchronized (sendLock) {
 			sendLock.notifyAll();
 		}

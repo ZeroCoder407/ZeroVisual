@@ -1,24 +1,17 @@
 package com.zerovisual.module.impl.cosmetics;
 
-import com.mojang.blaze3d.systems.RenderSystem;
 import com.zerovisual.gui.Theme;
 import com.zerovisual.module.Category;
 import com.zerovisual.module.Module;
 import com.zerovisual.render.ColorUtil;
+import com.zerovisual.render.WorldRender;
 import com.zerovisual.setting.NumberSetting;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
-import net.minecraft.client.gl.ShaderProgramKeys;
-import net.minecraft.client.render.BufferBuilder;
-import net.minecraft.client.render.BufferRenderer;
-import net.minecraft.client.render.Tessellator;
-import net.minecraft.client.render.VertexFormat;
-import net.minecraft.client.render.VertexFormats;
 import net.minecraft.util.math.Vec3d;
 import org.joml.Matrix4f;
 
 import java.util.ArrayDeque;
 import java.util.Deque;
-import java.util.Iterator;
 
 /** A glowing ribbon following your player, fading out along its length. */
 public class Trails extends Module {
@@ -39,8 +32,8 @@ public class Trails extends Module {
 	public void render(WorldRenderContext context) {
 		if (mc.player == null) return;
 		long now = System.currentTimeMillis();
-		float tickDelta = context.tickCounter().getTickDelta(true);
-		Vec3d pos = mc.player.getLerpedPos(tickDelta);
+		float tickDelta = context.tickDelta();
+		Vec3d pos = lerped(mc.player, tickDelta);
 
 		// sample at most every 15 ms and only when moving
 		Point last = points.peekLast();
@@ -57,36 +50,43 @@ public class Trails extends Module {
 		float base = 0.15f;
 		int accent = Theme.accent();
 		int light = Theme.accentLight();
-		Matrix4f m = new Matrix4f();
 
-		RenderSystem.enableBlend();
-		RenderSystem.defaultBlendFunc();
-		RenderSystem.enableDepthTest();
-		RenderSystem.depthMask(false);
-		RenderSystem.disableCull();
-		RenderSystem.setShader(ShaderProgramKeys.POSITION_COLOR);
+		Matrix4f id = new Matrix4f();
+		WorldRender.quads(q -> {
+			Point prev = null;
+			float prevAlpha = 0;
+			for (Point p : points) {
+				if (firstPerson && now - p.time < 200) {
+					prev = p;
+					prevAlpha = 0;
+					continue;
+				}
+				float age = (now - p.time) / (float) life;
+				float alpha = (1f - age) * 0.6f;
+				int color = ColorUtil.lerp(light, accent, age);
+				int low = ColorUtil.withAlpha(color, alpha * 0.3f), high = ColorUtil.withAlpha(color, alpha);
+				if (prev != null && prevAlpha > 0) {
+					float x0 = (float) (prev.pos.x - cam.x), y0 = (float) (prev.pos.y - cam.y), z0 = (float) (prev.pos.z - cam.z);
+					float x1 = (float) (p.pos.x - cam.x), y1 = (float) (p.pos.y - cam.y), z1 = (float) (p.pos.z - cam.z);
+					int plow = ColorUtil.withAlpha(ColorUtil.lerp(light, accent, (now - prev.time) / (float) life), prevAlpha * 0.3f);
+					int phigh = ColorUtil.withAlpha(ColorUtil.lerp(light, accent, (now - prev.time) / (float) life), prevAlpha);
+					// two triangles of the ribbon segment
+					q.vertex(id, x0, y0 + base, z0, plow);
+					q.vertex(id, x0, y0 + base + h, z0, phigh);
+					q.vertex(id, x1, y1 + base + h, z1, high);
+					q.vertex(id, x1, y1 + base, z1, low);
+				}
+				prev = p;
+				prevAlpha = alpha;
+			}
+		});
+	}
 
-		BufferBuilder strip = Tessellator.getInstance().begin(VertexFormat.DrawMode.TRIANGLE_STRIP, VertexFormats.POSITION_COLOR);
-		int count = 0;
-		Iterator<Point> it = points.iterator();
-		while (it.hasNext()) {
-			Point p = it.next();
-			float age = (now - p.time) / (float) life;
-			// in first person the newest part would be inside the camera
-			if (firstPerson && now - p.time < 200) continue;
-			float alpha = (1f - age) * 0.6f;
-			int color = ColorUtil.lerp(light, accent, age);
-			float x = (float) (p.pos.x - cam.x), y = (float) (p.pos.y - cam.y), z = (float) (p.pos.z - cam.z);
-			strip.vertex(m, x, y + base, z).color(ColorUtil.withAlpha(color, alpha * 0.3f));
-			strip.vertex(m, x, y + base + h, z).color(ColorUtil.withAlpha(color, alpha));
-			count++;
-		}
-		if (count >= 2) BufferRenderer.drawWithGlobalProgram(strip.end());
-		else strip.endNullable();
-
-		RenderSystem.enableCull();
-		RenderSystem.depthMask(true);
-		RenderSystem.disableBlend();
+	private static Vec3d lerped(net.minecraft.entity.Entity p, float delta) {
+		return new Vec3d(
+			p.prevX + (p.getX() - p.prevX) * delta,
+			p.prevY + (p.getY() - p.prevY) * delta,
+			p.prevZ + (p.getZ() - p.prevZ) * delta);
 	}
 
 	private record Point(Vec3d pos, long time) {

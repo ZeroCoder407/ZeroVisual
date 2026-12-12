@@ -1,13 +1,16 @@
 package com.zerovisual.module.impl.visuals;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.zerovisual.friend.FriendManager;
 import com.zerovisual.module.Category;
+import com.zerovisual.module.impl.utilities.Friends;
 import com.zerovisual.module.Module;
 import com.zerovisual.render.ColorUtil;
 import com.zerovisual.render.Render2D;
 import com.zerovisual.render.WorldContext;
 import com.zerovisual.render.WorldRender;
 import com.zerovisual.setting.BooleanSetting;
+import com.zerovisual.setting.ColorSetting;
 import com.zerovisual.setting.NumberSetting;
 import net.minecraft.client.Camera;
 import net.minecraft.client.CameraType;
@@ -46,6 +49,7 @@ public class Nametags extends Module {
 	public final BooleanSetting ping = add(new BooleanSetting("Ping", false));
 	public final BooleanSetting items = add(new BooleanSetting("Items", true));
 	public final BooleanSetting self = add(new BooleanSetting("Self", false));
+	public final ColorSetting friendColor = add(new ColorSetting("Friend background", 0xFF14532D));
 
 	public Nametags() {
 		super("Nametags", "Styled player name tags with health, ping and armor", Category.VISUALS);
@@ -101,6 +105,7 @@ public class Nametags extends Module {
 			if (entry != null) latency = entry.getLatency() + "ms";
 		}
 
+		boolean friend = player != null && Friends.showsBadge() && FriendManager.isFriend(player.getScoreboardName());
 		Component hpText = hp != null ? Render2D.styled(hp + " ❤") : null;
 		Component pingText = latency != null ? Render2D.styled(latency) : null;
 		float gap = 5;
@@ -110,14 +115,15 @@ public class Nametags extends Module {
 		float h = 12;
 		float x = -w / 2f, y = -2;
 
-		int bg = 0xA00C0C12;
+		int bg = friend ? ColorUtil.withAlpha(friendColor.get(), 0.63f) : 0xA00C0C12;
 		WorldRender.shape(m, x - 5, y - 1, w + 10, h, 4, 0, 0, bg, bg, bg, bg, seeThrough);
 		int accentA = ColorUtil.fade(0xFF388CFF, 0.9f), accentB = ColorUtil.fade(0xFFB050F5, 0.9f);
 		WorldRender.shape(m, x - 2, y + h - 2.5f, w + 4, 1, 0.5f, 0, 0, accentA, accentB, accentB, accentA, seeThrough);
 
 		float tx = x;
 		WorldRender.text(m, name, tx, y + 1.5f, 0xFFFFFFFF, 0, seeThrough, false);
-		tx += font.width(name) + gap;
+		tx += font.width(name);
+		tx += gap;
 		if (hpText != null) {
 			WorldRender.text(m, hpText, tx, y + 1.5f, hpColor, 0, seeThrough, false);
 			tx += font.width(hpText) + gap;

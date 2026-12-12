@@ -13,9 +13,8 @@ import net.minecraft.client.render.LightmapTextureManager;
 import net.minecraft.client.render.VertexConsumerProvider;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.LivingEntity;
-import net.minecraft.text.Text;
+import net.minecraft.util.math.Quaternion;
 import net.minecraft.util.math.Vec3d;
-import org.joml.Matrix4f;
 
 import java.util.ArrayList;
 import java.util.Iterator;
@@ -90,17 +89,17 @@ public class DamageNumbers extends Module {
 			int base = damage ? ColorUtil.lerp(Theme.accentLight(), 0xFFFF4D5E, Math.min(1, Math.abs(n.amount) / 8f)) : 0xFF5CFF8A;
 			int color = ColorUtil.withAlpha(base, Math.max(0.05f, alpha));
 
-			Text text = Render2D.styled(label);
-			Matrix4f m = new Matrix4f()
-				.translate((float) (n.pos.x - cam.x), (float) (n.pos.y - cam.y) + rise, (float) (n.pos.z - cam.z))
-				.rotate(context.camera().getRotation())
-				.scale(s, -s, s);
-			font.draw(text, -font.getWidth(text) / 2f, 0, color, true, m, consumers, TextRenderer.TextLayerType.NORMAL, 0,
-				LightmapTextureManager.MAX_LIGHT_COORDINATE);
+			Quaternion q = context.camera().getRotation();
+			net.minecraft.util.math.Matrix4f m = new net.minecraft.util.math.Matrix4f();
+			m.multiply(net.minecraft.util.math.Matrix4f.translate((float) (n.pos.x - cam.x), (float) (n.pos.y - cam.y) + rise, (float) (n.pos.z - cam.z)));
+			m.multiply(new net.minecraft.util.math.Matrix4f(q));
+			m.multiply(net.minecraft.util.math.Matrix4f.scale(s, -s, s));
+			font.draw(label, -font.getWidth(label) / 2f, 0, color, true, m, consumers, false, 0, 0xF000F0);
 		}
 		consumers.draw();
 	}
 
 	private record Number(Vec3d pos, float amount, long start) {
 	}
+
 }

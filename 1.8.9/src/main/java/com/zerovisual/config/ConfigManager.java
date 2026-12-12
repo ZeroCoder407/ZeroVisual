@@ -28,6 +28,8 @@ public class ConfigManager {
 
 	private final Path file = new java.io.File(Minecraft.getMinecraft().mcDataDir, "config").toPath().resolve("zerovisual.json");
 	private final ModuleManager modules;
+	/** Keep a failed startup config intact until an explicit successful profile load. */
+	private boolean saveBlocked;
 
 	public ConfigManager(ModuleManager modules) {
 		this.modules = modules;
@@ -36,9 +38,23 @@ public class ConfigManager {
 	public void load() {
 		if (!Files.exists(file)) return;
 		try {
-			apply(new JsonParser().parse(read(file)).getAsJsonObject());
+			applySafely(new JsonParser().parse(read(file)).getAsJsonObject());
+			saveBlocked = false;
 		} catch (Exception e) {
-			ZeroVisualClient.LOGGER.error("Failed to load config, using defaults", e);
+			saveBlocked = !backupUnreadable();
+			ZeroVisualClient.LOGGER.error("Config load failed; recovery requires a successful backup", e);
+		}
+	}
+
+	/** Keep the damaged config next to the fresh one, so nothing the player had is lost. */
+	private boolean backupUnreadable() {
+		try {
+			Path backup = Files.createTempFile(file.getParent(), "zerovisual-unreadable-", ".json");
+			Files.copy(file, backup, StandardCopyOption.REPLACE_EXISTING);
+			return true;
+		} catch (IOException failure) {
+			ZeroVisualClient.LOGGER.error("Could not back up unreadable config; autosave blocked", failure);
+			return false;
 		}
 	}
 
@@ -70,7 +86,7 @@ public class ConfigManager {
 		if (!isValidProfileName(name)) return false;
 		try {
 			Files.createDirectories(profilesDir());
-			write(profilesDir().resolve(name + ".json"), GSON.toJson(serialize()));
+			ConfigFiles.write(profilesDir().resolve(name + ".json"), GSON.toJson(serialize()));
 			return true;
 		} catch (IOException e) {
 			ZeroVisualClient.LOGGER.error("Failed to save profile " + name, e);
@@ -79,13 +95,22 @@ public class ConfigManager {
 	}
 
 	public boolean loadProfile(String name) {
+		if (!isValidProfileName(name)) return false;
 		Path path = profilesDir().resolve(name + ".json");
 		if (!isValidProfileName(name) || !Files.exists(path)) return false;
+		JsonObject previous = serialize();
 		try {
-			apply(new JsonParser().parse(read(path)).getAsJsonObject());
-			save();
+			applySafely(new JsonParser().parse(read(path)).getAsJsonObject());
+			if (saveBlocked && Files.exists(file)) {
+				// Recovery is explicit, but retain the unreadable original for manual repair.
+				Path backup = Files.createTempFile(file.getParent(), "zerovisual-unreadable-", ".json");
+				Files.copy(file, backup, StandardCopyOption.REPLACE_EXISTING);
+			}
+			ConfigFiles.write(file, GSON.toJson(serialize()));
+			saveBlocked = false;
 			return true;
 		} catch (Exception e) {
+			restore(previous, e);
 			ZeroVisualClient.LOGGER.error("Failed to load profile " + name, e);
 			return false;
 		}
@@ -134,13 +159,34 @@ public class ConfigManager {
 	}
 
 	public void save() {
+		if (saveBlocked) return;
 		try {
-			Files.createDirectories(file.getParent());
-			Path tmp = file.resolveSibling(file.getFileName() + ".tmp");
-			write(tmp, GSON.toJson(serialize()));
-			Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+			ConfigFiles.write(file, GSON.toJson(serialize()));
 		} catch (IOException e) {
 			ZeroVisualClient.LOGGER.error("Failed to save config", e);
+		}
+	}
+
+	private void applySafely(JsonObject root) {
+		JsonObject previous = serialize();
+		try {
+			apply(root);
+		} catch (RuntimeException invalid) {
+			restore(previous, invalid);
+			throw invalid;
+		}
+	}
+
+	private void restore(JsonObject previous, Exception failure) {
+		try {
+			for (Module module : modules.getModules()) {
+				if (module instanceof HudModule) ((HudModule) module).resetPosition();
+			}
+			com.zerovisual.gui.ClickGuiScreen.resetLayout();
+			apply(previous);
+		} catch (RuntimeException rollback) {
+			saveBlocked = true;
+			failure.addSuppressed(rollback);
 		}
 	}
 

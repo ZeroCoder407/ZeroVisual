@@ -27,7 +27,7 @@ import java.nio.FloatBuffer;
  */
 public final class Render2D {
 	private static final float SECTOR_EDGE = 0.6f;
-	private static final int CORNER_STEPS = 5;
+	private static final int CORNER_STEPS = 16;
 	private static float alpha = 1f;
 
 	private Render2D() {
@@ -58,7 +58,7 @@ public final class Render2D {
 	}
 
 	public static void shadow(DrawContext ctx, float x, float y, float w, float h, float radius, float softness, int color) {
-		draw(ctx, x - softness, y - softness, w + softness * 2, h + softness * 2, radius + softness, 0, 0,
+		draw(ctx, x, y, w, h, radius, 0, softness,
 			color, color, color, color);
 	}
 
@@ -68,8 +68,13 @@ public final class Render2D {
 
 	/** A soft elliptical glow: opaque centre fading to transparent at the edge. */
 	public static void glow(DrawContext ctx, float cx, float cy, float rx, float ry, int color) {
+		glow(toMatrix(ctx.getMatrices().peek().getModel()), cx, cy, rx, ry, color);
+	}
+
+	/** Radial glow on an arbitrary plane, including sky billboards. */
+	public static void glow(Matrix4f m, float cx, float cy, float rx, float ry, int color) {
 		if (rx <= 0 || ry <= 0 || alpha <= 0) return;
-		Matrix4f m = toMatrix(ctx.getMatrices().peek().getModel());
+		m = WorldRender.view(m);
 		begin();
 		BufferBuilder buffer = Tessellator.getInstance().getBuffer();
 		buffer.begin(GL11.GL_QUADS, VertexFormats.POSITION_COLOR);
@@ -127,18 +132,55 @@ public final class Render2D {
 	/** A rounded shape in the plane of a matrix (also used in world space). */
 	public static void shape(Matrix4f m, float x, float y, float w, float h, float radius, float thickness, float softness,
 							 int topLeft, int topRight, int bottomRight, int bottomLeft) {
+		shapeRaw(WorldRender.view(m), x, y, w, h, radius, thickness, softness,
+			topLeft, topRight, bottomRight, bottomLeft);
+	}
+
+	/** Use when the caller's matrix already includes the camera transform. */
+	public static void shapeRaw(Matrix4f m, float x, float y, float w, float h, float radius, float thickness, float softness,
+							 int topLeft, int topRight, int bottomRight, int bottomLeft) {
 		if (w <= 0 || h <= 0) return;
 		float r = Math.max(0, Math.min(radius, Math.min(w, h) / 2f));
 		begin();
 		BufferBuilder buffer = Tessellator.getInstance().getBuffer();
 		buffer.begin(GL11.GL_QUADS, VertexFormats.POSITION_COLOR);
-		if (thickness > 0) {
+		if (softness > 0) {
+			softMesh(buffer, m, x, y, w, h, r, thickness, softness, topLeft, topRight, bottomRight, bottomLeft);
+		} else if (thickness > 0) {
 			outlineMesh(buffer, m, x, y, w, h, r, thickness, topLeft, topRight, bottomRight, bottomLeft);
 		} else {
 			fillMesh(buffer, m, x, y, w, h, r, topLeft, topRight, bottomRight, bottomLeft);
 		}
 		Tessellator.getInstance().draw();
 		end();
+	}
+
+	private static void softMesh(BufferBuilder b, Matrix4f m, float x, float y, float w, float h,
+			float r, float thickness, float softness, int tl, int tr, int br, int bl) {
+		float inner = Math.max(-softness, -Math.min(w, h) / 2f + 0.0001f);
+		if (thickness > 0) inner = Math.max(inner, -thickness);
+		int n = (CORNER_STEPS + 1) * 4;
+		float[] ax = new float[n], ay = new float[n], bx = new float[n], by = new float[n];
+		int[] ac = new int[n], bc = new int[n];
+		float t = (inner + softness) / (2 * softness);
+		float opacity = 1 - t * t * (3 - 2 * t);
+		if (thickness <= 0) fillMesh(b, m, x - inner, y - inner, w + inner * 2, h + inner * 2,
+			Math.max(0, r + inner), ColorUtil.fade(tl, opacity), ColorUtil.fade(tr, opacity), ColorUtil.fade(br, opacity), ColorUtil.fade(bl, opacity));
+		for (int step = 0; step < 16; step++) {
+			float d0 = inner + (softness - inner) * step / 16;
+			float d1 = inner + (softness - inner) * (step + 1) / 16;
+			perimeter(ax, ay, ac, x - d0, y - d0, w + 2*d0, h + 2*d0, Math.max(0, r+d0), tl,tr,br,bl);
+			perimeter(bx, by, bc, x - d1, y - d1, w + 2*d1, h + 2*d1, Math.max(0, r+d1), tl,tr,br,bl);
+			float t0 = (d0 + softness)/(2*softness), t1 = (d1 + softness)/(2*softness);
+			float a0 = 1-t0*t0*(3-2*t0), a1 = 1-t1*t1*(3-2*t1);
+			for (int j=0; j<n; j++) {
+				int k=(j+1)%n;
+				vertex(b,m,ax[j],ay[j],ColorUtil.fade(ac[j],a0));
+				vertex(b,m,bx[j],by[j],ColorUtil.fade(bc[j],a1));
+				vertex(b,m,bx[k],by[k],ColorUtil.fade(bc[k],a1));
+				vertex(b,m,ax[k],ay[k],ColorUtil.fade(ac[k],a0));
+			}
+		}
 	}
 
 	private static void fillMesh(BufferBuilder b, Matrix4f m, float x, float y, float w, float h, float r,
@@ -188,7 +230,9 @@ public final class Render2D {
 				double angle = from[corner] + Math.PI / 2 * i / CORNER_STEPS;
 				px[n] = centers[corner][0] + (float) Math.cos(angle) * r;
 				py[n] = centers[corner][1] + (float) Math.sin(angle) * r;
-				pc[n] = applyAlpha(colors[corner]);
+				float tx = Math.max(0, Math.min(1, (px[n] - x) / w));
+				float ty = Math.max(0, Math.min(1, (py[n] - y) / h));
+				pc[n] = ColorUtil.lerp(ColorUtil.lerp(tl, tr, tx), ColorUtil.lerp(bl, br, tx), ty);
 				n++;
 			}
 		}
@@ -200,7 +244,12 @@ public final class Render2D {
 		b.vertex(v.x, v.y, v.z).color(c >> 16 & 255, c >> 8 & 255, c & 255, c >>> 24).next();
 	}
 
+	private static boolean restoreCull, restoreTexture, restoreAlphaTest;
 	private static void begin() {
+		restoreAlphaTest = GL11.glIsEnabled(GL11.GL_ALPHA_TEST);
+		RenderSystem.disableAlphaTest();
+		restoreCull = GL11.glIsEnabled(GL11.GL_CULL_FACE);
+		restoreTexture = GL11.glIsEnabled(GL11.GL_TEXTURE_2D);
 		RenderSystem.enableBlend();
 		RenderSystem.defaultBlendFunc();
 		RenderSystem.disableTexture();
@@ -210,8 +259,9 @@ public final class Render2D {
 
 	private static void end() {
 		RenderSystem.shadeModel(GL11.GL_FLAT);
-		RenderSystem.enableTexture();
-		RenderSystem.enableCull();
+		if (restoreAlphaTest) RenderSystem.enableAlphaTest();
+		if (restoreTexture) RenderSystem.enableTexture();
+		if (restoreCull) RenderSystem.enableCull();
 	}
 
 	static int applyAlpha(int argb) {
@@ -239,8 +289,8 @@ public final class Render2D {
 
 	@Nullable
 	private static Identifier currentFont() {
-		// the 1.16.5 font providers are ported later; the vanilla font always works
-		return null;
+		ZeroVisualClient client = ZeroVisualClient.get();
+		return client == null ? null : client.modules().get(ClickGui.class).getFontId();
 	}
 
 	public static Text styled(String text) {
@@ -260,11 +310,20 @@ public final class Render2D {
 	public static void text(DrawContext ctx, String text, float x, float y, int color, boolean shadow) {
 		int c = applyAlpha(color);
 		if (((c >>> 24) & 0xFF) < 5) return;
-		ctx.drawText(font(), styled(text), x, y, c, shadow);
+		// Align legacy TTF glyphs with the text origin expected by the HUD and GUI layouts.
+		float baselineOffset = currentFont() == null ? 0f : 2.5f;
+		ctx.drawText(font(), styled(text), x, y + baselineOffset, c, shadow);
 	}
 
 	public static void centeredText(DrawContext ctx, String text, float centerX, float y, int color) {
 		text(ctx, text, centerX - textWidth(text) / 2f, y, color);
+	}
+
+	public static void centeredSymbol(DrawContext ctx, String symbol, float centerX, float y) {
+		int color = applyAlpha(0xFFFFFFFF);
+		if ((color >>> 24) < 5) return;
+		Text text = new net.minecraft.text.LiteralText(symbol);
+		ctx.drawText(font(), text, centerX - font().getWidth(text) / 2f, y, color, false);
 	}
 
 	public static void scaledText(DrawContext ctx, String text, float x, float y, float scale, int color) {

@@ -4,6 +4,8 @@ package com.zerovisual.emote;
 final class DanceTrack implements Emote.Animation {
 	private final float rate;
 	private final float[][] frames;
+	/** Newer tables carry the forward/back hip offset; older ones were baked without it. */
+	private final boolean hasHipZ;
 
 	/** @param table frames separated by ';', values by ',', in hundredths (see tools/dance_bake.py for the order) */
 	DanceTrack(float rate, String table) {
@@ -15,6 +17,7 @@ final class DanceTrack implements Emote.Animation {
 			frames[i] = new float[cells.length];
 			for (int j = 0; j < cells.length; j++) frames[i][j] = Integer.parseInt(cells[j]) / 100f;
 		}
+		this.hasHipZ = frames[0].length > 27;
 	}
 
 	float duration() {
@@ -30,6 +33,8 @@ final class DanceTrack implements Emote.Animation {
 		int n = 0;
 		p.hipX = mix(a, b, n++, k);
 		p.hipY = mix(a, b, n++, k);
+		if (hasHipZ) p.hipZ = mix(a, b, n++, k);
+		else p.hipZ = 0;
 		p.hipRx = mix(a, b, n++, k);
 		p.hipRy = mix(a, b, n++, k);
 		p.hipRz = mix(a, b, n++, k);

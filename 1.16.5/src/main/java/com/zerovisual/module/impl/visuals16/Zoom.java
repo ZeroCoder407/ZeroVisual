@@ -11,7 +11,7 @@ import net.minecraft.client.option.KeyBinding;
 import net.minecraft.client.util.InputUtil;
 import org.lwjgl.glfw.GLFW;
 
-/** OptiFine-style zoom while the key is held; the FOV option is changed directly on 1.16.5. */
+/** OptiFine-style zoom while the key is held; applied to the world camera projection. */
 public class Zoom extends Module {
 	private static KeyBinding zoomKey;
 
@@ -20,7 +20,8 @@ public class Zoom extends Module {
 	public final BooleanSetting smooth = add(new BooleanSetting("Smooth", true));
 
 	private final Anim anim = new Anim(14f, 1f);
-	private double baseFov = -1;
+	public final BooleanSetting scroll = add(new BooleanSetting("Scroll", true));
+	private float scrolled = -1;
 	private float applied = 1f;
 
 	public Zoom() {
@@ -37,29 +38,36 @@ public class Zoom extends Module {
 		return isEnabled() && zoomKey != null && zoomKey.isPressed() && mc.currentScreen == null;
 	}
 
-	@Override
-	public void onTick() {
-		if (mc.player == null) return;
-		boolean zooming = isZooming();
-		if (!zooming) {
+	public double applyFov(double fov) {
+		if (!isZooming() || mc.player == null) {
+			scrolled = -1;
 			anim.set(1f);
-			if (baseFov >= 0 && applied != 1f) {
-				mc.options.fov = baseFov;
-				applied = 1f;
-			}
-			baseFov = mc.options.fov;
-			return;
+			updateVisibility(1f);
+			return fov;
 		}
-		if (baseFov < 0) baseFov = mc.options.fov;
-		float divisor = smooth.get() ? anim.update(factor.getFloat()) : factor.getFloat();
+		float target = scrolled > 0 ? scrolled : factor.getFloat();
+		float divisor = smooth.get() ? anim.update(target) : target;
+		updateVisibility(divisor);
+		return Math.max(1, fov / divisor);
+	}
+
+	private void updateVisibility(float divisor) {
 		if (divisor == applied) return;
-		mc.options.fov = Math.max(1, baseFov / divisor);
 		applied = divisor;
+		if (mc.world != null) mc.worldRenderer.scheduleTerrainUpdate();
+	}
+
+	public boolean scroll(double amount) {
+		if (!scroll.get() || !isZooming() || amount == 0) return false;
+		float current = scrolled > 0 ? scrolled : factor.getFloat();
+		scrolled = Math.max(1.5f, Math.min(50f, current * (amount > 0 ? 1.25f : 0.8f)));
+		return true;
 	}
 
 	@Override
 	protected void onDisable() {
-		if (baseFov >= 0) mc.options.fov = baseFov;
-		applied = 1f;
+		scrolled = -1;
+		anim.set(1f);
+		updateVisibility(1f);
 	}
 }

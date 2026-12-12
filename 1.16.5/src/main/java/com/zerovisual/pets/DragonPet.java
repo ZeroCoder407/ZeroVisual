@@ -4,27 +4,27 @@ import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.render.LightmapTextureManager;
 import net.minecraft.client.render.VertexConsumerProvider;
 import net.minecraft.client.render.entity.EntityRenderer;
-import net.minecraft.client.render.entity.state.EnderDragonEntityRenderState;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.entity.EntityType;
-import net.minecraft.entity.SpawnReason;
 import net.minecraft.entity.boss.dragon.EnderDragonEntity;
 import net.minecraft.util.math.MathHelper;
+import net.minecraft.util.math.Quaternion;
 import net.minecraft.util.math.Vec3d;
+import net.minecraft.util.math.Vec3f;
 import org.joml.Quaternionf;
 
 /**
  * The mini dragon pet: the vanilla ender dragon model, scaled down and flown like a companion.
- * Wings, neck, jaw and tail animate from the dragon's own wing position; the body sway comes from
- * a frame tracker we feed by hand, so it floats along a soft S-curve, banks and bobs.
+ * Wings, neck, jaw and tail animate from the dragon's own wing position; the body sways and banks
+ * along a soft S-curve, bobbing as it floats.
  */
 public final class DragonPet {
 	private EnderDragonEntity dummy;
-	private EntityRenderer<EnderDragonEntity, EnderDragonEntityRenderState> renderer;
-	private EnderDragonEntityRenderState state;
+	@SuppressWarnings("rawtypes")
+	private EntityRenderer renderer;
 	private boolean ready, failed;
-	private long lastSample;
-	private static final float YAW_FIX = 180f;
+	private float wing;
+	private float sway;
 
 	@SuppressWarnings({"unchecked", "rawtypes"})
 	private void ensure() {
@@ -32,13 +32,13 @@ public final class DragonPet {
 		MinecraftClient mc = MinecraftClient.getInstance();
 		if (mc.world == null) return;
 		try {
-			dummy = EntityType.ENDER_DRAGON.create(mc.world, SpawnReason.TRIGGERED);
+			dummy = EntityType.ENDER_DRAGON.create(mc.world);
 			if (dummy == null) {
 				failed = true;
 				return;
 			}
-			renderer = (EntityRenderer) mc.getEntityRenderDispatcher().getRenderer(dummy);
-			state = renderer.createRenderState();
+			dummy.setPosition(0, 0, 0);
+			renderer = mc.getEntityRenderDispatcher().getRenderer(dummy);
 			ready = true;
 		} catch (Throwable t) {
 			failed = true;
@@ -46,31 +46,29 @@ public final class DragonPet {
 		}
 	}
 
-	public void render(Vec3d p, Vec3d cam, float yawNow, float running, float phase, float size) {
+	public void render(Vec3d p, Vec3d cam, float yawNow, float running, float phase, float size, MatrixStack view) {
 		ensure();
-		if (!ready || MinecraftClient.getInstance().world == null) return;
+		MinecraftClient mc = MinecraftClient.getInstance();
+		if (!ready || mc.world == null) return;
 		long now = System.currentTimeMillis();
 		float time = (now % 100_000L) / 1000f;
 
-		if (now - lastSample > 50) {
-			lastSample = now;
-			float sway = MathHelper.sin(time * 0.62f) * 8f + MathHelper.sin(time * 0.31f + 1.7f) * 4f;
-			float lift = MathHelper.sin(time * 0.8f) * 0.12f;
-			state.frameTracker.tick(lift, sway);
-		}
-
+		// wing flap: faster while it chases you
 		float flapSpeed = 0.55f + running * 1.3f;
-		state.wingPosition = (state.wingPosition + flapSpeed * 0.016f) % 1f;
-		state.ticksSinceDeath = 0;
-		state.hurt = false;
-		state.crystalBeamPos = null;
-		state.inLandingOrTakeoffPhase = false;
-		state.sittingOrHovering = false;
-		state.squaredDistanceFromOrigin = 1000;
-		state.tickDelta = 0;
-		state.displayName = null;
-		state.onFire = false;
-		state.invisible = false;
+		wing = (wing + flapSpeed * 0.016f) % 1f;
+		dummy.prevWingPosition = dummy.wingPosition;
+		dummy.wingPosition = wing;
+		// calm floating pose, no death animation
+		dummy.ticksSinceDeath = 0;
+		dummy.hurtTime = 0;
+		dummy.deathTime = 0;
+		dummy.limbAngle = phase;
+		dummy.limbDistance = running;
+		dummy.prevBodyYaw = dummy.bodyYaw = yawNow;
+		dummy.prevYaw = dummy.yaw = yawNow;
+		dummy.prevHeadYaw = dummy.headYaw = yawNow;
+		dummy.prevPitch = dummy.pitch = 0;
+		dummy.setPosition(p.x, p.y, p.z);
 
 		float s = size * 0.085f;
 		float bob = MathHelper.sin(time * 2.1f) * 0.05f;
@@ -78,15 +76,19 @@ public final class DragonPet {
 
 		shadow(p, cam, 0.32f * size * (1 - bob));
 
-		MatrixStack matrices = new MatrixStack();
+		// gentle S-curve bank from the floating motion
+		sway = MathHelper.sin(time * 0.62f) * 8f + MathHelper.sin(time * 0.31f + 1.7f) * 4f;
+
+		MatrixStack matrices = view;
+		matrices.push();
 		matrices.translate(p.x - cam.x, p.y - cam.y + hover, p.z - cam.z);
-		matrices.multiply(new Quaternionf().rotateY((float) Math.toRadians(-yawNow + YAW_FIX)));
-		matrices.multiply(new Quaternionf().rotateZ((float) Math.toRadians(
-			-MathHelper.clamp(MathHelper.wrapDegrees(state.getLerpedFrame(5).yRot() - state.getLerpedFrame(10).yRot()), -18, 18) * 0.3f)));
+		matrices.multiply(new Quaternion(Vec3f.POSITIVE_Y, -yawNow + 180f, true));
+		matrices.multiply(new Quaternion(Vec3f.POSITIVE_Z, -MathHelper.clamp(sway, -18f, 18f) * 0.3f, true));
 		matrices.scale(s, s, s);
-		VertexConsumerProvider.Immediate consumers = MinecraftClient.getInstance().getBufferBuilders().getEntityVertexConsumers();
-		renderer.render(state, matrices, consumers, LightmapTextureManager.MAX_LIGHT_COORDINATE);
+		VertexConsumerProvider.Immediate consumers = mc.getBufferBuilders().getEntityVertexConsumers();
+		renderer.render(dummy, yawNow, 1f, matrices, consumers, 0xF000F0);
 		consumers.draw();
+		matrices.pop();
 	}
 
 	private void shadow(Vec3d p, Vec3d cam, float r) {

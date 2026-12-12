@@ -1,0 +1,40 @@
+{
+	"required": true,
+	"minVersion": "0.8",
+	"package": "com.zerovisual.mixins165",
+	"compatibilityLevel": "JAVA_8",
+	"client": [
+		"BackgroundRendererMixin",
+		"OverlayTextureMixin",
+		"ClientPlayNetworkHandlerMixin",
+		"ClientPlayerEntityMixin",
+		"ClientWorldMixin",
+		"HeldItemRendererMixin",
+		"AbstractClientPlayerEntityMixin",
+		"CameraMixin",
+		"ChatHudMixin",
+		"ClientWorldPropertiesMixin",
+		"EntityMixin",
+		"EntityRenderDispatcherMixin",
+		"EntityRendererMixin",
+		"EndCrystalEntityRendererMixin",
+		"GameRendererMixin",
+		"HandledScreenMixin",
+		"InGameOverlayRendererMixin",
+		"InGameHudMixin",
+		"ItemEntityRendererMixin",
+		"ItemRendererMixin",
+		"LivingEntityMixin",
+		"MinecraftClientAccessor",
+		"ModelPartAccessor",
+		"MouseMixin",
+		"ParticleManagerMixin",
+		"RenderPhaseMixin",
+		"ScreenshotUtilsMixin",
+		"ScreenMixin",
+		"WorldRendererMixin"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	}
+}

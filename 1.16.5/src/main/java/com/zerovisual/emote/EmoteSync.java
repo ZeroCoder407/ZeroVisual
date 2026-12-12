@@ -20,8 +20,14 @@ import java.util.concurrent.CompletionStage;
  */
 public final class EmoteSync {
 	/** The relay (see relay/); -Dzerovisual.relay points a test build at a local one, empty keeps emotes local. */
-	public static final String RELAY_URL = System.getProperty("zerovisual.relay", "wss://zerovisual-relay.zerovisual.workers.dev");
+	public static final String RELAY_URL = System.getProperty("zerovisual.relay", "wss://zerovisual-relay.zerovisual.workers.dev:8443");
 	private static final long RETRY_MS = 15_000;
+	/** Cloudflare answers on these TLS ports too; some networks drop 443 only. */
+	private static final int[] PORTS = {8443, 2053, 2083, 2087, 2096, 443};
+	private static final boolean FALLBACK = RELAY_URL.contains("workers.dev");
+	private static volatile int portIndex;
+	/** Failures in a row: after a full round of ports wait longer before trying again. */
+	private static volatile int failCount;
 
 	private static volatile String room;
 	private static volatile UUID self;
@@ -79,14 +85,21 @@ public final class EmoteSync {
 		Looks.clearOthers();
 		String target = room;
 		UUID player = self;
-		URI uri = URI.create(RELAY_URL + "/room/" + target + "?uuid=" + player);
+		URI uri = URI.create(endpoint() + "/room/" + target + "?uuid=" + player);
 		HttpClient.newHttpClient().newWebSocketBuilder().buildAsync(uri, new Listener(target)).whenComplete((ws, error) -> {
 			connecting = false;
 			if (error != null) {
-				nextTry = System.currentTimeMillis() + RETRY_MS;
+				if (FALLBACK) {
+					failCount++;
+					portIndex = (portIndex + 1) % PORTS.length;
+					nextTry = System.currentTimeMillis() + (failCount < PORTS.length ? 1500 : RETRY_MS);
+				} else {
+					nextTry = System.currentTimeMillis() + RETRY_MS;
+				}
 				return;
 			}
 			if (target.equals(room)) {
+				failCount = 0;
 				socket = ws;
 				generation++;
 			} else {
@@ -95,13 +108,25 @@ public final class EmoteSync {
 		});
 	}
 
+	/** The relay on the current fallback port (Cloudflare workers.dev drops 443 on some networks). */
+	private static String endpoint() {
+		if (!FALLBACK) return RELAY_URL;
+		try {
+			URI base = URI.create(RELAY_URL);
+			int port = PORTS[Math.floorMod(portIndex, PORTS.length)];
+			return base.getScheme() + "://" + base.getHost() + ":" + port;
+		} catch (RuntimeException e) {
+			return RELAY_URL;
+		}
+	}
+
 	private static void lost(WebSocket ws) {
 		if (socket == ws) socket = null;
 		nextTry = System.currentTimeMillis() + RETRY_MS;
 	}
 
 	private static void receive(String text) {
-		JsonObject message = JsonParser.parseString(text).getAsJsonObject();
+		JsonObject message = new JsonParser().parse(text).getAsJsonObject();
 		UUID player = UUID.fromString(message.get("uuid").getAsString());
 		if (player.equals(self)) return;
 		String type = message.get("t").getAsString();

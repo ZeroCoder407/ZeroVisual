@@ -15,7 +15,9 @@ import com.zerovisual.ZeroVisualClient;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -59,10 +61,26 @@ public class AccountManager {
 		for (String name : accounts) list.add(new com.google.gson.JsonPrimitive(name));
 		root.add("offline", list);
 		try {
-			Files.createDirectories(file.getParent());
-			Files.write(file, GSON.toJson(root).getBytes(StandardCharsets.UTF_8));
+			writeAccounts(GSON.toJson(root));
 		} catch (IOException e) {
 			ZeroVisualClient.LOGGER.error("Failed to save accounts", e);
+		}
+	}
+
+	/** Replace the file only after the whole list is written: a crash leaves the old accounts intact. */
+	private void writeAccounts(String json) throws IOException {
+		Path target = file.toAbsolutePath();
+		Files.createDirectories(target.getParent());
+		Path tmp = Files.createTempFile(target.getParent(), target.getFileName().toString(), ".tmp");
+		try {
+			Files.write(tmp, json.getBytes(StandardCharsets.UTF_8));
+			try {
+				Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+			} catch (AtomicMoveNotSupportedException unsupported) {
+				Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING);
+			}
+		} finally {
+			Files.deleteIfExists(tmp);
 		}
 	}
 

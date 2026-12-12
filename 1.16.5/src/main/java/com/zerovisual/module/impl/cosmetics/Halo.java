@@ -39,12 +39,13 @@ public class Halo extends Module {
 
 		for (AbstractClientPlayerEntity player : mc.world.getPlayers()) {
 			boolean self = player == mc.player;
+			if (self && !isEnabled()) continue;
 			if (self && !context.camera().isThirdPerson()) continue;
 			int base;
 			if (self) {
 				base = colorForSelf();
 			} else {
-				if (!others.get()) continue;
+				if (!others.get() || !com.zerovisual.module.impl.cosmetics.Social.showsOthers()) continue;
 				com.zerovisual.emote.Looks.Look look = com.zerovisual.emote.Looks.of(player.getUuid());
 				if (look == null || !look.halo()) continue;
 				base = look.haloColor() >>> 24 == 0 ? Theme.accent() : look.haloColor();
@@ -61,7 +62,7 @@ public class Halo extends Module {
 			float r = radius.getFloat();
 			Render2D.shape(m, -r - 0.08f, -r - 0.08f, (r + 0.08f) * 2, (r + 0.08f) * 2, r + 0.08f, 0.16f, 0.07f, glow, glow, glow, glow);
 			com.mojang.blaze3d.systems.RenderSystem.depthMask(true);
-			WorldRender.quads(q -> com.zerovisual.fx.HaloRing.emit(q, m, r, 0.032f, light, base));
+			WorldRender.solidQuads(q -> com.zerovisual.fx.HaloRing.emit(q, m, r, 0.032f, light, base));
 			com.mojang.blaze3d.systems.RenderSystem.depthMask(false);
 		}
 	}

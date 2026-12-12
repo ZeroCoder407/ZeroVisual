@@ -66,6 +66,7 @@ public class Wings extends Module {
 
 		for (AbstractClientPlayerEntity player : mc.world.getPlayers()) {
 			boolean self = player == mc.player;
+			if (self && !isEnabled()) continue;
 			if (self && !context.camera().isThirdPerson()) continue;
 			String styleName;
 			int accent, light;
@@ -74,7 +75,7 @@ public class Wings extends Module {
 				accent = Theme.accent();
 				light = Theme.accentLight();
 			} else {
-				if (!others.get()) continue;
+				if (!others.get() || !com.zerovisual.module.impl.cosmetics.Social.showsOthers()) continue;
 				Looks.Look look = Looks.of(player.getUuid());
 				if (look == null || !look.wings()) continue;
 				styleName = styleOf(look.wingStyle());

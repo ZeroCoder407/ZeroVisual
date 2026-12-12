@@ -40,10 +40,10 @@ public class FireFlies extends Module {
 		lastFrame = now;
 		float time = (System.currentTimeMillis() % 1_000_000L) / 1000f;
 
-		Vec3d center = mc.player.getLerpedPos(context.tickCounter().getTickDelta(true)).add(0, 1, 0);
+		Vec3d center = lerped(mc.player, context.tickDelta()).add(0, 1, 0);
 		float r = radius.getFloat();
 		while (flies.size() < count.getInt()) flies.add(new Fly(randomAround(center, r)));
-		while (flies.size() > count.getInt()) flies.removeLast();
+		while (flies.size() > count.getInt()) flies.remove(flies.size() - 1);
 
 		for (Fly fly : flies) {
 			// steer towards a slowly changing wander target
@@ -57,18 +57,16 @@ public class FireFlies extends Module {
 		}
 
 		Vec3d cam = context.camera().getPos();
-		Quaternionf rotation = context.camera().getRotation();
+		Quaternionf rotation = rot(context);
 		int accent = Theme.accent();
 		int light = Theme.accentLight();
 		float s = size.getFloat();
 
-		WorldRender.begin();
 		for (Fly fly : flies) {
 			float twinkle = (float) (0.55 + 0.45 * Math.sin(time * fly.speed + fly.phase));
 			int color = ColorUtil.withAlpha(ColorUtil.lerp(accent, light, fly.hue), twinkle);
 			WorldRender.glowDot(WorldRender.billboard(fly.pos, cam, rotation), s * (0.8f + 0.4f * twinkle), color);
 		}
-		WorldRender.end();
 	}
 
 	private Vec3d randomAround(Vec3d center, float r) {
@@ -86,5 +84,17 @@ public class FireFlies extends Module {
 		Fly(Vec3d pos) {
 			this.pos = pos;
 		}
+	}
+
+	private static org.joml.Quaternionf rot(net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext c) {
+		net.minecraft.util.math.Quaternion q = c.camera().getRotation();
+		return new org.joml.Quaternionf(q.getX(), q.getY(), q.getZ(), q.getW());
+	}
+
+	private static Vec3d lerped(net.minecraft.entity.Entity p, float delta) {
+		return new Vec3d(
+			p.prevX + (p.getX() - p.prevX) * delta,
+			p.prevY + (p.getY() - p.prevY) * delta,
+			p.prevZ + (p.getZ() - p.prevZ) * delta);
 	}
 }

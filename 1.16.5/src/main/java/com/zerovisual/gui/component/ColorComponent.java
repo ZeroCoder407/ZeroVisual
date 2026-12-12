@@ -32,7 +32,7 @@ public class ColorComponent extends Component {
 	protected void draw(DrawContext ctx, double mouseX, double mouseY) {
 		if (dragging) applyHue(mouseX);
 
-		Render2D.text(ctx, setting.getName(), x, y + 2, isHovered(mouseX, mouseY) ? Theme.TEXT_MUTED : Theme.TEXT_DIM);
+		Render2D.text(ctx, fitLabel(setting.getName(), width - 14), x, y + 2, isHovered(mouseX, mouseY) ? Theme.TEXT_MUTED : Theme.TEXT_DIM);
 		Render2D.circle(ctx, x + width - 5, y + 5.5f, 4.5f, 0xFFFFFFFF);
 		Render2D.circle(ctx, x + width - 5, y + 5.5f, 3.5f, setting.get() | 0xFF000000);
 

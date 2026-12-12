@@ -25,7 +25,6 @@ public class EmoteMenu extends Module {
 	public final KeySetting key = add(new KeySetting("Key", () -> emoteKey));
 	public final BooleanSetting thirdPerson = add(new BooleanSetting("Third person", true));
 	public final BooleanSetting sync = add(new BooleanSetting("Show to other players", true));
-	public final BooleanSetting shareLooks = add(new BooleanSetting("Share cosmetics", true));
 
 	private static final int INVITE_RANGE = 24;
 
@@ -82,7 +81,7 @@ public class EmoteMenu extends Module {
 		}
 		boolean music = com.zerovisual.ZeroVisualClient.get().modules().get(com.zerovisual.module.impl.utilities.MusicMenu.class).wantsRoom();
 		EmoteSync.setRoom(sync.get() || music ? place() : null, mc.player.getUUID());
-		com.zerovisual.emote.Looks.tick(sync.get() || music, shareLooks.get());
+		com.zerovisual.emote.Looks.tick(sync.get() || music, com.zerovisual.module.impl.cosmetics.Social.sharesMine());
 		if (mc.screen == null && emoteKey.isDown()) mc.setScreen(new EmoteWheelScreen(this));
 
 		boolean playing = EmoteManager.current(mc.player.getUUID()) != null;

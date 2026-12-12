@@ -11,15 +11,14 @@ import com.zerovisual.setting.ModeSetting;
 import com.zerovisual.setting.NumberSetting;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
 import net.minecraft.block.BlockState;
-import net.minecraft.client.gl.ShaderProgramKeys;
 import net.minecraft.client.render.BufferBuilder;
 import net.minecraft.client.render.BufferRenderer;
 import net.minecraft.client.render.VertexConsumerProvider;
 import net.minecraft.client.render.WorldRenderer;
 import net.minecraft.client.render.entity.EntityRenderer;
+import net.minecraft.client.network.OtherClientPlayerEntity;
 import net.minecraft.client.render.entity.PlayerEntityRenderer;
 import net.minecraft.client.render.entity.model.BipedEntityModel;
-import net.minecraft.client.render.entity.state.PlayerEntityRenderState;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.entity.EntityPose;
 import net.minecraft.item.Item;
@@ -31,6 +30,8 @@ import net.minecraft.client.render.VertexFormats;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.MathHelper;
+import net.minecraft.util.math.Quaternion;
+import net.minecraft.util.math.Vec3f;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.util.shape.VoxelShape;
 import org.joml.Matrix4f;
@@ -56,8 +57,9 @@ public class Pet extends Module {
 	public static final int IDLE_NONE = -1, IDLE_ARMS = 0, IDLE_TAP = 1, IDLE_SIT = 2;
 	private static final float IDLE_DELAY = 2, IDLE_ARMS_SECONDS = 6, IDLE_TAP_SECONDS = 5, IDLE_SIT_SECONDS = 9;
 
-	/** The Mini me render state being drawn right now and its idle pose, read by BipedEntityModelMixin. */
-	public static Object posedState;
+	/** The Mini me entity being drawn right now and its idle pose, read by BipedEntityModelMixin. */
+	public static net.minecraft.entity.Entity posedEntity;
+	public static boolean posedSitting;
 	public static int poseAnimation = IDLE_NONE;
 	public static float poseBlend, poseTime;
 
@@ -77,7 +79,7 @@ public class Pet extends Module {
 	/** Since when Mini me stands still (-1 while running) and its 0..1 sitting progress. */
 	private long idleSince = -1;
 	private float sit, prevSit;
-	private PlayerEntityRenderState miniState;
+	private OtherClientPlayerEntity mini;
 	private final com.zerovisual.pets.DragonPet dragon = new com.zerovisual.pets.DragonPet();
 	/** Mini me: smoothed head direction, when it last arrived next to you (a happy hop) and frame timing. */
 	private float headYaw, headPitch;
@@ -107,7 +109,7 @@ public class Pet extends Module {
 		Vec3d player = mc.player.getPos();
 		// horizontal distance only: flying high above it does not make it teleport
 		if (pos == null || horizontalDistance(pos, player) > TELEPORT) {
-			double yawRad = Math.toRadians(mc.player.getBodyYaw());
+			double yawRad = Math.toRadians(mc.player.bodyYaw);
 			// (re)appear one block behind the player, on the ground below them
 			double x = player.x + Math.sin(yawRad) * STOP, z = player.z - Math.cos(yawRad) * STOP;
 			double ground = groundY(x, z, player.y);
@@ -209,7 +211,7 @@ public class Pet extends Module {
 	/** Top of the first block with collision from {@code fromY + 2} down (up to 64 blocks), or NaN. */
 	private double groundY(double x, double z, double fromY) {
 		BlockPos.Mutable p = new BlockPos.Mutable(MathHelper.floor(x), MathHelper.floor(fromY) + 2, MathHelper.floor(z));
-		for (int i = 0; i < 66 && p.getY() >= mc.world.getBottomY(); i++, p.move(Direction.DOWN)) {
+		for (int i = 0; i < 66 && p.getY() >= 0; i++, p.move(Direction.DOWN)) {
 			BlockState state = mc.world.getBlockState(p);
 			VoxelShape shape = state.getCollisionShape(mc.world, p);
 			if (!shape.isEmpty()) return p.getY() + shape.getMax(Direction.Axis.Y);
@@ -221,8 +223,8 @@ public class Pet extends Module {
 
 	public void render(WorldRenderContext context) {
 		if (pos == null || prevPos == null || mc.player == null) return;
-		float delta = context.tickCounter().getTickDelta(false);
-		Vec3d p = prevPos.lerp(pos, delta);
+		float delta = context.tickDelta();
+		Vec3d p = prevPos.add(pos.subtract(prevPos).multiply(delta));
 		float yawNow = prevYaw + MathHelper.wrapDegrees(yaw - prevYaw) * delta;
 		float cycle = MathHelper.lerp(delta, prevPhase, phase);
 		float running = MathHelper.lerp(delta, prevRun, run);
@@ -244,14 +246,14 @@ public class Pet extends Module {
 		RenderSystem.disableCull();
 
 		if (type.is("Dragon")) {
-			dragon.render(p, cam, yawNow, running, cycle, size.getFloat());
+			dragon.render(p, cam, yawNow, running, cycle, size.getFloat(), context.matrixStack());
 			return;
 		}
 
 		if (type.is("Mini me")) {
 			drawShadow(p, cam, 0.25f * size.getFloat(), 0);
 			RenderSystem.enableCull();
-			renderMini(p, cam, yawNow, cycle, running, MathHelper.lerp(delta, prevSit, sit), time, delta);
+			renderMini(p, cam, yawNow, cycle, running, MathHelper.lerp(delta, prevSit, sit), time, delta, context.matrixStack());
 			return;
 		}
 
@@ -269,58 +271,39 @@ public class Pet extends Module {
 
 	/** A small copy of the player's own model, posed by the pet's movement. */
 	@SuppressWarnings({"unchecked", "rawtypes"})
-	private void renderMini(Vec3d p, Vec3d cam, float bodyYaw, float cycle, float running, float sitting, float time, float delta) {
-		EntityRenderer renderer = mc.getEntityRenderDispatcher().getRenderer(mc.player);
-		if (!(renderer instanceof PlayerEntityRenderer)) return;
-		if (miniState == null) miniState = (PlayerEntityRenderState) renderer.createRenderState();
-		PlayerEntityRenderState state = miniState;
-		renderer.updateRenderState(mc.player, state, delta);
+	private void renderMini(Vec3d p, Vec3d cam, float bodyYaw, float cycle, float running, float sitting, float time, float delta, MatrixStack view) {
+		if (mini == null || mini.world != mc.world) {
+			mini = new OtherClientPlayerEntity(mc.world, mc.player.getGameProfile());
+		}
+		OtherClientPlayerEntity e = mini;
 		float scale = 0.4f * size.getFloat();
 
-		// no name tag, no fire, no sneaking or flying poses: just a little you
-		state.displayName = null;
-		state.playerName = null;
-		state.onFire = false;
-		state.invisible = false;
-		state.isInSneakingPose = false;
-		state.sneaking = false;
-		state.isGliding = false;
-		state.isSwimming = false;
-		state.usingRiptide = false;
-		state.leaningPitch = 0;
-		state.hurt = false;
-		state.deathTime = 0;
-		state.pose = EntityPose.STANDING;
-		state.isUsingItem = false;
-		state.itemUseTime = 0;
-		state.squaredDistanceToCamera = p.squaredDistanceTo(cam);
-
-		// empty hands, no swings, and the armor chosen in the settings instead of yours
-		state.rightHandItemState.clear();
-		state.leftHandItemState.clear();
-		state.headItemRenderState.clear();
-		state.wearingSkullType = null;
-		state.handSwingProgress = 0;
-		state.rightArmPose = BipedEntityModel.ArmPose.EMPTY;
-		state.leftArmPose = BipedEntityModel.ArmPose.EMPTY;
+		// no sneaking or flying poses, empty hands, the armor chosen in the settings instead of yours
+		e.setPosition(p.x, p.y, p.z);
+		e.setPose(net.minecraft.entity.EntityPose.STANDING);
+		e.setSneaking(false);
+		e.prevBodyYaw = e.bodyYaw = bodyYaw;
+		e.prevYaw = e.yaw = bodyYaw;
+		e.limbAngle = cycle * 1.6f;
+		e.limbDistance = running * 0.85f;
+		e.handSwingProgress = 0;
+		e.hurtTime = 0;
+		e.deathTime = 0;
 		ItemStack[] set = armorSet();
-		state.equippedHeadStack = set[0];
-		state.equippedChestStack = set[1];
-		state.equippedLegsStack = set[2];
-		state.equippedFeetStack = set[3];
+		e.inventory.armor.set(3, set[0]);
+		e.inventory.armor.set(2, set[1]);
+		e.inventory.armor.set(1, set[2]);
+		e.inventory.armor.set(0, set[3]);
 
 		long now = System.currentTimeMillis();
 		float dt = lastFrame == 0 ? 0.016f : Math.min(0.1f, (now - lastFrame) / 1000f);
 		lastFrame = now;
 
-		// walk cycle from its own running; the legs slow down smoothly when it stops
-		state.limbFrequency = cycle * 1.6f;
-		state.limbAmplitudeMultiplier = running * 0.85f;
-		state.bodyYaw = bodyYaw;
-		state.hasVehicle = sitting > 0.5f;
-
 		// the head follows you smoothly (at most 60 degrees from the body) and now and then glances aside
-		Vec3d eyes = mc.player.getLerpedPos(delta).add(0, mc.player.getStandingEyeHeight(), 0);
+		Vec3d eyes = new Vec3d(
+			MathHelper.lerp(delta, mc.player.prevX, mc.player.getX()),
+			MathHelper.lerp(delta, mc.player.prevY, mc.player.getY()) + mc.player.getStandingEyeHeight(),
+			MathHelper.lerp(delta, mc.player.prevZ, mc.player.getZ()));
 		Vec3d head = p.add(0, 1.6 * scale, 0);
 		double dx = eyes.x - head.x, dy = eyes.y - head.y, dz = eyes.z - head.z;
 		float lookYaw = MathHelper.wrapDegrees((float) Math.toDegrees(Math.atan2(-dx, dz)) - bodyYaw);
@@ -335,40 +318,45 @@ public class Pet extends Module {
 		float follow = 1 - (float) Math.exp(-dt * 7);
 		headYaw += (lookYaw - headYaw) * follow;
 		headPitch += (lookPitch - headPitch) * follow;
-		state.yawDegrees = headYaw;
-		state.pitch = headPitch;
+		e.prevHeadYaw = e.headYaw = bodyYaw + headYaw;
+		e.prevPitch = e.pitch = headPitch;
 
 		// a happy hop when it arrives next to you
 		float hopT = (now - arrivedAt) / 420f;
-		float hop = hopT >= 0 && hopT < 1 ? MathHelper.sin(hopT * MathHelper.PI) * 0.3f : 0;
+		float hop = hopT >= 0 && hopT < 1 ? MathHelper.sin(hopT * (float) Math.PI) * 0.3f : 0;
 		// a bounce on every step while running
-		float bounce = Math.abs(MathHelper.sin(state.limbFrequency * 0.6662f)) * 0.08f * running;
+		float bounce = Math.abs(MathHelper.sin(e.limbAngle * 0.6662f)) * 0.08f * running;
 		// breathing while standing, a gentle sway while sitting
 		float breathe = (1 - running) * MathHelper.sin(time * 2.3f) * 0.015f;
 		float lean = running * 9f;
 		float sway = sitting * MathHelper.sin(time * 1.4f) * 3.5f;
 
-		MatrixStack matrices = new MatrixStack();
+		MatrixStack matrices = view;
+		matrices.push();
 		// sitting on the ground: the hips go down to the ground with the legs stretched forward
 		matrices.translate(p.x - cam.x, p.y - cam.y + (hop + bounce - sitting * 0.62f) * scale, p.z - cam.z);
 		// lean forward while running and sway sideways while sitting, both around the feet
 		double yawRad = Math.toRadians(bodyYaw);
 		float fx = (float) -Math.sin(yawRad), fz = (float) Math.cos(yawRad);
-		matrices.multiply(new Quaternionf().rotationAxis((float) Math.toRadians(lean), fz, 0, -fx));
-		matrices.multiply(new Quaternionf().rotationAxis((float) Math.toRadians(sway), fx, 0, fz));
+		matrices.multiply(new Quaternion(new Vec3f(fz, 0, -fx), lean, true));
+		matrices.multiply(new Quaternion(new Vec3f(fx, 0, fz), sway, true));
 		matrices.scale(scale, scale * (1 + breathe), scale);
 		VertexConsumerProvider.Immediate consumers = mc.getBufferBuilders().getEntityVertexConsumers();
-		int light = WorldRenderer.getLightmapCoordinates(mc.world, BlockPos.ofFloored(p.add(0, 0.3, 0)));
+		int light = WorldRenderer.getLightmapCoordinates(mc.world,
+			new BlockPos(MathHelper.floor(p.x), MathHelper.floor(p.y + 0.3), MathHelper.floor(p.z)));
 		float[] idle = idleAnimation(now);
-		posedState = state;
+		posedEntity = e;
+		posedSitting = sitting > 0.5f;
 		poseAnimation = (int) idle[0];
 		poseBlend = idle[1] * (1 - running);
 		poseTime = idle[2];
 		try {
-			renderer.render(state, matrices, consumers, light);
+			mc.getEntityRenderDispatcher().render(e, 0, 0, 0, bodyYaw, delta, matrices, consumers, light);
 			consumers.draw();
 		} finally {
-			posedState = null;
+			posedEntity = null;
+			posedSitting = false;
+			matrices.pop();
 		}
 	}
 
@@ -428,14 +416,15 @@ public class Pet extends Module {
 
 		RenderSystem.enableBlend();
 		RenderSystem.defaultBlendFunc();
-		RenderSystem.setShader(ShaderProgramKeys.POSITION_COLOR);
-		BufferBuilder b = Tessellator.getInstance().begin(VertexFormat.DrawMode.TRIANGLES, VertexFormats.POSITION_COLOR);
+		BufferBuilder b = Tessellator.getInstance().getBuffer();
+		b.begin(org.lwjgl.opengl.GL11.GL_TRIANGLES, VertexFormats.POSITION_COLOR);
 		for (int i = 0; i < 10; i++) {
 			Vector3f a = ring[i], c = ring[(i + 1) % 10];
 			triangle(b, model, front, a, c, r);
 			triangle(b, model, back, c, a, r);
 		}
-		BufferRenderer.drawWithGlobalProgram(b.end());
+		b.end();
+		BufferRenderer.draw(b);
 		RenderSystem.disableBlend();
 	}
 
@@ -454,6 +443,7 @@ public class Pet extends Module {
 		float t = Math.max(0f, Math.min(1f, (p.x + r) / (2 * r)));
 		int c = ColorUtil.lerp(StarShape.LEFT, StarShape.RIGHT, t);
 		int red = Math.round(((c >> 16) & 0xFF) * light), green = Math.round(((c >> 8) & 0xFF) * light), blue = Math.round((c & 0xFF) * light);
-		b.vertex(model, p.x, p.y, p.z).color(0xFF000000 | red << 16 | green << 8 | blue);
+		Vector3f v = model.transformPosition(p.x, p.y, p.z, new Vector3f());
+		b.vertex(v.x, v.y, v.z).color(red, green, blue, 255).next();
 	}
 }

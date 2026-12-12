@@ -64,7 +64,7 @@ public final class SeasonFx {
 		float windX = (float) Math.cos(angle) * gust, windZ = (float) Math.sin(angle) * gust;
 		float height = Math.max(radius * 0.7f, 6);
 
-		while (flakes.size() > count) flakes.removeLast();
+		while (flakes.size() > count) flakes.remove(flakes.size() - 1);
 		while (flakes.size() < count) {
 			Flake flake = new Flake();
 			flakes.add(flake);

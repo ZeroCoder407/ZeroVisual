@@ -10,13 +10,13 @@ import com.zerovisual.render.SpaceTextures;
 import com.zerovisual.setting.ColorSetting;
 import com.zerovisual.setting.ModeSetting;
 import com.zerovisual.setting.NumberSetting;
-import net.minecraft.client.gl.ShaderProgramKeys;
 import net.minecraft.client.render.BufferBuilder;
 import net.minecraft.client.render.BufferRenderer;
 import net.minecraft.client.render.Tessellator;
 import net.minecraft.client.render.VertexFormat;
 import net.minecraft.client.render.VertexFormats;
 import net.minecraft.util.Identifier;
+import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 import org.joml.Matrix4f;
@@ -57,7 +57,7 @@ public class CustomSky extends Module {
 		Random random = new Random(20241);
 		for (int i = 0; i < STARS; i++) {
 			// uniform directions on the sphere
-			float z = random.nextFloat() * 2 - 1, a = random.nextFloat() * MathHelper.TAU;
+			float z = random.nextFloat() * 2 - 1, a = random.nextFloat() * ((float) (Math.PI * 2));
 			float r = (float) Math.sqrt(1 - z * z);
 			float size = 0.035f + (float) Math.pow(random.nextFloat(), 6) * 0.17f;
 			float tint = random.nextFloat();
@@ -80,8 +80,23 @@ public class CustomSky extends Module {
 	}
 
 	/** Called instead of SkyRendering#renderSky; the model-view matrix already holds the camera rotation. */
-	public void render() {
-		float tickDelta = mc.getRenderTickCounter().getTickDelta(false);
+	public void render(MatrixStack matrices) {
+		java.nio.FloatBuffer view = org.lwjgl.BufferUtils.createFloatBuffer(16);
+		Render2D.toMatrix(matrices.peek().getModel()).get(view);
+		view.rewind();
+		org.lwjgl.opengl.GL11.glMatrixMode(org.lwjgl.opengl.GL11.GL_MODELVIEW);
+		org.lwjgl.opengl.GL11.glPushMatrix();
+		org.lwjgl.opengl.GL11.glMultMatrixf(view);
+		try {
+			renderSky();
+		} finally {
+			org.lwjgl.opengl.GL11.glMatrixMode(org.lwjgl.opengl.GL11.GL_MODELVIEW);
+			org.lwjgl.opengl.GL11.glPopMatrix();
+		}
+	}
+
+	private void renderSky() {
+		float tickDelta = mc.getTickDelta();
 		float skyAngle = mc.world.getSkyAngle(tickDelta);
 		float rain = mc.world.getRainGradient(tickDelta);
 		float time = (System.currentTimeMillis() % 3_600_000L) / 1000f;
@@ -91,7 +106,7 @@ public class CustomSky extends Module {
 		RenderSystem.disableCull();
 
 		// the night sky turns with the time of day, like vanilla stars
-		Matrix4f celestial = new Matrix4f().rotateY((float) Math.toRadians(-90)).rotateX(skyAngle * MathHelper.TAU);
+		Matrix4f celestial = new Matrix4f().rotateY((float) Math.toRadians(-90)).rotateX(skyAngle * ((float) (Math.PI * 2)));
 		switch (mode.get()) {
 			case "Realistic" -> renderRealistic(celestial, skyAngle, rain, time);
 			case "Rifts" -> {
@@ -136,17 +151,19 @@ public class CustomSky extends Module {
 		if (ids == null || alpha <= 0.01f) return;
 		RenderSystem.enableBlend();
 		RenderSystem.defaultBlendFunc();
-		RenderSystem.setShader(ShaderProgramKeys.POSITION_TEX_COLOR);
+		RenderSystem.enableTexture();
 		int color = ColorUtil.withAlpha(0xFFFFFFFF, alpha);
 		for (int f = 0; f < 6; f++) {
 			float[][] face = SpaceTextures.FACES[f];
-			RenderSystem.setShaderTexture(0, ids[f]);
-			BufferBuilder b = Tessellator.getInstance().begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_TEXTURE_COLOR);
+			mc.getTextureManager().bindTexture(ids[f]);
+			BufferBuilder b = Tessellator.getInstance().getBuffer();
+			b.begin(org.lwjgl.opengl.GL11.GL_QUADS, VertexFormats.POSITION_TEXTURE_COLOR);
 			cubeVertex(b, m, face, -1, -1, color);
 			cubeVertex(b, m, face, -1, 1, color);
 			cubeVertex(b, m, face, 1, 1, color);
 			cubeVertex(b, m, face, 1, -1, color);
-			BufferRenderer.drawWithGlobalProgram(b.end());
+			b.end();
+			BufferRenderer.draw(b);
 		}
 		RenderSystem.disableBlend();
 	}
@@ -155,16 +172,21 @@ public class CustomSky extends Module {
 		float x = (face[0][0] + face[1][0] * s + face[2][0] * t) * DISTANCE;
 		float y = (face[0][1] + face[1][1] * s + face[2][1] * t) * DISTANCE;
 		float z = (face[0][2] + face[1][2] * s + face[2][2] * t) * DISTANCE;
-		b.vertex(m, x, y, z).texture((s + 1) / 2, (t + 1) / 2).color(color);
+		Vector3f p = m.transformPosition(x, y, z, new Vector3f());
+		float edge = (SpaceTextures.SIZE - 1f) / (2 * SpaceTextures.SIZE);
+		b.vertex(p.x, p.y, p.z).texture(0.5f + s * edge, 0.5f + t * edge)
+			.color(color >> 16 & 255, color >> 8 & 255, color & 255, color >>> 24).next();
 	}
 
 	private void drawStars(Matrix4f m, float alpha, float time) {
 		float amount = stars.getFloat() * alpha;
 		if (amount <= 0.01f) return;
+		RenderSystem.disableTexture();
+		RenderSystem.shadeModel(org.lwjgl.opengl.GL11.GL_SMOOTH);
 		RenderSystem.enableBlend();
 		RenderSystem.blendFunc(GlStateManager.SrcFactor.SRC_ALPHA, GlStateManager.DstFactor.ONE);
-		RenderSystem.setShader(ShaderProgramKeys.POSITION_COLOR);
-		BufferBuilder b = Tessellator.getInstance().begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_COLOR);
+		BufferBuilder b = Tessellator.getInstance().getBuffer();
+		b.begin(org.lwjgl.opengl.GL11.GL_QUADS, VertexFormats.POSITION_COLOR);
 		Vector3f dir = new Vector3f(), u = new Vector3f(), v = new Vector3f();
 		for (float[] star : starData) {
 			dir.set(star[0], star[1], star[2]);
@@ -176,19 +198,28 @@ public class CustomSky extends Module {
 			int color = ColorUtil.withAlpha(star[4] < 0.15f ? 0xFFFFD9A8 : star[4] > 0.8f ? 0xFFAFC8FF : 0xFFFFFFFF, a);
 			float size = star[3] * (stars.getFloat() > 1 ? 1 + (stars.getFloat() - 1) * 0.5f : 1);
 			float cx = dir.x * DISTANCE * 0.95f, cy = dir.y * DISTANCE * 0.95f, cz = dir.z * DISTANCE * 0.95f;
-			b.vertex(m, cx - u.x * size - v.x * size, cy - u.y * size - v.y * size, cz - u.z * size - v.z * size).color(color);
-			b.vertex(m, cx - u.x * size + v.x * size, cy - u.y * size + v.y * size, cz - u.z * size + v.z * size).color(color);
-			b.vertex(m, cx + u.x * size + v.x * size, cy + u.y * size + v.y * size, cz + u.z * size + v.z * size).color(color);
-			b.vertex(m, cx + u.x * size - v.x * size, cy + u.y * size - v.y * size, cz + u.z * size - v.z * size).color(color);
+			starVertex(b, m, cx - u.x * size - v.x * size, cy - u.y * size - v.y * size, cz - u.z * size - v.z * size, color);
+			starVertex(b, m, cx - u.x * size + v.x * size, cy - u.y * size + v.y * size, cz - u.z * size + v.z * size, color);
+			starVertex(b, m, cx + u.x * size + v.x * size, cy + u.y * size + v.y * size, cz + u.z * size + v.z * size, color);
+			starVertex(b, m, cx + u.x * size - v.x * size, cy + u.y * size - v.y * size, cz + u.z * size - v.z * size, color);
 		}
-		BufferRenderer.drawWithGlobalProgram(b.end());
+		b.end();
+		BufferRenderer.draw(b);
+		RenderSystem.shadeModel(org.lwjgl.opengl.GL11.GL_FLAT);
+		RenderSystem.enableTexture();
 		RenderSystem.defaultBlendFunc();
 		RenderSystem.disableBlend();
 	}
 
+	private static void starVertex(BufferBuilder b, Matrix4f m, float x, float y, float z, int color) {
+		Vector3f p = m.transformPosition(x, y, z, new Vector3f());
+		b.vertex(p.x, p.y, p.z).color(color >> 16 & 255, color >> 8 & 255, color & 255, color >>> 24).next();
+	}
+
 	/** Matrix at a sky direction facing the camera (the camera rotation is already on the model-view stack). */
 	private Matrix4f skyBillboard(Vector3f dir, float distance) {
-		Quaternionf rotation = mc.gameRenderer.getCamera().getRotation();
+		net.minecraft.util.math.Quaternion q = mc.gameRenderer.getCamera().getRotation();
+		Quaternionf rotation = new Quaternionf(q.getX(), q.getY(), q.getZ(), q.getW());
 		return new Matrix4f().translate(dir.x * distance, dir.y * distance, dir.z * distance).rotate(rotation);
 	}
 
@@ -203,13 +234,13 @@ public class CustomSky extends Module {
 		RenderSystem.blendFunc(GlStateManager.SrcFactor.SRC_ALPHA, GlStateManager.DstFactor.ONE);
 		// wide glow
 		int glow = ColorUtil.withAlpha(warm, 0.22f);
-		Render2D.shape(m, -r * 4, -r * 4, r * 8, r * 8, r * 4, 0, r * 3.2f, glow, glow, glow, glow);
+		Render2D.glow(m, 0, 0, r * 4, r * 4, glow);
 
 		Matrix4f disk = new Matrix4f(m).rotateZ((float) Math.toRadians(-9));
 		// back half of the accretion disk (behind the hole), then the light bent over the top and under the bottom
-		annulus(disk, r * 1.35f, r * 3.4f, 0.24f, 0, MathHelper.PI, hot, warm, cool, time, 0.85f);
-		annulus(disk, r * 1.03f, r * 1.5f, 1f, 0, MathHelper.PI, hot, warm, cool, time, 0.9f);
-		annulus(disk, r * 1.02f, r * 1.22f, 1f, MathHelper.PI, MathHelper.TAU, hot, warm, cool, time, 0.45f);
+		annulus(disk, r * 1.35f, r * 3.4f, 0.24f, 0, ((float) Math.PI), hot, warm, cool, time, 0.85f);
+		annulus(disk, r * 1.03f, r * 1.5f, 1f, 0, ((float) Math.PI), hot, warm, cool, time, 0.9f);
+		annulus(disk, r * 1.02f, r * 1.22f, 1f, ((float) Math.PI), ((float) (Math.PI * 2)), hot, warm, cool, time, 0.45f);
 
 		// the event horizon
 		RenderSystem.defaultBlendFunc();
@@ -218,7 +249,7 @@ public class CustomSky extends Module {
 		// front half of the disk passes in front of it
 		RenderSystem.enableBlend();
 		RenderSystem.blendFunc(GlStateManager.SrcFactor.SRC_ALPHA, GlStateManager.DstFactor.ONE);
-		annulus(disk, r * 1.35f, r * 3.4f, 0.24f, MathHelper.PI, MathHelper.TAU, hot, warm, cool, time, 1f);
+		annulus(disk, r * 1.35f, r * 3.4f, 0.24f, ((float) Math.PI), ((float) (Math.PI * 2)), hot, warm, cool, time, 1f);
 		RenderSystem.defaultBlendFunc();
 		RenderSystem.disableBlend();
 	}
@@ -231,11 +262,15 @@ public class CustomSky extends Module {
 	private static void annulus(Matrix4f m, float inner, float outer, float squash, float from, float to,
 								int hot, int warm, int cool, float time, float intensity) {
 		int segments = 96, rings = 6;
+		// Render2D.glow/shape restore culling; the disk needs both faces visible.
+		RenderSystem.disableCull();
+		RenderSystem.disableTexture();
+		RenderSystem.shadeModel(org.lwjgl.opengl.GL11.GL_SMOOTH);
 		// additive: Render2D.shape in between resets the blend state
 		RenderSystem.enableBlend();
 		RenderSystem.blendFunc(GlStateManager.SrcFactor.SRC_ALPHA, GlStateManager.DstFactor.ONE);
-		RenderSystem.setShader(ShaderProgramKeys.POSITION_COLOR);
-		BufferBuilder b = Tessellator.getInstance().begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_COLOR);
+		BufferBuilder b = Tessellator.getInstance().getBuffer();
+		b.begin(org.lwjgl.opengl.GL11.GL_QUADS, VertexFormats.POSITION_COLOR);
 		for (int ring = 0; ring < rings; ring++) {
 			float k0 = (float) ring / rings, k1 = (float) (ring + 1) / rings;
 			for (int i = 0; i < segments; i++) {
@@ -246,7 +281,10 @@ public class CustomSky extends Module {
 				vertex(b, m, inner, outer, squash, a1, k0, hot, warm, cool, time, intensity);
 			}
 		}
-		BufferRenderer.drawWithGlobalProgram(b.end());
+		b.end();
+		BufferRenderer.draw(b);
+		RenderSystem.shadeModel(org.lwjgl.opengl.GL11.GL_FLAT);
+		RenderSystem.enableTexture();
 	}
 
 	private static void vertex(BufferBuilder b, Matrix4f m, float inner, float outer, float squash, float angle, float k,
@@ -259,14 +297,16 @@ public class CustomSky extends Module {
 		float doppler = 0.65f + 0.45f * -MathHelper.cos(angle);
 		float streaks = 0.8f + 0.2f * MathHelper.sin(angle * 7 - time * 1.5f + k * 9);
 		float a = Math.min(1f, edge * doppler * streaks * intensity);
-		b.vertex(m, x, y, 0).color(ColorUtil.withAlpha(color, a));
+		int c = ColorUtil.withAlpha(color, a);
+		Vector3f p = m.transformPosition(x, y, 0, new Vector3f());
+		b.vertex(p.x, p.y, p.z).color(c >> 16 & 255, c >> 8 & 255, c & 255, c >>> 24).next();
 	}
 
 	// ---- realistic ----
 
 	private void renderRealistic(Matrix4f celestial, float skyAngle, float rain, float time) {
 		// same orbit as the vanilla sun: rotated around X by the sky angle, then -90 degrees around Y
-		float angle = skyAngle * MathHelper.TAU;
+		float angle = skyAngle * ((float) (Math.PI * 2));
 		Vector3f sun = new Vector3f(-MathHelper.sin(angle), MathHelper.cos(angle), 0).normalize();
 		float day = smoothstep(-0.22f, 0.25f, sun.y);
 		float night = (1f - day) * (1f - rain);
@@ -283,24 +323,29 @@ public class CustomSky extends Module {
 
 	private void drawAtmosphere(Vector3f sun, float day, float rain) {
 		int stacks = 24, slices = 48;
+		RenderSystem.disableTexture();
+		RenderSystem.shadeModel(org.lwjgl.opengl.GL11.GL_SMOOTH);
 		RenderSystem.enableBlend();
 		RenderSystem.defaultBlendFunc();
-		RenderSystem.setShader(ShaderProgramKeys.POSITION_COLOR);
-		BufferBuilder b = Tessellator.getInstance().begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_COLOR);
+		BufferBuilder b = Tessellator.getInstance().getBuffer();
+		b.begin(org.lwjgl.opengl.GL11.GL_QUADS, VertexFormats.POSITION_COLOR);
 		Matrix4f m = new Matrix4f();
 		Vector3f d = new Vector3f();
 		for (int i = 0; i < stacks; i++) {
 			// from straight down to straight up
-			float p0 = -MathHelper.HALF_PI + MathHelper.PI * i / stacks, p1 = -MathHelper.HALF_PI + MathHelper.PI * (i + 1) / stacks;
+			float p0 = -((float) (Math.PI / 2)) + ((float) Math.PI) * i / stacks, p1 = -((float) (Math.PI / 2)) + ((float) Math.PI) * (i + 1) / stacks;
 			for (int j = 0; j < slices; j++) {
-				float y0 = MathHelper.TAU * j / slices, y1 = MathHelper.TAU * (j + 1) / slices;
+				float y0 = ((float) (Math.PI * 2)) * j / slices, y1 = ((float) (Math.PI * 2)) * (j + 1) / slices;
 				atmosphereVertex(b, m, d, p0, y0, sun, day, rain);
 				atmosphereVertex(b, m, d, p1, y0, sun, day, rain);
 				atmosphereVertex(b, m, d, p1, y1, sun, day, rain);
 				atmosphereVertex(b, m, d, p0, y1, sun, day, rain);
 			}
 		}
-		BufferRenderer.drawWithGlobalProgram(b.end());
+		b.end();
+		BufferRenderer.draw(b);
+		RenderSystem.shadeModel(org.lwjgl.opengl.GL11.GL_FLAT);
+		RenderSystem.enableTexture();
 		RenderSystem.disableBlend();
 	}
 
@@ -310,8 +355,9 @@ public class CustomSky extends Module {
 		// at night the sky is see-through so the stars show; it stays opaque below the horizon
 		float alpha = Math.max(day, Math.min(1f, 0.25f + rain * 0.7f));
 		if (d.y < 0) alpha = Math.max(alpha, Math.min(1f, -d.y * 6));
-		b.vertex(m, d.x * DISTANCE, d.y * DISTANCE, d.z * DISTANCE).color(ColorUtil.withAlpha(
-			0xFF000000 | to255(c[0]) << 16 | to255(c[1]) << 8 | to255(c[2]), alpha));
+		Vector3f p = m.transformPosition(d.x * DISTANCE, d.y * DISTANCE, d.z * DISTANCE, new Vector3f());
+		int color = ColorUtil.withAlpha(0xFF000000 | to255(c[0]) << 16 | to255(c[1]) << 8 | to255(c[2]), alpha);
+		b.vertex(p.x, p.y, p.z).color(color >> 16 & 255, color >> 8 & 255, color & 255, color >>> 24).next();
 	}
 
 	/** Simple atmosphere model: blue zenith, pale horizon, warm twilight around the sun. */

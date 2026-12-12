@@ -8,7 +8,7 @@ import com.zerovisual.render.DrawContext;
 import net.minecraft.entity.player.ItemCooldownManager;
 import net.minecraft.entity.player.PlayerInventory;
 import net.minecraft.item.ItemStack;
-import net.minecraft.util.Identifier;
+import net.minecraft.item.Item;
 
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -21,7 +21,7 @@ public class Cooldowns extends HudModule {
 	private static final float ROW = 18;
 
 	/** First observed progress and time per cooldown group, to estimate the remaining seconds. */
-	private final Map<Identifier, double[]> tracking = new HashMap<>();
+	private final Map<Item, double[]> tracking = new HashMap<>();
 
 	public Cooldowns() {
 		super("Cooldowns", "Item cooldowns: ender pearl, chorus fruit and more");
@@ -42,14 +42,14 @@ public class Cooldowns extends HudModule {
 	public void render(DrawContext ctx, float tickDelta) {
 		if (mc.player == null) return;
 		ItemCooldownManager cooldowns = mc.player.getItemCooldownManager();
-		PlayerInventory inventory = mc.player.getInventory();
+		PlayerInventory inventory = mc.player.inventory;
 
-		Map<Identifier, ItemStack> active = new LinkedHashMap<>();
+		Map<Item, ItemStack> active = new LinkedHashMap<>();
 		for (int i = 0; i < inventory.size(); i++) {
 			ItemStack stack = inventory.getStack(i);
 			if (stack.isEmpty()) continue;
-			Identifier group = cooldowns.getGroup(stack);
-			if (!active.containsKey(group) && cooldowns.getCooldownProgress(stack, tickDelta) > 0) active.put(group, stack);
+			Item group = stack.getItem();
+			if (!active.containsKey(group) && cooldowns.getCooldownProgress(stack.getItem(), tickDelta) > 0) active.put(group, stack);
 		}
 		tracking.keySet().retainAll(active.keySet());
 		if (active.isEmpty() && !isEditing()) return;
@@ -70,9 +70,9 @@ public class Cooldowns extends HudModule {
 
 		float ry = y + 20;
 		long now = System.currentTimeMillis();
-		for (Map.Entry<Identifier, ItemStack> entry : active.entrySet()) {
+		for (Map.Entry<Item, ItemStack> entry : active.entrySet()) {
 			ItemStack stack = entry.getValue();
-			float progress = cooldowns.getCooldownProgress(stack, tickDelta);
+			float progress = cooldowns.getCooldownProgress(stack.getItem(), tickDelta);
 
 			ctx.draw();
 			ctx.getMatrices().push();
@@ -91,7 +91,7 @@ public class Cooldowns extends HudModule {
 		}
 	}
 
-	private String remaining(Identifier group, float progress, long now) {
+	private String remaining(Item group, float progress, long now) {
 		double[] first = tracking.get(group);
 		// new cooldown, or the same item used again (progress went back up)
 		if (first == null || progress > first[0] + 0.01) {

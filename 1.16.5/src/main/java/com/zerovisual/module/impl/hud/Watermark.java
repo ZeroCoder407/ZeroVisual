@@ -30,7 +30,7 @@ public class Watermark extends HudModule {
 		String first = "Zero";
 		String second = "Visual";
 		StringBuilder info = new StringBuilder();
-		if (showFps.get()) info.append("  ").append(mc.fpsDebugString.replace(" fps", "")).append(" fps");
+		if (showFps.get()) info.append("  ").append(mc.fpsDebugString.split(" ", 2)[0]).append(" fps");
 		if (showTime.get()) info.append("  ").append(LocalTime.now().format(TIME));
 
 		float h = 18;

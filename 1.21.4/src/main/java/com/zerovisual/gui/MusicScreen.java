@@ -234,12 +234,14 @@ public class MusicScreen extends Screen {
 		MusicCatalog.search(MusicCatalog.ALL, query).whenComplete((list, error) -> client.execute(() -> {
 			if (request != r.request) return;
 			r.loading = false;
-			r.loaded = true;
 			r.shownQuery = query;
 			if (error != null) {
+				// not loaded: opening the screen again retries the search
+				r.loaded = false;
 				r.tracks = Collections.emptyList();
 				r.status = reason(error);
 			} else {
+				r.loaded = true;
 				r.tracks = list;
 				r.status = list.isEmpty() ? t("nothing", "Nothing found") : "";
 			}

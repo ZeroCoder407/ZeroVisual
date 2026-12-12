@@ -29,7 +29,7 @@ public class BooleanComponent extends Component {
 	@Override
 	protected void draw(DrawContext ctx, double mouseX, double mouseY) {
 		float t = anim.update(setting.get());
-		Render2D.text(ctx, setting.getName(), x, y + 3, ColorUtil.lerp(Theme.TEXT_DIM, Theme.TEXT_MUTED, isHovered(mouseX, mouseY) ? 1 : 0));
+		Render2D.text(ctx, fitLabel(setting.getName(), width - 20), x, y + 3, ColorUtil.lerp(Theme.TEXT_DIM, Theme.TEXT_MUTED, isHovered(mouseX, mouseY) ? 1 : 0));
 
 		float sw = 16, sh = 8;
 		float sx = x + width - sw;

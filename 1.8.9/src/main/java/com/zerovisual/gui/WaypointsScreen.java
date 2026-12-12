@@ -15,11 +15,11 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Waypoint list of the current world. Add at your position, LMB on a row: show / hide,
- * RMB on a row: change color, ✕: delete.
+ * Waypoint list of the current world. A point is added either at typed X/Y/Z coordinates or at the player's position
+ * ("Here" fills the fields). LMB on a row: show / hide, RMB on a row: change color, X: delete.
  */
 public class WaypointsScreen extends ZvScreen {
-	private static final float W = 300;
+	private static final float W = 320;
 	private static final float ROW_H = 24;
 	private static final int VISIBLE_ROWS = 7;
 
@@ -29,7 +29,12 @@ public class WaypointsScreen extends ZvScreen {
 	private final Map<Object, Anim> hover = new HashMap<>();
 
 	private TextField nameField;
+	private TextField xField;
+	private TextField yField;
+	private TextField zField;
 	private int scroll;
+	private String status = "";
+	private int statusColor = Theme.TEXT_DIM;
 
 	public WaypointsScreen(net.minecraft.client.gui.GuiScreen parent) {
 		this.parent = parent;
@@ -41,7 +46,7 @@ public class WaypointsScreen extends ZvScreen {
 	}
 
 	private float panelH() {
-		return 76 + VISIBLE_ROWS * ROW_H + 36;
+		return 108 + VISIBLE_ROWS * ROW_H + 30;
 	}
 
 	private float panelY() {
@@ -49,18 +54,45 @@ public class WaypointsScreen extends ZvScreen {
 	}
 
 	private float listY() {
-		return panelY() + 76;
+		return panelY() + 108;
 	}
 
 	@Override
 	protected void init() {
 		float x = panelX(), y = panelY();
-		nameField = new TextField(x + 22, y + 50, 170, 10);
+		nameField = new TextField(x + 14, y + 50, 178, 10);
 		nameField.setMaxLength(32);
 		nameField.setPlaceholder(Lang.get("zerovisual.waypoints.placeholder"));
 		nameField.setEditableColor(Theme.TEXT & 0xFFFFFF);
 		addWidget(nameField);
+
+		xField = coordField(x + 24, y + 78);
+		yField = coordField(x + 92, y + 78);
+		zField = coordField(x + 160, y + 78);
+		fillHere();
 		nameField.setFocused(true);
+	}
+
+	private TextField coordField(float x, float y) {
+		TextField field = new TextField(x, y, 56, 10);
+		field.setMaxLength(10);
+		field.setTextPredicate(new TextField.Filter() {
+			@Override
+			public boolean test(String text) {
+				return text.matches("-?[0-9]*");
+			}
+		});
+		field.setEditableColor(Theme.TEXT & 0xFFFFFF);
+		addWidget(field);
+		return field;
+	}
+
+	private void fillHere() {
+		if (client == null || client.thePlayer == null) return;
+		net.minecraft.util.BlockPos at = client.thePlayer.getPosition();
+		xField.setText(String.valueOf(at.getX()));
+		yField.setText(String.valueOf(at.getY()));
+		zField.setText(String.valueOf(at.getZ()));
 	}
 
 	@Override
@@ -78,9 +110,18 @@ public class WaypointsScreen extends ZvScreen {
 		String world = WaypointManager.worldKey().replaceFirst("^(sp|mp):", "");
 		Render2D.text(ctx, world + "  •  " + WaypointManager.currentDimension().replace("minecraft:", ""), x + 36, y + 22, Theme.TEXT_DIM);
 
-		boolean focused = nameField != null && nameField.isFocused();
-		Render2D.rect(ctx, x + 14, y + 43, 186, 22, 7, Theme.SURFACE);
-		Render2D.outline(ctx, x + 14, y + 43, 186, 22, 7, 1, focused ? Theme.accent() : 0x18FFFFFF);
+		Render2D.rect(ctx, x + 14, y + 43, 182, 22, 7, Theme.SURFACE);
+		Render2D.outline(ctx, x + 14, y + 43, 182, 22, 7, 1, nameField != null && nameField.isFocused() ? Theme.accent() : 0x18FFFFFF);
+		for (TextField field : new TextField[]{nameField, xField, yField, zField}) {
+			if (field == null) continue;
+			Render2D.rect(ctx, field.x - 5, field.y - 5, field.width + 10, 20, 5, Theme.SURFACE);
+			Render2D.outline(ctx, field.x - 5, field.y - 5, field.width + 10, 20, 5, 1,
+				field.isFocused() ? Theme.accent() : 0x18FFFFFF);
+		}
+		Render2D.text(ctx, "X", x + 14, y + 72, Theme.TEXT_DIM);
+		Render2D.text(ctx, "Y", x + 82, y + 72, Theme.TEXT_DIM);
+		Render2D.text(ctx, "Z", x + 150, y + 72, Theme.TEXT_DIM);
+		if (!status.isEmpty()) Render2D.text(ctx, status, x + 14, y + 94, statusColor);
 		Render2D.setAlpha(1f);
 	}
 
@@ -89,7 +130,8 @@ public class WaypointsScreen extends ZvScreen {
 		super.render(ctx, mouseX, mouseY, delta);
 		Render2D.setAlpha(openAnim.get());
 		float x = panelX(), y = panelY();
-		button(ctx, "add", Lang.get("zerovisual.button.add"), x + 206, y + 43, 80, 22, mouseX, mouseY);
+		button(ctx, "add", Lang.get("zerovisual.button.add"), x + 200, y + 43, 106, 22, mouseX, mouseY);
+		button(ctx, "here", Lang.get("zerovisual.waypoints.here"), x + 226, y + 75, 80, 20, mouseX, mouseY);
 		renderList(ctx, mouseX, mouseY);
 		Render2D.text(ctx, Lang.get("zerovisual.waypoints.hint"), x + 14, y + panelH() - 22, 0xFF4E4E5C);
 		Render2D.setAlpha(1f);
@@ -125,7 +167,7 @@ public class WaypointsScreen extends ZvScreen {
 			Render2D.scaledText(ctx, info, x + 22, ry + 12.5f, 0.75f, ColorUtil.fade(Theme.TEXT_DIM, dim));
 			if (hv > 0.05f) {
 				boolean overDelete = mouseX >= x + w - 20;
-				Render2D.text(ctx, "✕", x + w - 14, ry + 7, ColorUtil.fade(overDelete ? 0xFFFF5C6C : Theme.TEXT_DIM, hv));
+				Render2D.text(ctx, "X", x + w - 14, ry + 7, ColorUtil.fade(overDelete ? 0xFFFF5C6C : Theme.TEXT_DIM, hv));
 			}
 		}
 	}
@@ -144,8 +186,13 @@ public class WaypointsScreen extends ZvScreen {
 	@Override
 	public boolean mouseClicked(double mx, double my, int button) {
 		float x = panelX(), y = panelY();
-		if (button == 0 && inside(mx, my, x + 206, y + 43, 80, 22)) {
-			addHere();
+		if (button == 0 && inside(mx, my, x + 200, y + 43, 106, 22)) {
+			addPoint();
+			return true;
+		}
+		if (button == 0 && inside(mx, my, x + 226, y + 75, 80, 20)) {
+			fillHere();
+			setStatus(Lang.get("zerovisual.waypoints.here_done"), Theme.TEXT_MUTED);
 			return true;
 		}
 		float lx = x + 14, ly = listY(), lw = W - 28;
@@ -178,21 +225,39 @@ public class WaypointsScreen extends ZvScreen {
 
 	@Override
 	public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-		if ((keyCode == Keyboard.KEY_RETURN || keyCode == Keyboard.KEY_NUMPADENTER) && nameField.isFocused()) {
-			addHere();
+		if (keyCode == Keyboard.KEY_RETURN || keyCode == Keyboard.KEY_NUMPADENTER) {
+			addPoint();
 			return true;
 		}
 		return super.keyPressed(keyCode, scanCode, modifiers);
 	}
 
-	private void addHere() {
+	private void addPoint() {
 		if (client == null || client.thePlayer == null) return;
+		Integer px = parse(xField), py = parse(yField), pz = parse(zField);
+		if (px == null || py == null || pz == null) {
+			setStatus(Lang.get("zerovisual.waypoints.bad_coords"), 0xFFFF5C6C);
+			return;
+		}
 		String name = nameField.getText().trim();
 		if (name.isEmpty()) name = Lang.get("zerovisual.waypoints.default_name", manager.current().size() + 1);
-		net.minecraft.util.BlockPos at = new net.minecraft.util.BlockPos(client.thePlayer);
-		manager.add(name, at.getX(), at.getY(), at.getZ());
+		manager.add(name, px, py, pz);
 		nameField.setText("");
 		scroll = Math.max(0, manager.current().size() - VISIBLE_ROWS);
+		setStatus(Lang.get("zerovisual.waypoints.added", name), Theme.TEXT_MUTED);
+	}
+
+	private static Integer parse(TextField field) {
+		try {
+			return Integer.parseInt(field.getText().trim());
+		} catch (NumberFormatException e) {
+			return null;
+		}
+	}
+
+	private void setStatus(String text, int color) {
+		status = text;
+		statusColor = color;
 	}
 
 	@Override

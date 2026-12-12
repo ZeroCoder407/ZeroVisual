@@ -111,6 +111,7 @@ public final class WorldRender {
 	/** Text in the plane of {@code m} (Y down, as on screen), at full brightness, with an optional background. */
 	public static void text(Matrix4f m, String text, float x, float y, int color, int background, boolean seeThrough, boolean shadow) {
 		Minecraft mc = Minecraft.getMinecraft();
+		boolean alpha = GL11.glIsEnabled(GL11.GL_ALPHA_TEST);
 		push(m);
 		if (seeThrough) GlStateManager.disableDepth();
 		if ((background >>> 24) != 0) {
@@ -128,7 +129,8 @@ public final class WorldRender {
 		GlStateManager.enableTexture2D();
 		GlStateManager.enableAlpha();
 		mc.fontRendererObj.drawString(text, x, y, color, shadow);
-		GlStateManager.disableAlpha();
+		if (alpha) GlStateManager.enableAlpha();
+		else GlStateManager.disableAlpha();
 		if (seeThrough) GlStateManager.enableDepth();
 		GlStateManager.popMatrix();
 	}

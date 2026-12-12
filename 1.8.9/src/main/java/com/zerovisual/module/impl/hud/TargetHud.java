@@ -135,7 +135,8 @@ public class TargetHud extends HudModule {
 			if (player.hurtTime > 0) Render2D.rect(ctx, x + 3, y + 3, size - 6, size - 6, 2, ColorUtil.withAlpha(0xFF3040, player.hurtTime / 10f * 0.5f));
 		} else {
 			Render2D.gradientV(ctx, x + 3, y + 3, size - 6, size - 6, 4, Theme.accentLight(), Theme.accent());
-			String letter = entity.getName().substring(0, 1).toUpperCase();
+			String full = entity.getName();
+			String letter = full == null || full.isEmpty() ? "?" : full.substring(0, 1).toUpperCase();
 			Render2D.scaledText(ctx, letter, x + size / 2 - Render2D.textWidth(letter), y + size / 2 - 8, 2f, 0xFFFFFFFF);
 		}
 	}

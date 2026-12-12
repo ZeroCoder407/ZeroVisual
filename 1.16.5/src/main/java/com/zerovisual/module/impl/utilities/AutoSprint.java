@@ -19,15 +19,15 @@ public class AutoSprint extends Module {
 	public void onTick() {
 		if (mc.player == null) return;
 		// with vanilla "Sprint: Toggle" the key is sticky: pressing it every tick would flip sprint on and off
-		if (mc.options.getSprintToggled().getValue()) return;
-		KeyBinding sprint = mc.options.sprintKey;
-		sprint.setPressed(mc.options.forwardKey.isPressed() || physicallyHeld(sprint));
+		if (mc.options.sprintToggled) return;
+		KeyBinding sprint = mc.options.keySprint;
+		sprint.setPressed(mc.options.keyForward.isPressed() || physicallyHeld(sprint));
 	}
 
 	@Override
 	protected void onDisable() {
-		if (!mc.options.getSprintToggled().getValue()) {
-			mc.options.sprintKey.setPressed(physicallyHeld(mc.options.sprintKey));
+		if (!mc.options.sprintToggled) {
+			mc.options.keySprint.setPressed(physicallyHeld(mc.options.keySprint));
 		}
 	}
 

@@ -27,6 +27,8 @@ public class ConfigManager {
 
 	private final Path file = FabricLoader.getInstance().getConfigDir().resolve("zerovisual.json");
 	private final ModuleManager modules;
+	/** Keep a failed startup config intact until an explicit successful profile load. */
+	private boolean saveBlocked;
 
 	public ConfigManager(ModuleManager modules) {
 		this.modules = modules;
@@ -35,9 +37,11 @@ public class ConfigManager {
 	public void load() {
 		if (!Files.exists(file)) return;
 		try {
-			apply(new JsonParser().parse(Files.readString(file, StandardCharsets.UTF_8)).getAsJsonObject());
+			applySafely(new JsonParser().parse(Files.readString(file, StandardCharsets.UTF_8)).getAsJsonObject());
+			saveBlocked = false;
 		} catch (Exception e) {
-			ZeroVisualClient.LOGGER.error("Failed to load config, using defaults", e);
+			saveBlocked = true;
+			ZeroVisualClient.LOGGER.error("Config load failed; preserving the original file and blocking autosave", e);
 		}
 	}
 
@@ -69,7 +73,7 @@ public class ConfigManager {
 		if (!isValidProfileName(name)) return false;
 		try {
 			Files.createDirectories(profilesDir());
-			Files.writeString(profilesDir().resolve(name + ".json"), GSON.toJson(serialize()), StandardCharsets.UTF_8);
+			ConfigFiles.write(profilesDir().resolve(name + ".json"), GSON.toJson(serialize()));
 			return true;
 		} catch (IOException e) {
 			ZeroVisualClient.LOGGER.error("Failed to save profile {}", name, e);
@@ -78,13 +82,22 @@ public class ConfigManager {
 	}
 
 	public boolean loadProfile(String name) {
+		if (!isValidProfileName(name)) return false;
 		Path path = profilesDir().resolve(name + ".json");
 		if (!isValidProfileName(name) || !Files.exists(path)) return false;
+		JsonObject previous = serialize();
 		try {
-			apply(new JsonParser().parse(Files.readString(path, StandardCharsets.UTF_8)).getAsJsonObject());
-			save();
+			applySafely(new JsonParser().parse(Files.readString(path, StandardCharsets.UTF_8)).getAsJsonObject());
+			if (saveBlocked && Files.exists(file)) {
+				// Recovery is explicit, but retain the unreadable original for manual repair.
+				Path backup = Files.createTempFile(file.getParent(), "zerovisual-unreadable-", ".json");
+				Files.copy(file, backup, StandardCopyOption.REPLACE_EXISTING);
+			}
+			ConfigFiles.write(file, GSON.toJson(serialize()));
+			saveBlocked = false;
 			return true;
 		} catch (Exception e) {
+			restore(previous, e);
 			ZeroVisualClient.LOGGER.error("Failed to load profile {}", name, e);
 			return false;
 		}
@@ -109,6 +122,7 @@ public class ConfigManager {
 		}
 
 		JsonObject gui = root.getAsJsonObject("gui");
+		if (gui != null) com.zerovisual.gui.ClickGuiScreen.loadLayout(gui);
 	}
 
 	private void loadModule(Module module, JsonObject data) {
@@ -131,13 +145,34 @@ public class ConfigManager {
 	}
 
 	public void save() {
+		if (saveBlocked) return;
 		try {
-			Files.createDirectories(file.getParent());
-			Path tmp = file.resolveSibling(file.getFileName() + ".tmp");
-			Files.writeString(tmp, GSON.toJson(serialize()), StandardCharsets.UTF_8);
-			Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+			ConfigFiles.write(file, GSON.toJson(serialize()));
 		} catch (IOException e) {
 			ZeroVisualClient.LOGGER.error("Failed to save config", e);
+		}
+	}
+
+	private void applySafely(JsonObject root) {
+		JsonObject previous = serialize();
+		try {
+			apply(root);
+		} catch (RuntimeException invalid) {
+			restore(previous, invalid);
+			throw invalid;
+		}
+	}
+
+	private void restore(JsonObject previous, Exception failure) {
+		try {
+			for (Module module : modules.getModules()) {
+				if (module instanceof HudModule) ((HudModule) module).resetPosition();
+			}
+			com.zerovisual.gui.ClickGuiScreen.resetLayout();
+			apply(previous);
+		} catch (RuntimeException rollback) {
+			saveBlocked = true;
+			failure.addSuppressed(rollback);
 		}
 	}
 
@@ -163,6 +198,7 @@ public class ConfigManager {
 			moduleData.add(module.getName(), data);
 		}
 		root.add("modules", moduleData);
+		root.add("gui", com.zerovisual.gui.ClickGuiScreen.saveLayout());
 		return root;
 	}
 }

@@ -3,71 +3,99 @@ package com.zerovisual.module.impl.hud;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import com.google.gson.JsonPrimitive;
 import com.zerovisual.emote.EmoteSync;
 import com.zerovisual.gui.Theme;
 import com.zerovisual.module.HudModule;
-import com.zerovisual.render.DrawContext;
+import com.zerovisual.module.impl.utilities.Friends;
+import com.zerovisual.render.ColorUtil;
 import com.zerovisual.render.Render2D;
 import com.zerovisual.setting.BooleanSetting;
 import com.zerovisual.setting.NumberSetting;
+import com.zerovisual.render.DrawContext;
 import com.zerovisual.util.Lang;
+import net.minecraft.block.Block;
+import net.minecraft.init.Blocks;
 import net.minecraft.block.material.Material;
 import net.minecraft.entity.Entity;
+import net.minecraft.entity.EntityList;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.monster.EntityCreeper;
 import net.minecraft.entity.monster.EntityMob;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.projectile.EntityArrow;
+import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.potion.Potion;
 import net.minecraft.util.AxisAlignedBB;
 import net.minecraft.util.BlockPos;
 import net.minecraft.util.EnumFacing;
-import net.minecraft.util.MathHelper;
+import net.minecraft.util.MovingObjectPosition;
+import net.minecraft.util.ResourceLocation;
+import net.minecraft.util.Vec3;
 
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
+import java.io.OutputStream;
 import java.net.HttpURLConnection;
+import java.net.URI;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
+import java.util.HashMap;
 import java.util.UUID;
 
 /**
- * Reads the situation around the player and shows short advice: threats, health, hunger, terrain.
+ * A compact situation table: how many players are around, the real warnings, and one line from the AI.
  * Advice only - it never moves, attacks or uses anything for the player.
  */
 public class FightHelper extends HudModule {
 	private static final int RED = 0xFFF43F5E;
 	private static final int AMBER = 0xFFFACC15;
 	private static final int BLUE = 0xFF60A5FA;
+	private static final int GREEN = 0xFF4ADE80;
 	private static final int MUTED = 0xFF9A9AAD;
 	private static final int ROW = 12;
+	private static final int WARNINGS = 3;
 	private static final EnumFacing[] SIDES = {EnumFacing.NORTH, EnumFacing.SOUTH, EnumFacing.WEST, EnumFacing.EAST};
 
-	public final NumberSetting lines = add(new NumberSetting("Max lines", 3, 1, 5, 1));
+	public final NumberSetting radius = add(new NumberSetting("Radius", 32, 8, 64, 4));
 	public final BooleanSetting mobs = add(new BooleanSetting("Mob warnings", true));
 	public final BooleanSetting terrain = add(new BooleanSetting("Terrain warnings", true));
 	public final BooleanSetting players = add(new BooleanSetting("Player radar", true));
 	public final BooleanSetting ai = add(new BooleanSetting("AI advice", true));
 
-	private static final long AI_GAP_MS = 6000;
-	private static final long AI_FRESH_MS = 10000;
+	private static final long AI_GAP_MS = 5000;
+	private static final long AI_FRESH_MS = 12000;
 
-	private final List<Tip> tips = new ArrayList<Tip>();
-	private volatile List<Tip> aiTips = Collections.emptyList();
+	private final List<Tip> warnings = new ArrayList<>();
+	/** Times of recent hits, for the "taking heavy damage" line. */
+	private final List<Long> hitTimes = new ArrayList<>();
+	private volatile String aiText = "";
+	private volatile int aiColor = MUTED;
 	private volatile long aiReceivedAt;
+	private volatile boolean aiFailed;
+	/** Cloudflare answers on these TLS ports too; some networks drop 443 only. */
+	private static final int[] AI_PORTS = {8443, 2053, 2083, 2087, 2096, 443};
+	private int aiPort;
+	private float lastHealth = -1;
+	private long attackerUntil;
+	private String attackerName;
+	EntityPlayer attackerRef;
+	private volatile String quickAdvice;
 	private long aiAskedAt;
 	private String aiSent;
 	private int ticker;
+	private int nearbyPlayers;
+	private int nearbyFriends;
 	private UUID lastWorldPlayer;
+	/** Players that have been closing in with a blade for a while: nearness alone is not a threat. */
+	private static final Map<UUID, Track> THREATS = new HashMap<>();
 
 	public FightHelper() {
-		super("Fight helper", "Reads the fight around you and gives advice, without playing for you");
+		super("Fight helper", "Situation table: players around, warnings and AI advice, without playing for you");
 		setEnabled(true);
 	}
 
@@ -85,35 +113,43 @@ public class FightHelper extends HudModule {
 	public void onTick() {
 		if (++ticker % 4 != 0) return;
 		if (mc.thePlayer == null || mc.theWorld == null) {
-			tips.clear();
+			warnings.clear();
+			nearbyPlayers = 0;
+			nearbyFriends = 0;
 			lastWorldPlayer = null;
 			return;
 		}
 		if (!mc.thePlayer.getUniqueID().equals(lastWorldPlayer)) {
 			lastWorldPlayer = mc.thePlayer.getUniqueID();
-			tips.clear();
+			warnings.clear();
+			aiText = "";
+			THREATS.clear();
+			lastHealth = -1;
+			attackerUntil = 0;
+			attackerName = null;
+			attackerRef = null;
+			quickAdvice = null;
+			hitTimes.clear();
 		}
 		analyze();
 	}
 
 	private void analyze() {
 		EntityPlayer p = mc.thePlayer;
-		List<Tip> found = new ArrayList<Tip>();
+		List<Tip> found = new ArrayList<>();
 		JsonObject state = new JsonObject();
 		state.addProperty("hp", p.getHealth() / Math.max(1, p.getMaxHealth()));
 		state.addProperty("food", p.getFoodStats().getFoodLevel());
 		state.addProperty("armor", p.getTotalArmorValue());
 		state.addProperty("fall", p.fallDistance);
 		JsonArray effects = new JsonArray();
-		if (p.isPotionActive(Potion.poison)) effects.add(new JsonPrimitive("poison"));
-		if (p.isPotionActive(Potion.wither)) effects.add(new JsonPrimitive("wither"));
-		if (p.isPotionActive(Potion.moveSlowdown)) effects.add(new JsonPrimitive("slowness"));
-		if (p.isPotionActive(Potion.weakness)) effects.add(new JsonPrimitive("weakness"));
+		if (p.getActivePotionEffect(Potion.poison) != null) effects.add(new com.google.gson.JsonPrimitive("poison"));
+		if (p.getActivePotionEffect(Potion.wither) != null) effects.add(new com.google.gson.JsonPrimitive("wither"));
+		if (p.getActivePotionEffect(Potion.weakness) != null) effects.add(new com.google.gson.JsonPrimitive("weakness"));
 		state.add("effects", effects);
 		JsonObject terrainState = new JsonObject();
 
-		boolean lava = mc.theWorld.getBlockState(new BlockPos(p.posX, p.posY, p.posZ)).getBlock().getMaterial() == Material.lava;
-		if (lava) {
+		if (p.isInLava()) {
 			found.add(new Tip(t("lava"), RED, 0));
 		} else if (p.isBurning()) {
 			found.add(new Tip(t("fire"), AMBER, 24));
@@ -124,52 +160,51 @@ public class FightHelper extends HudModule {
 		if (p.fallDistance > 3.5f && p.motionY < -0.35) {
 			found.add(new Tip(Lang.get("zerovisual.hud.fighthelper.falling", Math.round(p.fallDistance)), AMBER, 6));
 		}
-
 		float health = p.getHealth() + p.getAbsorptionAmount();
+		boolean damagedNow = p.hurtTime > 0 || (lastHealth >= 0 && health < lastHealth - 0.05f);
+		lastHealth = health;
+		long now0 = System.currentTimeMillis();
+		if (damagedNow) hitTimes.add(now0);
+		hitTimes.removeIf(time -> now0 - time > 5000);
+		boolean combo = hitTimes.size() >= 3;
+		EntityPlayer exactAttacker = null;
+		lastHealth = health;
 		float max = Math.max(1, p.getMaxHealth());
-		if (health <= max * 0.3f) {
-			found.add(new Tip(t("lowhealth"), RED, 10));
-		}
-		if (p.getFoodStats().getFoodLevel() <= 6) {
-			found.add(new Tip(t("hungry"), AMBER, 30));
-		}
-		if (p.isPotionActive(Potion.poison)) {
-			found.add(new Tip(t("poison"), AMBER, 28));
-		} else if (p.isPotionActive(Potion.wither)) {
+		if (health <= max * 0.3f) found.add(new Tip(t("lowhealth"), RED, 10));
+		if (p.getFoodStats().getFoodLevel() <= 6) found.add(new Tip(t("hungry"), AMBER, 30));
+		if (p.getActivePotionEffect(Potion.wither) != null) {
 			found.add(new Tip(t("wither"), RED, 8));
+		} else if (p.getActivePotionEffect(Potion.poison) != null) {
+			found.add(new Tip(t("poison"), AMBER, 28));
 		}
-		if (p.isPotionActive(Potion.moveSlowdown)) {
-			found.add(new Tip(t("slowness"), MUTED, 70));
-		}
-
 		ItemStack hand = p.getHeldItem();
 		if (hand != null && hand.isItemStackDamageable() && remaining(hand) < 0.08f) {
 			found.add(new Tip(Lang.get("zerovisual.hud.fighthelper.breaking", hand.getDisplayName()), AMBER, 26));
 		}
-		for (int slot = 3; slot >= 0; slot--) {
-			ItemStack armor = p.getCurrentArmor(slot);
+		for (int i = 0; i < 4; i++) {
+			ItemStack armor = p.getCurrentArmor(i);
 			if (armor != null && armor.isItemStackDamageable() && remaining(armor) < 0.06f) {
 				found.add(new Tip(t("armor"), AMBER, 32));
 				break;
 			}
 		}
 
+		BlockPos feet = new BlockPos(p.posX, p.posY - 0.1, p.posZ);
 		if (terrain.get()) {
-			BlockPos feet = p.getPosition();
-			boolean lavaNear = lavaNear(feet);
-			double speed = MathHelper.sqrt_double(p.motionX * p.motionX + p.motionZ * p.motionZ);
-			boolean cliff = p.onGround && speed > 0.14 && cliffAhead(p, feet);
-			terrainState.addProperty("lava", lavaNear);
+			boolean lava = lavaNear(feet);
+			boolean cliff = p.onGround && Math.hypot(p.motionX, p.motionZ) > 0.14 && cliffAhead(p, feet);
+			terrainState.addProperty("lava", lava);
 			terrainState.addProperty("cliff", cliff);
-			if (lavaNear) found.add(new Tip(t("lavanear"), AMBER, 14));
+			if (lava) found.add(new Tip(t("lavanear"), AMBER, 14));
 			if (cliff) found.add(new Tip(t("cliff"), AMBER, 18));
 		}
 		terrainState.addProperty("fire", p.isBurning());
 		terrainState.addProperty("water", p.isInWater());
+		terrainState.add("lidar", lidar(p, feet));
 		state.add("terrain", terrainState);
 
 		JsonArray mobArray = new JsonArray();
-		int arrowCount = 0;
+		int arrows = 0;
 		if (mobs.get()) {
 			AxisAlignedBB box = p.getEntityBoundingBox().expand(16, 16, 16);
 			List<EntityMob> hostile = mc.theWorld.getEntitiesWithinAABB(EntityMob.class, box);
@@ -177,7 +212,8 @@ public class FightHelper extends HudModule {
 			EntityMob nearest = null;
 			float nearestDist = Float.MAX_VALUE;
 			for (EntityMob mob : hostile) {
-				float dist = (float) Math.sqrt(mob.getDistanceSqToEntity(p));
+				if (!mob.isEntityAlive()) continue;
+				float dist = mob.getDistanceToEntity(p);
 				if (dist < nearestDist) {
 					nearestDist = dist;
 					nearest = mob;
@@ -185,116 +221,404 @@ public class FightHelper extends HudModule {
 				if (mob.getAttackTarget() == p) targeting++;
 				if (mobArray.size() < 8) {
 					JsonObject m = new JsonObject();
-					m.addProperty("type", mob.getClass().getSimpleName().replace("Entity", "").toLowerCase());
+					m.addProperty("type", mobType(mob));
 					m.addProperty("dist", Math.round(dist));
 					m.addProperty("targeting", mob.getAttackTarget() == p);
-					if (mob instanceof EntityCreeper && ((EntityCreeper) mob).getCreeperState() > 0) m.addProperty("fuse", true);
+					if (mob instanceof EntityCreeper && ((EntityCreeper) mob).getCreeperState() > 0) {
+						m.addProperty("fuse", true);
+					}
 					mobArray.add(m);
 				}
 			}
 			if (nearest instanceof EntityCreeper) {
 				EntityCreeper creeper = (EntityCreeper) nearest;
-				if (creeper.getCreeperState() > 0) {
-					found.add(new Tip(t("creeperfuse"), RED, 1));
-				} else if (nearestDist <= 7 && creeper.getAttackTarget() == p) {
-					found.add(new Tip(t("creeper"), RED, 5));
+				if (creeper.getCreeperState() > 0) found.add(new Tip(t("creeperfuse"), RED, 1));
+				else if (nearestDist <= 7 && creeper.getAttackTarget() == p) found.add(new Tip(t("creeper"), RED, 5));
+			}
+			if (targeting >= 3) found.add(new Tip(Lang.get("zerovisual.hud.fighthelper.outnumbered", targeting), RED, 3));
+			else if (targeting == 2) found.add(new Tip(t("two"), AMBER, 12));
+			else if (targeting == 1 && nearest != null && !(nearest instanceof EntityCreeper) && nearestDist <= 6) {
+				found.add(new Tip(Lang.get("zerovisual.hud.fighthelper.attacked", nearest.getDisplayName().getUnformattedText()), AMBER, 16));
+			}
+		}
+		AxisAlignedBB arrowBox = p.getEntityBoundingBox().expand(12, 12, 12);
+		for (EntityArrow arrow : mc.theWorld.getEntitiesWithinAABB(EntityArrow.class, arrowBox)) {
+			if (!arrow.isEntityAlive() || arrow.shootingEntity == p) continue;
+			if (headingAt(arrow, p)) {
+				if (arrows++ == 0) found.add(new Tip(t("arrow"), RED, 4));
+			}
+		}
+
+		JsonArray playersJson = new JsonArray();
+		nearbyPlayers = 0;
+		nearbyFriends = 0;
+		double maxDist = radius.getFloat();
+		long nowMs = System.currentTimeMillis();
+		THREATS.entrySet().removeIf(e -> nowMs - e.getValue().at > 5000);
+		EntityPlayer hostile = null;
+		EntityPlayer nearestFoe = null;
+		EntityPlayer bowAim = null;
+		double nearestFoeDist = 99;
+		for (EntityPlayer other : mc.theWorld.playerEntities) {
+			if (other == p || other.isSpectator()) continue;
+			double dist = other.getDistanceToEntity(p);
+			if (dist > maxDist) continue;
+			boolean friend = isFriend(other);
+			if (!friend && bowAim == null && dist <= 24) {
+				String held = weapon(other.getHeldItem());
+				if (("bow".equals(held) || "trident".equals(held)) && other.isUsingItem() && lookingAt(other, p, 0.85)) bowAim = other;
+			}
+
+			if (damagedNow && !friend && dist < nearestFoeDist) {
+				nearestFoeDist = dist;
+				nearestFoe = other;
+			}
+			nearbyPlayers++;
+			if (friend) nearbyFriends++;
+			boolean danger = !friend && players.get() && trackThreat(other, p, dist, nowMs);
+			if (danger && hostile == null) hostile = other;
+			if (playersJson.size() < 12) {
+				JsonObject o = new JsonObject();
+				o.addProperty("d", Math.round(dist));
+				o.addProperty("friend", friend);
+				if (!friend) {
+					if (danger) o.addProperty("danger", true);
+					o.addProperty("ar", other.getTotalArmorValue());
+					String weapon = weapon(other.getHeldItem());
+					if (weapon != null) o.addProperty("wp", weapon);
+					if (other.isSprinting()) o.addProperty("sp", true);
+					if (lookingAt(other, p, 0.85)) o.addProperty("lk", true);
 				}
+				playersJson.add(o);
 			}
-			if (targeting >= 3) {
-				found.add(new Tip(Lang.get("zerovisual.hud.fighthelper.outnumbered", targeting), RED, 3));
-			} else if (targeting == 2) {
-				found.add(new Tip(t("two"), AMBER, 12));
-			} else if (targeting == 1 && nearest != null && !(nearest instanceof EntityCreeper) && nearestDist <= 6) {
-				found.add(new Tip(Lang.get("zerovisual.hud.fighthelper.attacked", nearest.getDisplayName().getFormattedText()), AMBER, 16));
+		}
+		if (damagedNow) {
+			EntityPlayer attacker = exactAttacker != null && exactAttacker.getDistanceToEntity(p) <= 16 ? exactAttacker : nearestFoe;
+			if (attacker != null && (!Friends.isFriend(attacker.getGameProfile().getName()))) {
+				attackerName = attacker.getGameProfile().getName();
+			attackerRef = attacker;
+				attackerUntil = nowMs + 4000;
+			} else {
+				attackerName = null;
+				attackerUntil = nowMs + 2500;
 			}
-			long dayTime = mc.theWorld.getWorldTime() % 24000L;
-			if (dayTime >= 13000 && dayTime < 23000 && hostile.isEmpty() && p.posY < 60) {
-				found.add(new Tip(t("night"), MUTED, 80));
+		}
+		if (nowMs < attackerUntil) {
+			if (combo) {
+				found.add(new Tip(t("combo"), RED, 1));
+			} else if (attackerName != null) {
+				String dir = attackerRef != null ? attackDirection(p, attackerRef) : null;
+				found.add(new Tip(dir != null
+					? Lang.get("zerovisual.hud.fighthelper.attacking_dir", attackerName, t("dir_" + dir))
+					: Lang.get("zerovisual.hud.fighthelper.attacking", attackerName), RED, 1));
+			} else {
+				found.add(new Tip(t("underattack"), RED, 1));
 			}
+			quickAdvice = quickAdvice(p);
+		} else {
+			quickAdvice = null;
+			attackerRef = null;
+		}
+		if (bowAim != null) {
+			found.add(new Tip(Lang.get("zerovisual.hud.fighthelper.aiming", bowAim.getGameProfile().getName()), AMBER, 20));
+		}
+		if (hostile != null) {
+			found.add(new Tip(Lang.get("zerovisual.hud.fighthelper.threat", hostile.getGameProfile().getName()), RED, 15));
 		}
 
-		List<EntityArrow> arrows = mc.theWorld.getEntitiesWithinAABB(EntityArrow.class, p.getEntityBoundingBox().expand(12, 12, 12));
-		for (EntityArrow arrow : arrows) {
-			if (arrow.isEntityAlive() && arrow.shootingEntity != p && headingAt(arrow, p)) {
-				if (arrowCount++ == 0) found.add(new Tip(t("arrow"), RED, 4));
-			}
+		state.addProperty("players", nearbyPlayers - nearbyFriends);
+		state.addProperty("friends", nearbyFriends);
+		state.add("near", playersJson);
+		if (attackerRef != null && nowMs < attackerUntil) {
+			JsonObject attacker = new JsonObject();
+			attacker.addProperty("hp", Math.round(attackerRef.getHealth()));
+			attacker.addProperty("ar", attackerRef.getTotalArmorValue());
+			String heldWeapon = weapon(attackerRef.getHeldItem());
+			if (heldWeapon != null) attacker.addProperty("wp", heldWeapon);
+			String dir = attackDirection(p, attackerRef);
+			if (dir != null) attacker.addProperty("dir", dir);
+			state.add("attacker", attacker);
 		}
-
-		int nearby = 0;
-		for (Object entry : mc.theWorld.playerEntities) {
-			EntityPlayer other = (EntityPlayer) entry;
-			if (other != p && !other.isSpectator() && other.getDistanceSqToEntity(p) <= 24 * 24) nearby++;
-		}
-		if (players.get() && nearby > 0) {
-			found.add(new Tip(nearby == 1 ? t("player1") : Lang.get("zerovisual.hud.fighthelper.players", nearby), nearby > 2 ? AMBER : MUTED, 50));
-		}
-		long dayTime = mc.theWorld.getWorldTime() % 24000L;
-		boolean night = dayTime >= 13000 && dayTime < 23000;
-		state.addProperty("players", nearby);
-		state.addProperty("arrows", arrowCount);
-		state.addProperty("night", night);
+		state.addProperty("hit", damagedNow);
+		state.addProperty("hits", hitTimes.size());
+		state.addProperty("underAttack", nowMs < attackerUntil);
+		state.addProperty("arrows", arrows);
+		state.addProperty("night", mc.theWorld.getWorldTime() % 24000L >= 13000L);
 		state.add("mobs", mobArray);
+		state.add("inventory", inventory(p));
 
-		found.sort(Comparator.comparingInt(Tip::priority));
-		tips.clear();
-		int limit = lines.getInt();
-		for (int i = 0; i < Math.min(limit, found.size()); i++) tips.add(found.get(i));
-		maybeAskAi(state, found);
+		found.sort(new Comparator<Tip>() {
+			@Override
+			public int compare(Tip a, Tip b) {
+				return Integer.compare(a.priority, b.priority);
+			}
+		});
+		warnings.clear();
+		for (int i = 0; i < Math.min(WARNINGS, found.size()); i++) warnings.add(found.get(i));
+		maybeAskAi(state);
 	}
 
-	/** Asks the relay for advice; the Groq key stays on the relay. The local tips stay until the answer comes. */
-	private void maybeAskAi(JsonObject state, List<Tip> local) {
-		if (!ai.get() || local.isEmpty()) return;
+	private static String mobType(EntityMob mob) {
+		String id = EntityList.getEntityString(mob);
+		return id == null ? "mob" : id;
+	}
+
+	/** The whole inventory as short ids and counts; durability only for damaged gear. */
+	/**
+	 * A player is hostile only when they keep closing the distance with a sword or axe and look at us
+	 * for a while; armour, sprinting past or simply standing nearby never count.
+	 */
+	private static boolean trackThreat(EntityPlayer other, EntityPlayer self, double dist, long now) {
+		UUID id = other.getUniqueID();
+		Track track = THREATS.get(id);
+		if (track == null) {
+			track = new Track();
+			track.dist = dist;
+			THREATS.put(id, track);
+			return false;
+		}
+		double previous = track.dist;
+		track.dist = dist;
+		track.at = now;
+		boolean pressure = dist <= 8 && isBlade(other.getHeldItem()) && (lookingAt(other, self, 0.7) || sprintingToward(other, self)) && dist < previous - 0.01;
+		if (pressure) {
+			if (track.since == 0) track.since = now;
+		} else {
+			track.since = 0;
+		}
+		return track.since != 0 && now - track.since >= 1200;
+	}
+
+	private static boolean isBlade(ItemStack stack) {
+		String weapon = weapon(stack);
+		return "sword".equals(weapon) || "axe".equals(weapon);
+	}
+
+	/** Where the attacker is relative to the way the player looks. */
+	private static String attackDirection(EntityPlayer self, EntityPlayer attacker) {
+		double dx = attacker.posX - self.posX, dz = attacker.posZ - self.posZ;
+		double len = Math.hypot(dx, dz);
+		Vec3 look = self.getLook(1f);
+		double lookLen = Math.hypot(look.xCoord, look.zCoord);
+		if (len < 0.01 || lookLen < 0.01) return null;
+		double nx = dx / len, nz = dz / len, ux = look.xCoord / lookLen, uz = look.zCoord / lookLen;
+		double dot = nx * ux + nz * uz;
+		if (dot > 0.5) return "front";
+		if (dot < -0.5) return "behind";
+		return ux * nz - uz * nx < 0 ? "left" : "right";
+	}
+
+	/** A quick local hint while the AI is still thinking. */
+	private String quickAdvice(EntityPlayer p) {
+		float hp = p.getHealth() + p.getAbsorptionAmount();
+		if (hp <= 10 && hasItem(p, "golden_apple")) return t("advice_gapple");
+		if (hasItem(p, "ender_pearl")) return t("advice_pearl");
+		return t("advice_run");
+	}
+
+	private static boolean hasItem(EntityPlayer p, String id) {
+		for (ItemStack stack : p.inventory.mainInventory) {
+			if (itemPath(stack).equals(id)) return true;
+		}
+		return false;
+	}
+
+	private static String itemPath(ItemStack stack) {
+		if (stack == null || stack.stackSize <= 0) return "";
+		ResourceLocation id = Item.itemRegistry.getNameForObject(stack.getItem());
+		return id == null ? "" : id.getResourcePath();
+	}
+
+	/** sword / axe / bow / trident, or null for anything else. */
+	private static String weapon(ItemStack stack) {
+		if (stack == null || stack.stackSize <= 0) return null;
+		ResourceLocation id = Item.itemRegistry.getNameForObject(stack.getItem());
+		if (id == null) return null;
+		String path = id.getResourcePath();
+		if (path.endsWith("_sword")) return "sword";
+		if (path.endsWith("_axe")) return "axe";
+		if ("bow".equals(path) || "crossbow".equals(path)) return "bow";
+		if ("trident".equals(path)) return "trident";
+		return null;
+	}
+
+	private static boolean lookingAt(EntityPlayer other, EntityPlayer self, double minCos) {
+		double dx = self.posX - other.posX, dz = self.posZ - other.posZ;
+		double len = Math.hypot(dx, dz);
+		if (len < 0.01) return false;
+		Vec3 look = other.getLook(1f);
+		double lookLen = Math.hypot(look.xCoord, look.zCoord);
+		return lookLen > 0.01 && (look.xCoord * dx + look.zCoord * dz) / (lookLen * len) > minCos;
+	}
+
+	private static boolean sprintingToward(EntityPlayer other, EntityPlayer self) {
+		double dx = self.posX - other.posX, dz = self.posZ - other.posZ;
+		double len = Math.hypot(dx, dz);
+		double speed = Math.hypot(other.motionX, other.motionZ);
+		if (len < 0.01 || speed < 0.08) return false;
+		return other.isSprinting() && (other.motionX * dx + other.motionZ * dz) / (speed * len) > 0.5;
+	}
+
+
+	private static JsonArray inventory(EntityPlayer p) {
+		JsonArray out = new JsonArray();
+		addStacks(out, p.inventory.mainInventory);
+		addStacks(out, p.inventory.armorInventory);
+		return out;
+	}
+
+	private static void addStacks(JsonArray out, ItemStack[] stacks) {
+		if (stacks == null) return;
+		for (ItemStack stack : stacks) {
+			if (stack == null || stack.stackSize <= 0) continue;
+			ResourceLocation id = Item.itemRegistry.getNameForObject(stack.getItem());
+			if (id == null) continue;
+			JsonObject o = new JsonObject();
+			o.addProperty("n", id.getResourcePath());
+			if (stack.stackSize > 1) o.addProperty("c", stack.stackSize);
+			if (stack.isItemStackDamageable() && stack.getItemDamage() > 0 && stack.getMaxDamage() > 0) {
+				o.addProperty("d", Math.round(100f * (1f - stack.getItemDamage() / (float) stack.getMaxDamage())));
+			}
+			out.add(o);
+		}
+	}
+
+	/** A coarse 2D lidar: eight directions, wall distance, drop and hazards along each ray. */
+	private JsonArray lidar(EntityPlayer p, BlockPos feet) {
+		JsonArray rays = new JsonArray();
+		Vec3 eye = p.getPositionEyes(1f);
+		for (int i = 0; i < 8; i++) {
+			double angle = Math.PI * i / 4;
+			double dx = Math.sin(angle), dz = -Math.cos(angle);
+			Vec3 end = eye.addVector(dx * 10, 0, dz * 10);
+			MovingObjectPosition hit = mc.theWorld.rayTraceBlocks(eye, end, false, true, false);
+			int wall = 10;
+			if (hit != null && hit.typeOfHit == MovingObjectPosition.MovingObjectType.BLOCK && hit.hitVec != null) {
+				wall = (int) Math.round(eye.distanceTo(hit.hitVec));
+			}
+			int drop = 0;
+			boolean lava = false, water = false, fire = false;
+			for (int step = 2; step <= 8; step += 2) {
+				BlockPos at = feet.add((int) Math.round(dx * step), 0, (int) Math.round(dz * step));
+				int ground = groundBelow(at, 16);
+				if (ground < at.getY()) drop = Math.max(drop, at.getY() - ground);
+				for (int dy = -1; dy <= 1; dy++) {
+					BlockPos check = at.add(0, dy, 0);
+					Block block = mc.theWorld.getBlockState(check).getBlock();
+					Material material = block.getMaterial();
+					if (material == Material.lava) lava = true;
+					if (material == Material.water) water = true;
+					if (block == Blocks.fire) fire = true;
+				}
+			}
+			JsonObject ray = new JsonObject();
+			ray.addProperty("a", i * 45);
+			ray.addProperty("wall", wall);
+			ray.addProperty("drop", Math.min(drop, 16));
+			if (lava) ray.addProperty("lava", true);
+			if (water) ray.addProperty("water", true);
+			if (fire) ray.addProperty("fire", true);
+			rays.add(ray);
+		}
+		return rays;
+	}
+
+	private int groundBelow(BlockPos at, int max) {
+		for (int dy = 0; dy <= max; dy++) {
+			BlockPos check = at.down(dy);
+			if (mc.theWorld.getBlockState(check).getBlock().getMaterial().isSolid()) return check.getY() + 1;
+		}
+		return at.getY() - max;
+	}
+
+	private static boolean isFriend(EntityPlayer player) {
+		return Friends.isFriend(player.getGameProfile().getName());
+	}
+
+	private void maybeAskAi(JsonObject state) {
+		if (!ai.get()) return;
 		long now = System.currentTimeMillis();
-		if (!aiTips.isEmpty() && now - aiReceivedAt < AI_FRESH_MS) return;
-		if (now - aiAskedAt < AI_GAP_MS) return;
+		boolean urgent = state.has("underAttack") && state.get("underAttack").getAsBoolean();
+		if (urgent ? now - aiAskedAt < 1500 : now - aiAskedAt < AI_GAP_MS) return;
 		state.addProperty("lang", "ru".equals(mc.gameSettings.language) ? "ru" : "en");
 		final String payload = state.toString();
-		if (payload.equals(aiSent) && now - aiAskedAt < AI_FRESH_MS) return;
-		String base = EmoteSync.RELAY_URL;
-		if (base == null || base.isEmpty()) return;
-		final String url = base.replace("wss://", "https://").replace("ws://", "http://") + "/ai/advice";
+		if (!urgent && payload.equals(aiSent) && now - aiReceivedAt < AI_FRESH_MS) return;
+		final String url = aiUrl(aiPort);
+		if (url == null) return;
 		aiAskedAt = now;
 		aiSent = payload;
 		Thread thread = new Thread(new Runnable() {
 			@Override
 			public void run() {
-				HttpURLConnection connection = null;
-				try {
-					connection = (HttpURLConnection) new URL(url).openConnection();
-					connection.setConnectTimeout(5000);
-					connection.setReadTimeout(6000);
-					connection.setRequestMethod("POST");
-					connection.setRequestProperty("Content-Type", "application/json; charset=utf-8");
-					connection.setDoOutput(true);
-					connection.getOutputStream().write(payload.getBytes(StandardCharsets.UTF_8));
-					if (connection.getResponseCode() != 200) return;
-					StringBuilder text = new StringBuilder();
-					BufferedReader reader = new BufferedReader(new InputStreamReader(connection.getInputStream(), StandardCharsets.UTF_8));
-					String line;
-					while ((line = reader.readLine()) != null) text.append(line);
-					reader.close();
-					JsonArray array = new JsonParser().parse(text.toString()).getAsJsonObject().getAsJsonArray("tips");
-					List<Tip> parsed = new ArrayList<Tip>();
-					for (int i = 0; i < array.size() && parsed.size() < 3; i++) {
-						JsonObject tip = array.get(i).getAsJsonObject();
-						String message = tip.get("text").getAsString();
-						if (message == null || message.isEmpty()) continue;
-						String level = tip.has("level") ? tip.get("level").getAsString() : "info";
-						int color = "danger".equals(level) ? RED : "warn".equals(level) ? AMBER : BLUE;
-						parsed.add(new Tip(message, color, i));
-					}
-					aiTips = parsed;
-					aiReceivedAt = System.currentTimeMillis();
-				} catch (Exception ignored) {
-					// no answer: the local tips stay
-				} finally {
-					if (connection != null) connection.disconnect();
-				}
+				askAi(url, payload);
 			}
-		}, "ZeroVisual AI");
+		}, "ZeroVisual-AI");
 		thread.setDaemon(true);
 		thread.start();
+	}
+
+	private void askAi(String url, String payload) {
+		HttpURLConnection connection = null;
+		try {
+			connection = (HttpURLConnection) new URL(url).openConnection();
+			connection.setConnectTimeout(5000);
+			connection.setReadTimeout(6000);
+			connection.setRequestMethod("POST");
+			connection.setDoOutput(true);
+			connection.setRequestProperty("Content-Type", "application/json; charset=utf-8");
+			OutputStream out = connection.getOutputStream();
+			out.write(payload.getBytes(StandardCharsets.UTF_8));
+			out.close();
+			if (connection.getResponseCode() != 200) {
+				aiFailed = true;
+				rotatePort(System.currentTimeMillis());
+				return;
+			}
+			StringBuilder body = new StringBuilder();
+			BufferedReader reader = new BufferedReader(new InputStreamReader(connection.getInputStream(), StandardCharsets.UTF_8));
+			String line;
+			while ((line = reader.readLine()) != null) body.append(line);
+			reader.close();
+			JsonArray array = new JsonParser().parse(body.toString()).getAsJsonObject().getAsJsonArray("tips");
+			if (array.size() == 0) {
+				aiText = t("calm");
+				aiColor = GREEN;
+			} else {
+				JsonObject tip = array.get(0).getAsJsonObject();
+				aiText = tip.get("text").getAsString();
+				String level = tip.has("level") ? tip.get("level").getAsString() : "info";
+				aiColor = "danger".equals(level) ? RED : "warn".equals(level) ? AMBER : BLUE;
+			}
+			aiReceivedAt = System.currentTimeMillis();
+			aiFailed = false;
+		} catch (Exception e) {
+			aiFailed = true;
+			rotatePort(System.currentTimeMillis());
+		} finally {
+			if (connection != null) connection.disconnect();
+		}
+	}
+
+	/** The advice URL on the current fallback port. */
+	private static String aiUrl(int index) {
+		String base = EmoteSync.RELAY_URL;
+		if (base == null || base.isEmpty()) return null;
+		String http = base.replace("wss://", "https://").replace("ws://", "http://");
+		if (!base.contains("workers.dev")) return http + "/ai/advice";
+		try {
+			URI parsed = URI.create(http);
+			int port = AI_PORTS[Math.floorMod(index, AI_PORTS.length)];
+			return new URI(parsed.getScheme(), null, parsed.getHost(), port, "/ai/advice", null, null).toString();
+		} catch (Exception e) {
+			return http + "/ai/advice";
+		}
+	}
+
+	/** Moves to the next port and lets the next tick retry right away. */
+	private void rotatePort(long now) {
+		if (EmoteSync.RELAY_URL == null || !EmoteSync.RELAY_URL.contains("workers.dev")) return;
+		aiPort = (aiPort + 1) % AI_PORTS.length;
+		aiAskedAt = now + 1500 - AI_GAP_MS;
 	}
 
 	private static float remaining(ItemStack stack) {
@@ -312,16 +636,14 @@ public class FightHelper extends HudModule {
 		return false;
 	}
 
-	/** Moving towards a drop with no floor within four blocks. */
 	private boolean cliffAhead(EntityPlayer p, BlockPos feet) {
 		for (EnumFacing side : SIDES) {
 			if (p.motionX * side.getFrontOffsetX() + p.motionZ * side.getFrontOffsetZ() <= 0.01) continue;
-			BlockPos front = feet.add(side.getFrontOffsetX(), 0, side.getFrontOffsetZ());
+			BlockPos front = feet.offset(side);
 			if (mc.theWorld.getBlockState(front).getBlock().getMaterial().isSolid()) continue;
 			boolean floor = false;
 			for (int dy = 1; dy <= 4; dy++) {
-				BlockPos below = front.add(0, -dy, 0);
-				if (mc.theWorld.getBlockState(below).getBlock().getMaterial().isSolid()) {
+				if (mc.theWorld.getBlockState(front.down(dy)).getBlock().getMaterial().isSolid()) {
 					floor = true;
 					break;
 				}
@@ -331,18 +653,20 @@ public class FightHelper extends HudModule {
 		return false;
 	}
 
-	/** The arrow is on its way to the player (closest approach within a couple of blocks). */
 	private static boolean headingAt(EntityArrow arrow, EntityPlayer p) {
 		double vx = arrow.motionX, vy = arrow.motionY, vz = arrow.motionZ;
-		if (vx * vx + vy * vy + vz * vz < 0.01) return false;
-		double tx = p.posX, ty = p.posY + p.height * 0.5, tz = p.posZ;
-		double dx = tx - arrow.posX, dy = ty - arrow.posY, dz = tz - arrow.posZ;
-		double dot = dx * vx + dy * vy + dz * vz;
-		if (dot <= 0) return false;
-		double t = dot / (vx * vx + vy * vy + vz * vz);
+		double lenSq = vx * vx + vy * vy + vz * vz;
+		if (lenSq < 0.01) return false;
+		double tx = p.posX - arrow.posX;
+		double ty = p.posY + p.height * 0.5 - arrow.posY;
+		double tz = p.posZ - arrow.posZ;
+		if (tx * vx + ty * vy + tz * vz <= 0) return false;
+		double t = (tx * vx + ty * vy + tz * vz) / lenSq;
 		if (t > 12) return false;
-		double cx = arrow.posX + vx * t - tx, cy = arrow.posY + vy * t - ty, cz = arrow.posZ + vz * t - tz;
-		return cx * cx + cy * cy + cz * cz < 2.25;
+		double dx = arrow.posX + vx * t - p.posX;
+		double dy = arrow.posY + vy * t - (p.posY + p.height * 0.5);
+		double dz = arrow.posZ + vz * t - p.posZ;
+		return dx * dx + dy * dy + dz * dz < 2.25;
 	}
 
 	private static String t(String key) {
@@ -352,63 +676,92 @@ public class FightHelper extends HudModule {
 	@Override
 	public void render(DrawContext ctx, float tickDelta) {
 		if (mc.thePlayer == null) return;
-		boolean editing = isEditing();
-		if (tips.isEmpty() && !editing) return;
+		String count = Lang.get("zerovisual.hud.fighthelper.count", nearbyPlayers) + (nearbyFriends > 0 ? " · " + Lang.get("zerovisual.hud.fighthelper.friends", nearbyFriends) : "");
+		boolean quick = ai.get() && aiText.isEmpty() && quickAdvice != null;
+		String aiLine = ai.get() ? (aiText.isEmpty() ? (quick ? quickAdvice : aiFailed ? t("unavailable") : t("thinking")) : aiText) : t("off");
+		int aiLineColor = aiText.isEmpty() ? (quick ? AMBER : MUTED) : aiColor;
+		List<Tip> rows = new ArrayList<>(warnings);
+		if (rows.size() > WARNINGS) rows = rows.subList(0, WARNINGS);
 
-		List<Tip> rows = tips;
-		List<Tip> fromAi = aiTips;
-		if (!fromAi.isEmpty() && System.currentTimeMillis() - aiReceivedAt < AI_FRESH_MS) {
-			rows = new ArrayList<Tip>(fromAi);
-			int limit = lines.getInt();
-			while (rows.size() > limit) rows.remove(rows.size() - 1);
-		}
-		if (rows.isEmpty() && !editing) return;
-		if (rows.isEmpty()) rows.add(new Tip(t("clear"), MUTED, 0));
+		boolean danger = false;
+		for (Tip tip : rows) if (tip.color == RED) danger = true;
+		String status = rows.isEmpty() ? t("status_calm") : danger ? t("status_danger") : t("status_warn");
+		int statusColor = rows.isEmpty() ? GREEN : danger ? RED : AMBER;
+		String title = "AI Fight helper";
+		String aiLabel = quick ? t("advice_label") : t("ai_label");
+		float titleW = Render2D.textWidth(title) + 6 + Render2D.textWidth(status);
 
-		float titleW = Render2D.textWidth("Fight helper") + 22;
-		float w = Math.max(112, titleW);
-		for (Tip tip : rows) w = Math.max(w, 24 + Render2D.textWidth(tip.text()));
-		float h = 20 + rows.size() * ROW + 4;
+		float w = Math.max(160, Math.max(titleW + 24, 24 + Render2D.textWidth(count)));
+		for (Tip tip : rows) w = Math.max(w, 24 + Render2D.textWidth(tip.text));
+		w = Math.max(w, 34 + Render2D.textWidth(aiLabel) + 4 + Render2D.textWidth(aiLine));
+		float h = 22 + (1 + rows.size() + 1) * ROW + 4;
 		float[] pos = place(ctx, w, h);
 		float x = pos[0], y = pos[1];
 
-		Theme.card(ctx, x, y, w, h);
-		Render2D.circle(ctx, x + 10, y + 9, 2.5f, Theme.accent());
-		Render2D.text(ctx, "Fight helper", x + 17, y + 5, Theme.TEXT);
-		float chipX = x + 17 + Render2D.textWidth("Fight helper") + 5;
-		Render2D.rect(ctx, chipX, y + 4.5f, 13, 8, 2.5f, Theme.accent());
-		Render2D.scaledText(ctx, "AI", chipX + 3.1f, y + 5.2f, 0.62f, 0xFFFFFFFF);
-		Render2D.rect(ctx, x + 6, y + 17, w - 12, 1, 0.5f, 0x20FFFFFF);
+		Render2D.shadow(ctx, x, y + 3, w, h, 10, 16, 0x90000000);
+		Render2D.rect(ctx, x, y, w, h, 10, 0xE6151322);
+		Render2D.rect(ctx, x + 1, y + 1, w - 2, h - 2, 9, 0x22000000);
+		gradientBorder(ctx, x, y, w, h, 10, System.currentTimeMillis() / 2200f);
+
+		// left-aligned header: AI Fight helper + the state of the surroundings
+		float headX = x + 17;
+		Render2D.text(ctx, title, headX, y + 5, Theme.TEXT);
+		Render2D.text(ctx, status, headX + Render2D.textWidth(title) + 6, y + 5, statusColor);
+		Render2D.rect(ctx, x + 7, y + 17, w - 14, 1, 0.5f, 0x30FFFFFF);
 
 		float ry = y + 21;
+		Render2D.circle(ctx, x + 10, ry + 3.5f, 2f, Theme.accentLight());
+		Render2D.text(ctx, count, x + 17, ry, Theme.TEXT);
+		ry += ROW;
 		for (Tip tip : rows) {
-			Render2D.circle(ctx, x + 10, ry + 3.5f, 2f, tip.color());
-			Render2D.text(ctx, tip.text(), x + 17, ry, Theme.TEXT_MUTED);
+			Render2D.circle(ctx, x + 10, ry + 3.5f, 2f, tip.color);
+			Render2D.text(ctx, tip.text, x + 17, ry, Theme.TEXT_MUTED);
 			ry += ROW;
 		}
+		Render2D.circle(ctx, x + 10, ry + 3.5f, 2f, aiLineColor);
+		Render2D.text(ctx, aiLabel, x + 17, ry, Theme.TEXT_DIM);
+		Render2D.text(ctx, aiLine, x + 17 + Render2D.textWidth(aiLabel) + 4, ry, aiLineColor);
+	}
+	private static void gradientBorder(DrawContext ctx, float x, float y, float w, float h, float r, float phase) {
+		int a = hue(phase), b = hue(phase + 0.25f), c = hue(phase + 0.5f), d = hue(phase + 0.75f);
+		Render2D.gradientH(ctx, x + r, y, w - 2 * r, 1.2f, 0, a, b);
+		Render2D.gradientV(ctx, x + w - 1.2f, y + r, 1.2f, h - 2 * r, 0, b, c);
+		Render2D.gradientH(ctx, x + r, y + h - 1.2f, w - 2 * r, 1.2f, 0, c, d);
+		Render2D.gradientV(ctx, x, y + r, 1.2f, h - 2 * r, 0, d, a);
+		Render2D.circle(ctx, x + r, y + r, 1.4f, a);
+		Render2D.circle(ctx, x + w - r, y + r, 1.4f, b);
+		Render2D.circle(ctx, x + w - r, y + h - r, 1.4f, c);
+		Render2D.circle(ctx, x + r, y + h - r, 1.4f, d);
+	}
+
+	private static int hue(float t) {
+		float h = (t - (float) Math.floor(t)) * 6f;
+		float c = 0.85f, x = c * (1 - Math.abs(h % 2 - 1));
+		float r, g, b;
+		if (h < 1) { r = c; g = x; b = 0; }
+		else if (h < 2) { r = x; g = c; b = 0; }
+		else if (h < 3) { r = 0; g = c; b = x; }
+		else if (h < 4) { r = 0; g = x; b = c; }
+		else if (h < 5) { r = x; g = 0; b = c; }
+		else { r = c; g = 0; b = x; }
+		return ColorUtil.withAlpha(0xFF000000 | (int) (r * 255) << 16 | (int) (g * 255) << 8 | (int) (b * 255), 0.85f);
+	}
+
+	private static final class Track {
+		double dist;
+		long at;
+		long since;
 	}
 
 	private static final class Tip {
-		private final String text;
-		private final int color;
-		private final int priority;
+		final String text;
+		final int color;
+		final int priority;
 
-		private Tip(String text, int color, int priority) {
+		Tip(String text, int color, int priority) {
 			this.text = text;
 			this.color = color;
 			this.priority = priority;
-		}
-
-		private String text() {
-			return text;
-		}
-
-		private int color() {
-			return color;
-		}
-
-		private int priority() {
-			return priority;
 		}
 	}
 }

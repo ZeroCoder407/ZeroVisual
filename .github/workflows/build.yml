@@ -9,6 +9,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          - project: '1.16.5'
+            java: '17'
           - project: '1.21.4'
             java: '21'
           # Loom needs Java 25 to run, the mod itself is compiled for Java 21

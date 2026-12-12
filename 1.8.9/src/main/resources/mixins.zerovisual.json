@@ -8,6 +8,7 @@
     "AbstractClientPlayerMixin",
     "EffectRendererMixin",
     "EntityLivingBaseMixin",
+    "EntityPlayerSPMixin",
     "EntityRendererMixin",
     "GuiButtonMixin",
     "GuiContainerMixin",

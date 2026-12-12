@@ -14,6 +14,7 @@ import com.zerovisual.setting.NumberSetting;
 import com.zerovisual.util.TargetTracker;
 import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
 import net.minecraft.entity.LivingEntity;
+import net.minecraft.util.math.Quaternion;
 import net.minecraft.util.math.Vec3d;
 import org.joml.Matrix4f;
 
@@ -44,9 +45,9 @@ public class TargetEsp extends Module {
 			return;
 		}
 
-		float tickDelta = context.tickCounter().getTickDelta(true);
+		float tickDelta = context.tickDelta();
 		Vec3d cam = context.camera().getPos();
-		Vec3d pos = shown.getLerpedPos(tickDelta);
+		Vec3d pos = lerped(shown, tickDelta);
 		float time = (System.currentTimeMillis() % 100_000L) / 1000f * speed.getFloat();
 		int accent = Theme.accent();
 		int light = Theme.accentLight();
@@ -76,7 +77,7 @@ public class TargetEsp extends Module {
 			float size = Math.max(0.35f, shown.getHeight() * 0.3f) * (0.9f + 0.1f * v);
 			Matrix4f m = new Matrix4f()
 				.translate((float) (pos.x - cam.x), (float) (pos.y - cam.y) + shown.getHeight() / 2f, (float) (pos.z - cam.z))
-				.rotate(context.camera().getRotation())
+				.rotate(rot(context))
 				.rotateZ(time * 1.5f);
 			int a = ColorUtil.withAlpha(accent, v), b = ColorUtil.withAlpha(light, v);
 			Render2D.shape(m, -size, -size, size * 2, size * 2, size * 0.35f, 0, size * 0.25f,
@@ -97,7 +98,7 @@ public class TargetEsp extends Module {
 		if (style.is("Pulse")) {
 			Matrix4f m = new Matrix4f()
 				.translate((float) (pos.x - cam.x), (float) (pos.y - cam.y) + shown.getHeight() + 0.42f, (float) (pos.z - cam.z))
-				.rotate(context.camera().getRotation());
+				.rotate(rot(context));
 			// the hit: the line swings hard and turns red, then calms down as the hurt time runs out
 			float kick = shown.hurtTime / 10f;
 			int color = ColorUtil.withAlpha(ColorUtil.lerp(accent, 0xFFFF3050, kick), v);
@@ -118,5 +119,17 @@ public class TargetEsp extends Module {
 			int top = ColorUtil.withAlpha(light, 0.95f * v), bottom = ColorUtil.withAlpha(accent, 0.85f * v);
 			WorldRender.quads(q -> Shapes.crystal(q, m, 0.13f, top, bottom));
 		}
+	}
+
+	private static org.joml.Quaternionf rot(net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext c) {
+		Quaternion q = c.camera().getRotation();
+		return new org.joml.Quaternionf(q.getX(), q.getY(), q.getZ(), q.getW());
+	}
+
+	private static Vec3d lerped(LivingEntity p, float delta) {
+		return new Vec3d(
+			p.prevX + (p.getX() - p.prevX) * delta,
+			p.prevY + (p.getY() - p.prevY) * delta,
+			p.prevZ + (p.getZ() - p.prevZ) * delta);
 	}
 }

@@ -74,13 +74,13 @@ public class JumpCircles extends Module {
 	/** The top block of every column near the jump, so the wave only touches what can be seen. */
 	private Set<BlockPos> groundAround(Vec3d pos) {
 		Set<BlockPos> ground = new HashSet<>();
-		BlockPos center = BlockPos.ofFloored(pos);
+		BlockPos center = new BlockPos(pos.x, pos.y, pos.z);
 		for (int x = -WAVE_REACH; x <= WAVE_REACH; x++) {
 			for (int z = -WAVE_REACH; z <= WAVE_REACH; z++) {
 				if (x * x + z * z > WAVE_REACH * WAVE_REACH) continue;
 				for (int y = 1; y >= -3; y--) {
 					BlockPos at = center.add(x, y, z);
-					if (mc.world.getBlockState(at).isOpaqueFullCube() && !mc.world.getBlockState(at.up()).isOpaqueFullCube()) {
+					if (opaque(at) && !opaque(at.up())) {
 						ground.add(at);
 						break;
 					}
@@ -146,7 +146,7 @@ public class JumpCircles extends Module {
 			String glyph = GLYPHS.substring((first + i) % GLYPHS.length(), (first + i) % GLYPHS.length() + 1);
 			Matrix4f at = new Matrix4f(m).rotateZ((float) Math.toRadians(degrees + 360f * i / count))
 				.translate(0, -r, 0).scale(scale);
-			WorldRender.text(at, net.minecraft.text.Text.literal(glyph), -4, -4, color, 0, false, false);
+			WorldRender.text(at, glyph, -4, -4, color);
 		}
 	}
 
@@ -156,10 +156,10 @@ public class JumpCircles extends Module {
 		WaveSheet.Heights heights = (x, z) -> swell(circle, x, z, front);
 		boolean[] open = new boolean[4];
 		for (BlockPos at : circle.ground) {
-			open[WaveSheet.NORTH] = !mc.world.getBlockState(at.north()).isOpaqueFullCube();
-			open[WaveSheet.EAST] = !mc.world.getBlockState(at.east()).isOpaqueFullCube();
-			open[WaveSheet.SOUTH] = !mc.world.getBlockState(at.south()).isOpaqueFullCube();
-			open[WaveSheet.WEST] = !mc.world.getBlockState(at.west()).isOpaqueFullCube();
+			open[WaveSheet.NORTH] = !opaque(at.north());
+			open[WaveSheet.EAST] = !opaque(at.east());
+			open[WaveSheet.SOUTH] = !opaque(at.south());
+			open[WaveSheet.WEST] = !opaque(at.west());
 			WorldRender.bentTop(mc.world.getBlockState(at), at, (float) (at.getX() - cam.x), (float) (at.getY() + 1 - cam.y) + 0.002f, (float) (at.getZ() - cam.z), open, heights);
 		}
 		// the sheet needs the depth buffer that the flat effects of this module leave off
@@ -245,5 +245,9 @@ public class JumpCircles extends Module {
 	}
 
 	private record Circle(Vec3d pos, long start, float angle, Set<BlockPos> ground) {
+	}
+
+	private boolean opaque(BlockPos pos) {
+		return mc.world.getBlockState(pos).isOpaqueFullCube(mc.world, pos);
 	}
 }

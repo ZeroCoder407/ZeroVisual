@@ -10,6 +10,7 @@ import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
 import net.minecraft.client.world.ClientWorld;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
+import net.minecraft.util.math.Quaternion;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.util.shape.VoxelShape;
 import net.minecraft.world.Heightmap;
@@ -47,14 +48,12 @@ public class Seasons extends Module {
 		lastFrame = now;
 
 		Vec3d cam = context.camera().getPos();
-		Quaternionf rotation = context.camera().getRotation();
+		Quaternionf rotation = rot(context);
 		fx.update(kind(), count.getInt(), radius.getFloat(), wind.getFloat(), stay.getFloat(), dt, cam.x, cam.y, cam.z, (x, z) -> ground(world, x, z));
 
-		float shade = 0.25f + 0.75f * world.getLightLevel(BlockPos.ofFloored(cam), world.getAmbientDarkness()) / 15f;
+		float shade = 0.25f + 0.75f * world.getLightLevel(new BlockPos(cam.x, cam.y, cam.z)) / 15f;
 		float s = size.getFloat();
-		WorldRender.begin();
 		WorldRender.quads(q -> fx.draw(q, cam.x, cam.y, cam.z, rotation, s, shade));
-		WorldRender.end();
 	}
 
 	private SeasonFx.Kind kind() {
@@ -76,5 +75,10 @@ public class Seasons extends Module {
 		BlockPos below = new BlockPos(x, top - 1, z);
 		VoxelShape shape = world.getBlockState(below).getCollisionShape(world, below);
 		return shape.isEmpty() ? top : top - 1 + shape.getMax(Direction.Axis.Y);
+	}
+
+	private static org.joml.Quaternionf rot(net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext c) {
+		Quaternion q = c.camera().getRotation();
+		return new org.joml.Quaternionf(q.getX(), q.getY(), q.getZ(), q.getW());
 	}
 }
