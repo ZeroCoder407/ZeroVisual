@@ -8,7 +8,6 @@ import com.zerovisual.render.ColorUtil;
 import com.zerovisual.render.Render2D;
 import net.minecraft.client.gui.DrawContext;
 
-/** The track MusicMenu plays: title, artist and a progress line. */
 public class NowPlaying extends HudModule {
 	private static final float W = 170, H = 36;
 
@@ -24,7 +23,7 @@ public class NowPlaying extends HudModule {
 
 	@Override
 	protected float[] defaultPosition(float screenW, float screenH, float w, float h) {
-		// above the hotbar, hearts and armor: the sides belong to ModuleList, Potions and the minimap
+
 		return new float[]{(screenW - w) / 2, screenH - h - 62};
 	}
 
@@ -49,7 +48,6 @@ public class NowPlaying extends HudModule {
 		if (p > 0) Render2D.gradientH(ctx, x + 8, y + H - 7, (W - 16) * p, 2, 1, accent, ColorUtil.brighten(accent, 1.35f));
 	}
 
-	/** The text cut to a width, with an ellipsis. */
 	public static String fit(String text, float width) {
 		if (Render2D.textWidth(text) <= width) return text;
 		String dots = "…";

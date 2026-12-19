@@ -15,7 +15,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(ParticleManager.class)
 public class ParticleManagerMixin {
-	/** CrystalOptimizer: no explosion clouds (crystals, TNT); the explosion itself is unchanged. */
+
 	@Inject(method = "addParticle(Lnet/minecraft/particle/ParticleEffect;DDDDDD)Lnet/minecraft/client/particle/Particle;", at = @At("HEAD"), cancellable = true)
 	private void zerovisual$noExplosions(ParticleEffect effect, double x, double y, double z, double vx, double vy, double vz,
 										 CallbackInfoReturnable<Particle> cir) {
@@ -28,7 +28,6 @@ public class ParticleManagerMixin {
 		}
 	}
 
-	/** ParticleLimit: only a share of all particles is added (block breaking particles come here too). */
 	@Inject(method = "addParticle(Lnet/minecraft/client/particle/Particle;)V", at = @At("HEAD"), cancellable = true)
 	private void zerovisual$limit(Particle particle, CallbackInfo ci) {
 		ZeroVisualClient client = ZeroVisualClient.get();

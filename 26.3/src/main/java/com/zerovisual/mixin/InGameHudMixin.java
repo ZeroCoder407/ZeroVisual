@@ -44,7 +44,7 @@ public abstract class InGameHudMixin {
 	@Inject(method = "extractCrosshair", at = @At("HEAD"), cancellable = true)
 	private void zerovisual$customCrosshair(GuiGraphicsExtractor context, DeltaTracker tickCounter, CallbackInfo ci) {
 		Crosshair crosshair = ZeroVisualClient.get().modules().get(Crosshair.class);
-		// keep the vanilla 3D axes crosshair of the debug screen
+
 		if (!crosshair.isEnabled() || minecraft.debugEntries.isCurrentlyEnabled(DebugScreenEntries.THREE_DIMENSIONAL_CROSSHAIR)) return;
 		ci.cancel();
 		if (!minecraft.options.getCameraType().isFirstPerson()) return;

@@ -3,9 +3,8 @@ package com.zerovisual.fx;
 import com.zerovisual.render.ColorUtil;
 import org.joml.Matrix4f;
 
-/** Geometry of the effects that look the same in every game version. */
 public final class Shapes {
-	/** Dragon wing, x outwards and y up, root at (0, 0). The wrist carries the fingers, the membrane hangs between them. */
+
 	private static final float WRIST_X = 0.40f, WRIST_Y = 0.56f;
 	private static final float[][] FINGERS = {{1.08f, 0.60f}, {1.12f, 0.10f}, {0.92f, -0.34f}, {0.56f, -0.62f}};
 	private static final float[] TAIL = {0.10f, -0.30f};
@@ -14,13 +13,12 @@ public final class Shapes {
 	private Shapes() {
 	}
 
-	/** Eight-sided crystal around the origin of {@code m}, standing on its tip. */
 	public static void crystal(Quads q, Matrix4f m, float r, int top, int bottom) {
 		float h = r * 1.7f;
 		float[][] rim = {{r, 0}, {0, r}, {-r, 0}, {0, -r}};
 		for (int i = 0; i < 4; i++) {
 			float[] a = rim[i], b = rim[(i + 1) % 4];
-			// neighbouring faces differ a little, so the crystal reads as faceted
+
 			int upper = i % 2 == 0 ? top : ColorUtil.lerp(top, bottom, 0.35f);
 			int lower = i % 2 == 0 ? ColorUtil.lerp(top, bottom, 0.5f) : bottom;
 			q.triangle(m, 0, h, 0, a[0], 0, a[1], b[0], 0, b[1], upper, upper, upper);
@@ -28,7 +26,6 @@ public final class Shapes {
 		}
 	}
 
-	/** One heartbeat over u in 0..1, like a hospital monitor. */
 	private static float beat(float u) {
 		if (u < 0.34f) return 0;
 		if (u < 0.40f) return (u - 0.34f) / 0.06f * 0.16f;
@@ -39,10 +36,6 @@ public final class Shapes {
 		return 0;
 	}
 
-	/**
-	 * A pulse line running across the XY plane of {@code m}.
-	 * @param kick 0 at rest, 1 right after a hit: the line swings far harder and shivers
-	 */
 	public static void pulse(Quads q, Matrix4f m, float width, float height, float time, float kick, int color) {
 		int points = 72;
 		float amplitude = height * (0.45f + kick * 1.6f);
@@ -71,7 +64,6 @@ public final class Shapes {
 		return (1 - t) * (1 - t) * a[1] + 2 * t * (1 - t) * mid + t * t * b[1];
 	}
 
-	/** Dragon wing: a leathery membrane scalloped between the finger bones, with a claw on the wrist. */
 	public static void dragonWing(Quads q, Matrix4f m, int membrane, int shade, int bone) {
 		float[][] edge = new float[FINGERS.length + 1][];
 		System.arraycopy(FINGERS, 0, edge, 0, FINGERS.length);
@@ -84,7 +76,7 @@ public final class Shapes {
 					shade, membrane, membrane);
 			}
 		}
-		// the part of the membrane between the arm and the body
+
 		q.triangle(m, 0, 0, 0, WRIST_X, WRIST_Y, 0, TAIL[0], TAIL[1], 0, shade, shade, membrane);
 
 		q.line(m, 0, 0, WRIST_X, WRIST_Y, 0.05f, bone, bone);

@@ -6,7 +6,6 @@ import com.zerovisual.render.Render2D;
 import com.zerovisual.setting.ModeSetting;
 import net.minecraft.client.gui.GuiGraphics;
 
-/** Left click: next mode, right click: previous mode. */
 public class ModeComponent extends Component {
 	private final ModeSetting setting;
 
@@ -27,12 +26,12 @@ public class ModeComponent extends Component {
 	@Override
 	protected void draw(GuiGraphics ctx, double mouseX, double mouseY) {
 		boolean hovered = isHovered(mouseX, mouseY);
-		Render2D.text(ctx, setting.getName(), x, y + 3, hovered ? Theme.TEXT_MUTED : Theme.TEXT_DIM);
-		String value = setting.get();
+		String value = Theme.fit(setting.get(), width - 24);
 		float vw = Render2D.textWidth(value);
 		float bx = x + width - vw - 8;
-		Render2D.rect(ctx, bx, y + 1, vw + 8, 12, 4, Theme.TRACK);
-		Render2D.text(ctx, value, bx + 4, y + 3, Theme.accentLight());
+		Render2D.text(ctx, Theme.fit(setting.getName(), bx-x-4), x, y + 3, hovered ? Theme.menuMuted() : Theme.menuDim());
+		Render2D.rect(ctx, bx, y + 1, vw + 8, 12, 4, Theme.menuTrack());
+		Render2D.text(ctx, value, bx + 4, y + 3, Theme.menuValue());
 	}
 
 	@Override

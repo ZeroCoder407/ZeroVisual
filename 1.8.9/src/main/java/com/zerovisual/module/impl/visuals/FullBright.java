@@ -4,10 +4,6 @@ import com.zerovisual.module.Category;
 import com.zerovisual.module.Module;
 import com.zerovisual.setting.NumberSetting;
 
-/**
- * Raises the brightness above the vanilla gamma limit. 1.8.9 takes any gamma in its lightmap, so this sets it
- * while enabled and puts the player's own value back afterwards.
- */
 public class FullBright extends Module {
 	public final NumberSetting brightness = add(new NumberSetting("Brightness", 10, 1, 15, 0.5));
 

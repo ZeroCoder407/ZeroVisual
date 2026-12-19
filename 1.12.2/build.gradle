@@ -1,0 +1,211 @@
+plugins {
+	id 'java'
+	id 'gg.essential.loom' version '1.15.52'
+	id 'dev.architectury.architectury-pack200' version '0.1.3'
+	id 'com.github.johnrengelman.shadow' version '8.1.1'
+}
+
+repositories.removeIf { it instanceof MavenArtifactRepository && it.url.toString().contains('fabricmc') }
+
+version = "${project.mod_version}+${project.minecraft_version}"
+group = project.maven_group
+
+base {
+	archivesName = project.archives_base_name
+}
+
+java {
+	toolchain.languageVersion = JavaLanguageVersion.of(8)
+}
+
+loom {
+	runs {
+		client {
+			property 'mixin.debug.export', 'true'
+			programArgs '--tweakClass', 'org.spongepowered.asm.launch.MixinTweaker'
+		}
+		remove(getByName('server'))
+	}
+	forge {
+		pack200Provider = new dev.architectury.pack200.java.Pack200Adapter()
+		mixinConfig 'mixins.zerovisual.json'
+		accessTransformer file('src/main/resources/zerovisual_at.cfg')
+	}
+	mixin {
+
+		useLegacyMixinAp = true
+		defaultRefmapName = 'mixins.zerovisual.refmap.json'
+	}
+}
+
+sourceSets.main.output.resourcesDir = sourceSets.main.java.classesDirectory.get().asFile
+
+repositories {
+	maven {
+		url = 'https://maven.minecraftforge.net/'
+
+		metadataSources { mavenPom(); artifact() }
+		content { includeGroup 'net.minecraftforge'; includeGroup 'de.oceanlabs.mcp' }
+	}
+
+	maven { url = 'https://repo.essential.gg/repository/maven-public/' }
+	mavenCentral()
+	maven { url = 'https://repo.spongepowered.org/maven/' }
+}
+
+configurations {
+	shadowImpl
+	implementation.extendsFrom shadowImpl
+}
+
+dependencies {
+	minecraft "com.mojang:minecraft:${project.minecraft_version}"
+	mappings "de.oceanlabs.mcp:mcp_stable:${project.mcp_mappings}@zip"
+	forge "net.minecraftforge:forge:${project.forge_version}"
+
+	shadowImpl('org.spongepowered:mixin:0.7.11-SNAPSHOT') { transitive = false }
+	annotationProcessor 'org.spongepowered:mixin:0.8.5-SNAPSHOT'
+	annotationProcessor 'com.google.code.gson:gson:2.8.9'
+	annotationProcessor 'com.google.guava:guava:21.0'
+	annotationProcessor 'org.ow2.asm:asm-tree:9.6'
+	annotationProcessor 'org.ow2.asm:asm-commons:9.6'
+	annotationProcessor 'org.ow2.asm:asm-util:9.6'
+
+	shadowImpl 'org.joml:joml:1.10.5'
+
+	shadowImpl 'fr.delthas:javamp3:1.0.1'
+}
+
+tasks.withType(JavaCompile).configureEach {
+	options.encoding = 'UTF-8'
+}
+
+processResources {
+	inputs.property 'version', project.version
+	inputs.property 'minecraft_version', project.minecraft_version
+	filteringCharset = 'UTF-8'
+	filesMatching('mcmod.info') {
+		expand 'version': project.version, 'minecraft_version': project.minecraft_version
+	}
+	rename 'zerovisual_at.cfg', 'META-INF/zerovisual_at.cfg'
+}
+
+tasks.withType(Jar).configureEach {
+	manifest.attributes(
+		'FMLCorePluginContainsFMLMod': 'true',
+		'ForceLoadAsMod': 'true',
+		'TweakClass': 'org.spongepowered.asm.launch.MixinTweaker',
+		'MixinConfigs': 'mixins.zerovisual.json',
+		'FMLAT': 'zerovisual_at.cfg'
+	)
+}
+
+jar {
+	archiveClassifier = 'without-deps'
+	destinationDirectory = layout.buildDirectory.dir('intermediates')
+	from('../LICENSE') {
+		rename { "${it}_${project.base.archivesName.get()}" }
+	}
+}
+
+shadowJar {
+	destinationDirectory = layout.buildDirectory.dir('intermediates')
+	archiveClassifier = 'non-obfuscated-with-deps'
+	configurations = [project.configurations.shadowImpl]
+	relocate 'org.joml', 'com.zerovisual.deps.joml'
+	relocate 'fr.delthas.javamp3', 'com.zerovisual.deps.javamp3'
+
+	exclude 'module-info.class', 'META-INF/versions/**'
+}
+
+remapJar {
+	archiveClassifier = ''
+	inputFile = shadowJar.archiveFile
+	dependsOn shadowJar
+}
+
+assemble.dependsOn remapJar
+
+tasks.register("signModJar") {
+	group = "zerovisual"
+	description = "Signs the mod jar with the ZeroVisual release key"
+	dependsOn remapJar
+	def modJar = remapJar.archiveFile
+	def key = project.findProperty("zvSigningKey") ?: System.getenv("ZV_SIGNING_KEY")
+	inputs.file(modJar)
+	doLast {
+		def jarFile = modJar.get().asFile
+		if (!key) {
+			logger.warn("No signing key: ${jarFile.name} is unsigned (Unofficial build)")
+			return
+		}
+		def sigEntry = "META-INF/zerovisual.sig"
+
+		def total = java.security.MessageDigest.getInstance("SHA-256")
+		new java.util.zip.ZipFile(jarFile).withCloseable { zip ->
+			zip.entries().toList()
+				.findAll { !it.directory && it.name != sigEntry }
+				.sort { a, b -> a.name <=> b.name }
+				.each { entry ->
+					total.update(entry.name.getBytes("UTF-8"))
+					total.update((byte) 0)
+					zip.getInputStream(entry).withCloseable { total.update(java.security.MessageDigest.getInstance("SHA-256").digest(it.readAllBytes())) }
+				}
+		}
+		def privateKey = java.security.KeyFactory.getInstance("Ed25519")
+			.generatePrivate(new java.security.spec.PKCS8EncodedKeySpec(Base64.decoder.decode(
+
+				key.toString().trim().replaceFirst(/^zvSigningKey\s*=\s*/, ""))))
+		def signer = java.security.Signature.getInstance("Ed25519")
+		signer.initSign(privateKey)
+		signer.update(total.digest())
+		def signature = Base64.encoder.encodeToString(signer.sign())
+		java.nio.file.FileSystems.newFileSystem(jarFile.toPath(), (ClassLoader) null).withCloseable { fs ->
+			def target = fs.getPath(sigEntry)
+			java.nio.file.Files.createDirectories(target.parent)
+			java.nio.file.Files.writeString(target, signature)
+		}
+		logger.lifecycle("Signed ${jarFile.name}")
+	}
+}
+remapJar.finalizedBy signModJar
+
+tasks.register('deployToLauncher') {
+	group = 'zerovisual'
+	description = 'Builds the mod and copies the jar into the launcher mods folder'
+	dependsOn remapJar, signModJar
+
+	def modsDir = file(project.findProperty('deployDir')
+		?: "${System.getenv('APPDATA')}/.lexplosion/instances/zerovisual 1.12.2/mods")
+	def modJar = remapJar.archiveFile
+	def baseName = project.base.archivesName
+
+	doLast {
+		modsDir.mkdirs()
+		modsDir.listFiles({ f -> f.name ==~ /${baseName.get()}-.*\.jar/ } as FileFilter)?.each { it.delete() }
+		copy {
+			from modJar
+			into modsDir
+		}
+		logger.lifecycle("Deployed ${modJar.get().asFile.name} -> ${modsDir}")
+	}
+}
+
+tasks.named('runClient') {
+	javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(8) }
+}
+
+sourceSets.main.java.srcDir('../tools/music-installer/java')
+processResources {
+    from('../tools/playlist-bridge') {
+        include 'manifest.json', 'popup.js', 'popup.html', 'worker.js'
+        into 'assets/zerovisual/playlist-bridge'
+    }
+    from('../tools/music-installer/install.html') {
+        into 'assets/zerovisual/playlist-bridge'
+    }
+}
+
+sourceSets.main.java.srcDir('../tools/lidar/java')
+
+sourceSets.main.java.srcDir('../tools/preview/java')

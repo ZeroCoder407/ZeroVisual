@@ -31,7 +31,6 @@ public class MouseMixin {
 		if (ZeroVisualClient.get().modules().get(Zoom.class).onScroll(amount)) ci.cancel();
 	}
 
-	/** CinematicCamera: the strength of the smoothing. */
 	@ModifyArg(method = "updateMouse", at = @At(value = "INVOKE", target = "Lnet/minecraft/util/math/Smoother;smooth(DD)D"), index = 1)
 	private double zerovisual$cinematic(double time) {
 		ZeroVisualClient client = ZeroVisualClient.get();

@@ -7,7 +7,6 @@ import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
 
-/** ShieldColor: the shield is drawn with its own overlay row instead of the one the caller passes. */
 @Mixin(ItemStackRenderState.class)
 public class ItemStackRenderStateMixin implements ShieldOverlayHolder {
 	@Unique

@@ -12,7 +12,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(GameRenderer.class)
 public class LocalPlayerMixin {
-	/** TotemPop draws its own animation instead of the floating totem. */
+
 	@Inject(method = "displayItemActivation", at = @At("HEAD"), cancellable = true)
 	private void zerovisual$totemPop(ItemStack stack, CallbackInfo ci) {
 		if (stack.has(DataComponents.DEATH_PROTECTION) && ZeroVisualClient.get().modules().get(TotemPop.class).replacesFloatingItem()) ci.cancel();

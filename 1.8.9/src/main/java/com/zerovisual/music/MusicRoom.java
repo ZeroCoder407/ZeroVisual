@@ -9,13 +9,8 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
-/**
- * "Listen together": through the relay room of the server (the same one the emotes use) every player with sharing on
- * tells which track they play and where in it; following a player keeps the own player on their track.
- * Only the service, the track id and the position go out. No Minecraft classes here.
- */
 public final class MusicRoom {
-	/** What another player listens to. */
+
 	public static final class Listening {
 		public final UUID player;
 		public final String svc;
@@ -23,7 +18,7 @@ public final class MusicRoom {
 		private final long pos;
 		public final boolean paused;
 		private final long at;
-		/** For the system player only (nothing to look up): what it is and in which app. */
+
 		public String title = "", artist = "", app = "";
 
 		Listening(UUID player, String svc, String id, long pos, boolean paused) {
@@ -35,7 +30,6 @@ public final class MusicRoom {
 			this.at = System.currentTimeMillis();
 		}
 
-		/** Where they are now. */
 		public long position() {
 			return paused ? pos : pos + System.currentTimeMillis() - at;
 		}
@@ -55,7 +49,6 @@ public final class MusicRoom {
 	private MusicRoom() {
 	}
 
-	/** A "music" message from the relay (relay thread). */
 	public static void receive(UUID player, JsonObject message) {
 		Listening l = message.has("svc") && message.has("id")
 			? new Listening(player, message.get("svc").getAsString(), message.get("id").getAsString(),
@@ -71,7 +64,6 @@ public final class MusicRoom {
 		if (player.equals(following)) apply(l);
 	}
 
-	/** Everybody in the room who listens to something now. */
 	public static List<Listening> listening() {
 		return new ArrayList<>(OTHERS.values());
 	}
@@ -94,19 +86,16 @@ public final class MusicRoom {
 		following = null;
 	}
 
-	/** A new connection: the room tells again who listens to what. */
 	public static void clearOthers() {
 		OTHERS.clear();
 	}
 
-	/** Left the server: the others are gone. */
 	public static void clear() {
 		OTHERS.clear();
 		following = null;
 		sentGeneration = -1;
 	}
 
-	/** Every game tick: tells the room about own changes (when sharing) and keeps a followed track in step. */
 	public static void tick(boolean share) {
 		long now = System.currentTimeMillis();
 		int changes = MusicPlayer.changes();
@@ -122,7 +111,7 @@ public final class MusicRoom {
 				m.addProperty("pos", MusicPlayer.position());
 				m.addProperty("paused", MusicPlayer.isPaused());
 				if (SystemMedia.SERVICE.equals(t.svc)) {
-					// nothing to look up for the others: they get the names
+
 					m.addProperty("title", cut(t.title, 80));
 					m.addProperty("artist", cut(t.artist, 60));
 					m.addProperty("app", cut(t.label, 30));
@@ -134,7 +123,7 @@ public final class MusicRoom {
 			sentSomething = t != null;
 			lastSend = now;
 		} else if (!share && sentSomething) {
-			// sharing turned off: the others stop seeing the track
+
 			EmoteSync.sendRaw("{\"t\":\"music\"}");
 			sentSomething = false;
 			sentChanges = -1;
@@ -152,9 +141,8 @@ public final class MusicRoom {
 		}
 	}
 
-	/** Puts the own player where the followed player is. */
 	private static void apply(final Listening l) {
-		// the system player of somebody else cannot be played here
+
 		if (l != null && SystemMedia.SERVICE.equals(l.svc)) return;
 		if (l == null) {
 			if (MusicPlayer.current() != null) MusicPlayer.stop();

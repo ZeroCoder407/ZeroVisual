@@ -1,5 +1,7 @@
 package com.zerovisual.module;
 
+import com.zerovisual.module.impl.minigames.MiniGameHud;
+
 import com.zerovisual.module.impl.cosmetics.Pet;
 import com.zerovisual.module.impl.cosmetics.TotemPop;
 import com.zerovisual.module.impl.cosmetics.Cape;
@@ -78,9 +80,38 @@ import net.minecraft.client.gui.GuiGraphics;
 
 public class ModuleManager {
 	private final List<Module> modules = new ArrayList<>();
+	private final List<Module> view = Collections.unmodifiableList(modules);
+	private final java.util.Map<Class<?>, Module> byType = new java.util.IdentityHashMap<>();
+	private Module[] active = new Module[0];
+	private HudModule[] visible = new HudModule[0];
+	private boolean dirty = true;
+	private int revision;
+
+	public int revision() {
+		return revision;
+	}
+
+	void invalidateActive() {
+		revision++;
+		dirty = true;
+	}
+
+	private void refreshActive() {
+		if (!dirty) return;
+		List<Module> enabled = new ArrayList<>();
+		List<HudModule> hud = new ArrayList<>();
+		for (Module module : modules) {
+			if (!module.isEnabled()) continue;
+			enabled.add(module);
+			if (module instanceof HudModule) hud.add((HudModule) module);
+		}
+		active = enabled.toArray(new Module[enabled.size()]);
+		visible = hud.toArray(new HudModule[hud.size()]);
+		dirty = false;
+	}
 
 	public void init() {
-		// Visuals
+
 		add(new FullBright());
 		add(new Zoom());
 		add(new NoHurtCam());
@@ -108,7 +139,6 @@ public class ModuleManager {
 		add(new CustomSky());
 		add(new com.zerovisual.module.impl.visuals.Seasons());
 
-		// Cosmetics
 		add(new Cape());
 		add(new EmoteMenu());
 		add(new HitParticles());
@@ -125,7 +155,6 @@ public class ModuleManager {
 		add(new SmoothSwap());
 		add(new ItemZoom());
 
-		// HUD
 		add(new HudStyle());
 		add(new Watermark());
 		add(new ModuleList());
@@ -147,8 +176,12 @@ public class ModuleManager {
 		add(new LowHealth());
 		add(new com.zerovisual.module.impl.hud.NowPlaying());
 		add(new com.zerovisual.module.impl.hud.FightHelper());
+		add(new com.zerovisual.module.impl.minigames.TNTTime());
+		for (MiniGameHud.Feature feature : MiniGameHud.Feature.values()) {
+			if (feature == MiniGameHud.Feature.OpenedChests) add(new com.zerovisual.module.impl.minigames.LootCompare());
+			add(new MiniGameHud(feature));
+		}
 
-		// Utilities
 		add(new ClickGui());
 		add(new MainMenu());
 		add(new AutoSprint());
@@ -167,10 +200,17 @@ public class ModuleManager {
 
 	private void add(Module module) {
 		modules.add(module);
+		module.attach(this);
+
+		for (Class<?> type = module.getClass(); type != Object.class; type = type.getSuperclass()) {
+			byType.putIfAbsent(type, module);
+		}
+		revision++;
+		dirty = true;
 	}
 
 	public List<Module> getModules() {
-		return Collections.unmodifiableList(modules);
+		return view;
 	}
 
 	public List<Module> getByCategory(Category category) {
@@ -178,14 +218,15 @@ public class ModuleManager {
 	}
 
 	public <T extends Module> T get(Class<T> type) {
-		for (Module module : modules) {
-			if (type.isInstance(module)) return type.cast(module);
-		}
+		Module match = byType.get(type);
+		if (match != null) return type.cast(match);
 		throw new IllegalArgumentException("Module not registered: " + type.getSimpleName());
 	}
 
 	public void onTick() {
-		for (Module module : modules) {
+		com.zerovisual.util.TargetTracker.tick();
+		refreshActive();
+		for (Module module : active) {
 			if (module.isEnabled()) module.onTick();
 		}
 	}
@@ -198,8 +239,9 @@ public class ModuleManager {
 	}
 
 	public void renderHud(GuiGraphics ctx, float tickDelta) {
-		for (Module module : modules) {
-			if (module instanceof HudModule hud && hud.isEnabled()) hud.render(ctx, tickDelta);
+		refreshActive();
+		for (HudModule hud : visible) {
+			if (hud.isEnabled()) hud.render(ctx, tickDelta);
 		}
 	}
 }

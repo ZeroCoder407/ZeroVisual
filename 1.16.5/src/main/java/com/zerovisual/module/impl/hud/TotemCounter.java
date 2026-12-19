@@ -10,12 +10,11 @@ import net.minecraft.entity.player.PlayerInventory;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
 
-/** Number of Totems of Undying in the inventory (including the offhand). */
 public class TotemCounter extends HudModule {
 	private static final ItemStack ICON = new ItemStack(Items.TOTEM_OF_UNDYING);
 
 	public final BooleanSetting showZero = add(new BooleanSetting("Show when zero", true));
-	public final NumberSetting background = add(new NumberSetting("Background", 0.88, 0, 1, 0.05));
+	public final NumberSetting background = add(new NumberSetting("Background", 0.88, 0, 1, 0.01));
 	public final NumberSetting scale = add(new NumberSetting("Scale", 1, 0.5, 2, 0.1));
 
 	public TotemCounter() {
@@ -29,7 +28,7 @@ public class TotemCounter extends HudModule {
 
 	@Override
 	protected float[] defaultPosition(float screenW, float screenH, float w, float h) {
-		// left of the hotbar
+
 		return new float[]{screenW / 2f - 91 - 6 - w - 24, screenH - h - 2};
 	}
 

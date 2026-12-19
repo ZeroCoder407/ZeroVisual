@@ -4,7 +4,6 @@ import com.zerovisual.fx.Quads;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 
-/** Shaded solid boxes for the effects; every face is emitted with both windings so no culling can hide it. */
 public final class BoxKit {
 	private static final Vector3f LIGHT = new Vector3f(0.35f, 0.9f, 0.45f).normalize();
 

@@ -13,7 +13,6 @@ import org.joml.Matrix4f;
 import java.util.ArrayDeque;
 import java.util.Deque;
 
-/** A glowing ribbon following your player, fading out along its length. */
 public class Trails extends Module {
 	public final NumberSetting length = add(new NumberSetting("Length", 1.2, 0.3, 3, 0.1));
 	public final NumberSetting height = add(new NumberSetting("Height", 0.5, 0.1, 1.5, 0.05));
@@ -35,7 +34,6 @@ public class Trails extends Module {
 		float tickDelta = context.tickDelta();
 		Vec3d pos = lerped(mc.player, tickDelta);
 
-		// sample at most every 15 ms and only when moving
 		Point last = points.peekLast();
 		if (last == null || (now - last.time > 15 && last.pos.squaredDistanceTo(pos) > 0.0004)) {
 			points.addLast(new Point(pos, now));
@@ -70,7 +68,7 @@ public class Trails extends Module {
 					float x1 = (float) (p.pos.x - cam.x), y1 = (float) (p.pos.y - cam.y), z1 = (float) (p.pos.z - cam.z);
 					int plow = ColorUtil.withAlpha(ColorUtil.lerp(light, accent, (now - prev.time) / (float) life), prevAlpha * 0.3f);
 					int phigh = ColorUtil.withAlpha(ColorUtil.lerp(light, accent, (now - prev.time) / (float) life), prevAlpha);
-					// two triangles of the ribbon segment
+
 					q.vertex(id, x0, y0 + base, z0, plow);
 					q.vertex(id, x0, y0 + base + h, z0, phigh);
 					q.vertex(id, x1, y1 + base + h, z1, high);

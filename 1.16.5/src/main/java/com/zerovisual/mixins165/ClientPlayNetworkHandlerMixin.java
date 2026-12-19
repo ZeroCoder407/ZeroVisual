@@ -13,15 +13,13 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** After the packet was moved to the main thread: shield breaks for ShieldColor. */
 @Mixin(ClientPlayNetworkHandler.class)
 public class ClientPlayNetworkHandlerMixin {
-	/** Entity status codes in 1.16.5. */
+
 	private static final int BREAK_SHIELD = 30, USE_TOTEM = 35;
 
 	@Shadow
 	private ClientWorld world;
-
 
 	@Inject(method = "onEntityStatus", at = @At("TAIL"))
 	private void zerovisual$shieldBreak(EntityStatusS2CPacket packet, CallbackInfo ci) {

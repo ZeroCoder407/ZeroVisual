@@ -21,31 +21,23 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-/**
- * Bendable limbs of one player or armor model. The arms, legs and body are cut in two at the middle, keeping their
- * skin mapping: the upper half stays in the vanilla part, the lower half becomes a child with its hinge at the cut.
- * With no rotation it looks exactly like the vanilla model, so sleeves, pants, the jacket and armor just work.
- * While a joint bends, a band of faces rebuilt every frame closes the gap around it, so a limb stays one piece.
- */
 public final class EmoteRig {
 	private static final String LOWER = "zerovisual_lower", JOINT = "zerovisual_joint";
-	/** Half a texture row: the skin row just under the cut stretches over the bend. */
+
 	private static final float ROW = 0.5f / 64;
 	private static final float ARM_CUT = 4, LEG_CUT = 6, BODY_CUT = 6;
-	/** Where the parts hang in the vanilla pose. */
+
 	private static final float WAIST_Y = 6, HIP_Y = 12;
 
 	private final ModelPart root, head, body, rightArm, leftArm, rightLeg, leftLeg;
 	private final ModelPart bodyLow, rightArmLow, leftArmLow, rightLegLow, leftLegLow;
-	/** Sleeves and pants: the lower half follows the visibility the game sets on the upper one. */
+
 	private final List<ModelPart[]> mirrored = new ArrayList<>();
 	private final List<Joint> joints = new ArrayList<>();
 
-	/** One side of a cut limb: three points along the cut, around the hinge, and the faces between them. */
 	private record Face(float[] x, float[] z, float[] u, float v, Vector3fc normal, ModelPart.Polygon[] quads, Vector3f[] normals) {
 	}
 
-	/** The band of one cut. {@code source} is the part that really turns: sleeves follow the arm. */
 	private static final class Joint {
 		final ModelPart band;
 		final float cut;
@@ -78,7 +70,6 @@ public final class EmoteRig {
 		leftLegLow = split(leftLeg, LEG_CUT);
 	}
 
-	/** Moves everything from below {@code cut} into a new child part hinged there; returns that child. */
 	private ModelPart split(ModelPart part, float cut) {
 		ModelPartAccessor access = (ModelPartAccessor) (Object) part;
 		List<ModelPart.Cube> upper = new ArrayList<>(), lower = new ArrayList<>();
@@ -106,7 +97,7 @@ public final class EmoteRig {
 					low.add(shifted(clip(polygon, cut, false), cut));
 				}
 			}
-			// caps close the hole at the joint when the limb bends
+
 			if (bottom != null) up.add(flat(bottom, cut, 0));
 			if (top != null) low.add(flat(top, cut, cut));
 			upper.add(cube(up));
@@ -114,12 +105,12 @@ public final class EmoteRig {
 		}
 		Map<String, ModelPart> lowerChildren = new HashMap<>();
 		for (Map.Entry<String, ModelPart> child : access.zerovisual$getChildren().entrySet()) {
-			// the cape hangs from the chest in one piece, only the clothes on the body are cut
+
 			if (child.getKey().equals("cape")) continue;
 			ModelPartAccessor c = (ModelPartAccessor) (Object) child.getValue();
 			if (c.zerovisual$getCubes().isEmpty()) continue;
 			ModelPart low = split(child.getValue(), cut);
-			// the child of a split part hangs on the lower part of its parent instead
+
 			Map<String, ModelPart> kept = new HashMap<>();
 			if (c.zerovisual$getChildren().containsKey(JOINT)) kept.put(JOINT, c.zerovisual$getChildren().get(JOINT));
 			c.zerovisual$setChildren(kept);
@@ -159,10 +150,6 @@ public final class EmoteRig {
 		return cube;
 	}
 
-	/**
-	 * A cube drawn from its faces as they are now. Sodium draws a cube from a copy it makes when the cube is created,
-	 * which would ignore the faces put in here: the cut limbs and the bands came out invisible.
-	 */
 	private static final class Cube extends ModelPart.Cube {
 		Cube(Set<Direction> faces) {
 			super(0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0, false, 64, 64, faces);
@@ -192,7 +179,6 @@ public final class EmoteRig {
 		return new ModelPart.Polygon(out, polygon.normal());
 	}
 
-	/** The band under the clipped part of a side face: {@code clipped} is that part, its two points on the cut give the edge. */
 	private static Face face(ModelPart.Polygon clipped, Vector3fc normal, float cut) {
 		List<ModelPart.Vertex> edge = new ArrayList<>();
 		for (ModelPart.Vertex a : clipped.vertices()) if (a.y() == cut) edge.add(a);
@@ -210,7 +196,6 @@ public final class EmoteRig {
 		return new Face(x, z, u, a.v() + ROW, normal, quads, normals);
 	}
 
-	/** Rebuilds the bands: two steps around each hinge, so the outside of a bend comes out round. */
 	private void closeJoints() {
 		for (Joint joint : joints) {
 			ModelPart low = joint.source;
@@ -242,7 +227,6 @@ public final class EmoteRig {
 		return new ModelPart.Vertex(v.x, v.y + cut, v.z, face.u[i], face.v);
 	}
 
-	/** A copy of a flat face moved to height {@code y}, then shifted by {@code dy}. */
 	private static ModelPart.Polygon flat(ModelPart.Polygon polygon, float y, float dy) {
 		ModelPart.Vertex[] out = new ModelPart.Vertex[polygon.vertices().length];
 		for (int i = 0; i < out.length; i++) {
@@ -252,7 +236,6 @@ public final class EmoteRig {
 		return new ModelPart.Polygon(out, polygon.normal());
 	}
 
-	/** The part of a side face above (or below) the cut, with the texture coordinates carried along. */
 	private static ModelPart.Polygon clip(ModelPart.Polygon polygon, float cut, boolean above) {
 		ModelPart.Vertex[] in = polygon.vertices();
 		List<ModelPart.Vertex> out = new ArrayList<>();
@@ -269,7 +252,6 @@ public final class EmoteRig {
 		return new ModelPart.Polygon(out.toArray(new ModelPart.Vertex[0]), polygon.normal());
 	}
 
-	/** Every frame: the lower halves back to rest, and the visibility of the sleeves copied over. */
 	public void rest() {
 		rest(bodyLow);
 		rest(rightArmLow);
@@ -284,7 +266,6 @@ public final class EmoteRig {
 		part.xRot = part.yRot = part.zRot = 0;
 	}
 
-	/** Puts the model into the pose; {@code weight} fades between what the game set and the pose. */
 	public void apply(EmotePose p, float w) {
 		hip.identity().rotateZYX(p.hipRz * w, p.hipRy * w, p.hipRx * w);
 		hip.transform(v.set(0, HIP_Y, 0));
@@ -296,7 +277,6 @@ public final class EmoteRig {
 		root.yRot = euler.y;
 		root.zRot = euler.z;
 
-		// the body part is the chest, hanging from the waist; its lower half stays with the hips
 		waist.identity().rotateZYX(p.waistRz * w, p.waistRy * w, p.waistRx * w);
 		waist.transform(v.set(0, WAIST_Y, 0));
 		body.x = -v.x;
@@ -334,7 +314,6 @@ public final class EmoteRig {
 		closeJoints();
 	}
 
-	/** The head and the arms ride on the chest: their joint moves and turns with the waist. */
 	private void onChest(ModelPart part, float x, float y, float rx, float ry, float rz, float w) {
 		waist.transform(v.set(x, y - WAIST_Y, 0));
 		part.x = Mth.lerp(w, part.x, v.x);
@@ -346,7 +325,6 @@ public final class EmoteRig {
 		part.zRot = Mth.lerp(w, part.zRot, euler.z);
 	}
 
-	/** After the game moved the pose stack to the arm: on to the forearm, so held items stay in the hand. */
 	public void toHand(HumanoidArm arm, PoseStack poseStack) {
 		ModelPart low = arm == HumanoidArm.RIGHT ? rightArmLow : leftArmLow;
 		low.translateAndRotate(poseStack);

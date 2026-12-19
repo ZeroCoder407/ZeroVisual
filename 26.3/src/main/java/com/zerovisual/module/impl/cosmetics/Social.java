@@ -5,10 +5,6 @@ import com.zerovisual.module.Category;
 import com.zerovisual.module.Module;
 import com.zerovisual.setting.BooleanSetting;
 
-/**
- * The social part of the cosmetics: shares the own halo, wings and hat with the other ZeroVisual players in the
- * relay room and shows theirs. A separate switch, so the cosmetics can be worn privately.
- */
 public class Social extends Module {
 	public final BooleanSetting share = add(new BooleanSetting("Share my cosmetics", true));
 	public final BooleanSetting others = add(new BooleanSetting("Show others' cosmetics", true));

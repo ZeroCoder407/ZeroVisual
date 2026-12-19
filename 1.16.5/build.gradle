@@ -26,7 +26,6 @@ dependencies {
 		exclude group: "net.fabricmc", module: "fabric-loader"
 	}
 
-	// JOML is not part of 1.16.5: the effects use it for their matrices
 	implementation "org.joml:joml:1.10.5"
 	include "org.joml:joml:1.10.5"
 
@@ -65,8 +64,6 @@ jar {
 	}
 }
 
-// Sign the remapped release jar with the same Ed25519 key and digest as the other versions.
-// The key is read by Gradle from ~/.gradle/gradle.properties (zvSigningKey) or ZV_SIGNING_KEY.
 tasks.register("signModJar") {
 	group = "zerovisual"
 	description = "Signs the mod jar with the ZeroVisual release key"
@@ -108,3 +105,18 @@ tasks.register("signModJar") {
 	}
 }
 remapJar.finalizedBy signModJar
+
+sourceSets.main.java.srcDir('../tools/music-installer/java')
+processResources {
+    from('../tools/playlist-bridge') {
+        include 'manifest.json', 'popup.js', 'popup.html', 'worker.js'
+        into 'assets/zerovisual/playlist-bridge'
+    }
+    from('../tools/music-installer/install.html') {
+        into 'assets/zerovisual/playlist-bridge'
+    }
+}
+
+sourceSets.main.java.srcDir('../tools/lidar/java')
+
+sourceSets.main.java.srcDir('../tools/preview/java')

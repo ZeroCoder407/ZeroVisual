@@ -16,7 +16,7 @@ import numpy as np
 from mediapipe.tasks import python as tasks
 from mediapipe.tasks.python import vision
 
-# Landmarks that must be visible for a frame to be trusted: shoulders, hips, elbows, wrists, knees, ankles.
+
 CORE = [11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28]
 
 
@@ -27,7 +27,7 @@ def main():
         base_options=tasks.BaseOptions(model_asset_path=model),
         running_mode=vision.RunningMode.VIDEO,
         num_poses=poses,
-        # stricter than before: the old thresholds accepted blurred and half-occluded frames
+
         min_pose_detection_confidence=0.6,
         min_pose_presence_confidence=0.6,
         min_tracking_confidence=0.6,
@@ -46,7 +46,7 @@ def main():
             if result.pose_world_landmarks and result.pose_landmarks:
                 picked = 0
                 if poses > 1:
-                    # a trio: follow the dancer in the middle of the frame; never hop to a side dancer
+
                     hx = [(lm[23].x + lm[24].x) / 2 for lm in result.pose_landmarks]
                     near = int(np.argmin([abs(x - 0.5) for x in hx]))
                     if abs(hx[near] - 0.5) > 0.16:

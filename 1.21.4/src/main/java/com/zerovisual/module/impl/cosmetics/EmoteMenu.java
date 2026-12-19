@@ -16,10 +16,6 @@ import net.minecraft.client.option.Perspective;
 import net.minecraft.client.util.InputUtil;
 import org.lwjgl.glfw.GLFW;
 
-/**
- * The emote wheel: hold the key, point at an emote, let go. Moving, jumping, attacking or using an item ends it.
- * Other players with ZeroVisual see the emote through {@link EmoteSync}.
- */
 public class EmoteMenu extends Module {
 	private static KeyBinding emoteKey;
 
@@ -29,7 +25,6 @@ public class EmoteMenu extends Module {
 
 	private static final int INVITE_RANGE = 24;
 
-	/** The camera to go back to after an emote, null when the emote did not change it. */
 	private Perspective savedCamera;
 	private boolean wasPlaying;
 	private final java.util.Set<java.util.UUID> invited = new java.util.HashSet<>();
@@ -49,14 +44,12 @@ public class EmoteMenu extends Module {
 		return bound.getCategory() == InputUtil.Type.KEYSYM && InputUtil.isKeyPressed(mc.getWindow().getHandle(), bound.getCode());
 	}
 
-	/** From the wheel. */
 	public void play(Emote emote) {
 		if (mc.player == null) return;
 		EmoteManager.play(mc.player.getUuid(), emote);
 		if (sync.get()) EmoteSync.sendPlay(emote.id());
 	}
 
-	/** Stops the own emote, for this client and everybody else. */
 	public void stop() {
 		if (mc.player == null) return;
 		EmoteManager.stop(mc.player.getUuid());
@@ -95,7 +88,7 @@ public class EmoteMenu extends Module {
 			mc.options.setPerspective(Perspective.THIRD_PERSON_BACK);
 		}
 		if (!playing && wasPlaying) {
-			// the player is free again: a finished emote tells the others too
+
 			if (sync.get()) EmoteSync.sendStop();
 			if (savedCamera != null) mc.options.setPerspective(savedCamera);
 			savedCamera = null;
@@ -104,7 +97,6 @@ public class EmoteMenu extends Module {
 		inviteToGroups();
 	}
 
-	/** A card when somebody close by starts a group dance: choosing it in the wheel joins them. */
 	private void inviteToGroups() {
 		Emote mine = EmoteManager.current(mc.player.getUuid());
 		for (var player : mc.world.getPlayers()) {
@@ -124,11 +116,10 @@ public class EmoteMenu extends Module {
 			|| o.attackKey.isPressed() || o.useKey.isPressed();
 	}
 
-	/** What identifies this game for everybody in it: the Play With Friends room, or the server address. */
 	public static String place() {
 		String room = PwfManager.room();
 		if (room != null) return "pwf:" + room;
-		// tests of emotes and music together in a singleplayer world
+
 		String dev = System.getProperty("zerovisual.devRoom");
 		if (dev != null) return "dev:" + dev;
 		ServerInfo server = mc.getCurrentServerEntry();

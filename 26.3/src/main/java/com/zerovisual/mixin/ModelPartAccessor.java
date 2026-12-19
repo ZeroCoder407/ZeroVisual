@@ -8,7 +8,6 @@ import org.spongepowered.asm.mixin.gen.Accessor;
 import java.util.List;
 import java.util.Map;
 
-/** EmoteRig cuts the limbs of the player model in two. */
 @Mixin(ModelPart.class)
 public interface ModelPartAccessor {
 	@Accessor("cubes")

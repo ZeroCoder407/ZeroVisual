@@ -21,7 +21,6 @@ public class ClientPlayNetworkHandlerMixin {
 	@Shadow
 	private ClientWorld world;
 
-	/** .friends add/remove/list is handled locally and never reaches the server. */
 	@Inject(method = "sendChatMessage", at = @At("HEAD"), cancellable = true)
 	private void zerovisual$friendsCommand(String message, CallbackInfo ci) {
 		String answer = FriendManager.command(message);
@@ -34,7 +33,6 @@ public class ClientPlayNetworkHandlerMixin {
 		}
 	}
 
-	/** After the packet was moved to the main thread: count totem pops for TotemPop, shield breaks for ShieldColor. */
 	@Inject(method = "onEntityStatus", at = @At(value = "INVOKE", target = "Lnet/minecraft/network/NetworkThreadUtils;forceMainThread(Lnet/minecraft/network/packet/Packet;Lnet/minecraft/network/listener/PacketListener;Lnet/minecraft/util/thread/ThreadExecutor;)V", shift = At.Shift.AFTER))
 	private void zerovisual$totemPop(EntityStatusS2CPacket packet, CallbackInfo ci) {
 		if (world == null) return;

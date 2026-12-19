@@ -29,10 +29,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
-/**
- * Styled player name tags with health, ping and the held item and armor. Only where the game would show a tag:
- * the vanilla tag is caught (RenderLivingEvent.Specials) and drawn here after the world instead, so no ESP.
- */
 public class Nametags extends Module implements ZeroVisualClient.WorldEffect {
 	public final NumberSetting scale = add(new NumberSetting("Scale", 1, 0.5, 2, 0.1));
 	public final BooleanSetting health = add(new BooleanSetting("Health", true));
@@ -47,14 +43,13 @@ public class Nametags extends Module implements ZeroVisualClient.WorldEffect {
 		super("Nametags", "Styled player name tags with health, ping and armor", Category.VISUALS);
 	}
 
-	/** Vanilla only gets here when the name tag should be visible; the tag is drawn later in its own style. */
 	@SubscribeEvent
 	public void onVanillaTag(RenderLivingEvent.Specials.Pre<?> event) {
 		if (!isEnabled() || !(event.entity instanceof EntityPlayer)) return;
-		// Mini me of Pet has no tag at all
+
 		if (event.entity == com.zerovisual.module.impl.cosmetics.Pet.posedState) return;
 		Entity e = event.entity;
-		// event.x/y/z are relative to the render position of the camera
+
 		Vec3d pos = new Vec3d(event.x, event.y, event.z).add(mc.getRenderManager().viewerPosX, mc.getRenderManager().viewerPosY, mc.getRenderManager().viewerPosZ);
 		pending.add(new Tag(e.getEntityId(), pos.add(0, e.height + 0.5, 0), e.getDisplayName().getFormattedText(), e.isSneaking()));
 		event.setCanceled(true);
@@ -74,11 +69,11 @@ public class Nametags extends Module implements ZeroVisualClient.WorldEffect {
 		if (pending.isEmpty()) return;
 
 		final Vec3d cam = context.camera().getPos();
-		// farthest first so close tags are drawn on top
+
 		pending.sort((a, b) -> Double.compare(b.pos.squaredDistanceTo(cam), a.pos.squaredDistanceTo(cam)));
 
 		WorldRender.begin();
-		// sneaking players keep the vanilla rule: no tag through walls
+
 		for (Tag tag : pending) if (tag.sneaking) draw(tag, cam, context);
 		GlStateManager.disableDepth();
 		for (Tag tag : pending) if (!tag.sneaking) draw(tag, cam, context);
@@ -111,7 +106,7 @@ public class Nametags extends Module implements ZeroVisualClient.WorldEffect {
 		}
 
 		boolean friend = player != null && Friends.showsBadge() && FriendManager.isFriend(player.getGameProfile().getName());
-		
+
 		String hpText = hp != null ? hp + " ❤" : null;
 		float gap = 5;
 		float w = font.getStringWidth(name);
@@ -139,7 +134,6 @@ public class Nametags extends Module implements ZeroVisualClient.WorldEffect {
 		if (items.get() && player != null) drawItems(player, m);
 	}
 
-	/** The held item and the armor above the tag, as small 3D items. */
 	private void drawItems(EntityPlayer player, Matrix4f m) {
 		List<ItemStack> stacks = new ArrayList<ItemStack>();
 		if (player.getHeldItem() != null) stacks.add(player.getHeldItem());

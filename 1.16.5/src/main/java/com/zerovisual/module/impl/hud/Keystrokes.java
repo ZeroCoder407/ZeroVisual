@@ -12,7 +12,6 @@ import com.zerovisual.render.DrawContext;
 import org.lwjgl.glfw.GLFW;
 import net.minecraft.client.option.KeyBinding;
 
-/** WASD, mouse buttons with CPS and the jump key, lit while pressed. */
 public class Keystrokes extends HudModule {
 	private static final float KEY = 22;
 	private static final float GAP = 2;
@@ -76,7 +75,7 @@ public class Keystrokes extends HudModule {
 		int textColor = ColorUtil.lerp(Theme.TEXT_MUTED, 0xFFFFFFFF, p);
 
 		if (label == null) {
-			// letters by key code, so a non-latin keyboard layout still shows W A S D
+
 			int code = KeyBindingHelper.getBoundKeyOf(binding).getCode();
 			String name = code >= GLFW.GLFW_KEY_A && code <= GLFW.GLFW_KEY_Z
 				? String.valueOf((char) code)

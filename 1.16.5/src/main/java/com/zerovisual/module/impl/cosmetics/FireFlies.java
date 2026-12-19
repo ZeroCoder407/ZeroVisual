@@ -14,7 +14,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
 
-/** Glowing fireflies drifting and twinkling around you. */
 public class FireFlies extends Module {
 	public final NumberSetting count = add(new NumberSetting("Count", 30, 5, 100, 1));
 	public final NumberSetting radius = add(new NumberSetting("Radius", 6, 2, 16, 0.5));
@@ -46,7 +45,7 @@ public class FireFlies extends Module {
 		while (flies.size() > count.getInt()) flies.remove(flies.size() - 1);
 
 		for (Fly fly : flies) {
-			// steer towards a slowly changing wander target
+
 			if (fly.target == null || fly.pos.squaredDistanceTo(fly.target) < 0.2 || random.nextFloat() < dt * 0.3f) {
 				fly.target = randomAround(center, r);
 			}

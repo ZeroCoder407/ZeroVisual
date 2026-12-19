@@ -3,10 +3,6 @@ package com.zerovisual.util;
 import net.minecraft.entity.Entity;
 import net.minecraft.util.Vec3;
 
-/**
- * An immutable vector with the method names of the newer versions' Vec3d, so the effect code is shared.
- * 1.8.9's own Vec3 has other names (xCoord, addVector) and is converted with {@link #of(Vec3)}.
- */
 public final class Vec3d {
 	public static final Vec3d ZERO = new Vec3d(0, 0, 0);
 
@@ -22,12 +18,10 @@ public final class Vec3d {
 		return new Vec3d(v.xCoord, v.yCoord, v.zCoord);
 	}
 
-	/** Where the entity is now. */
 	public static Vec3d pos(Entity e) {
 		return new Vec3d(e.posX, e.posY, e.posZ);
 	}
 
-	/** Between the last tick and now, as the entity is drawn. */
 	public static Vec3d lerpedPos(Entity e, float partialTicks) {
 		return new Vec3d(e.lastTickPosX + (e.posX - e.lastTickPosX) * partialTicks,
 			e.lastTickPosY + (e.posY - e.lastTickPosY) * partialTicks,
@@ -38,7 +32,6 @@ public final class Vec3d {
 		return new Vec3d(e.motionX, e.motionY, e.motionZ);
 	}
 
-	/** The look direction for a pitch and yaw in degrees, as Entity#getVectorForRotation. */
 	public static Vec3d fromPolar(float pitch, float yaw) {
 		double y = Math.toRadians(-yaw) - Math.PI, p = Math.toRadians(-pitch);
 		double cos = -Math.cos(p);

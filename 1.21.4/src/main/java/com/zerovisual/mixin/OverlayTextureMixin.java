@@ -16,10 +16,6 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/**
- * Re-uploads the overlay texture when a color changes: the hurt rows (2..7, vanilla reads row 3) for HitColor and
- * rows 0 and 1, which vanilla never reads, for the ShieldColor ready and broken tints.
- */
 @Mixin(OverlayTexture.class)
 public class OverlayTextureMixin {
 	@Shadow

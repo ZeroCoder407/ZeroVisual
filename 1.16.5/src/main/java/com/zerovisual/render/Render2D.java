@@ -21,14 +21,77 @@ import org.lwjgl.opengl.GL11;
 
 import java.nio.FloatBuffer;
 
-/**
- * Anti-aliased-by-fade rounded shapes for 1.16.5, drawn with the vanilla Tessellator, plus float-positioned text.
- * The method names match the newer versions' Render2D, so the HUD code is the same.
- */
 public final class Render2D {
 	private static final float SECTOR_EDGE = 0.6f;
 	private static final int CORNER_STEPS = 16;
 	private static float alpha = 1f;
+
+	private static int glassTexture, glassWidth, glassHeight;
+
+	public static void captureGlass(boolean active, int w, int h) {
+		if (!active || w < 1 || h < 1) {
+			if (glassTexture != 0) GL11.glDeleteTextures(glassTexture);
+			glassTexture = 0;
+			return;
+		}
+		int old = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+		try {
+			if (glassTexture == 0 || w != glassWidth || h != glassHeight) {
+				if (glassTexture == 0) glassTexture = GL11.glGenTextures();
+				GL11.glBindTexture(GL11.GL_TEXTURE_2D, glassTexture);
+				GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_LINEAR);
+				GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_LINEAR);
+				GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_S, org.lwjgl.opengl.GL12.GL_CLAMP_TO_EDGE);
+				GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, org.lwjgl.opengl.GL12.GL_CLAMP_TO_EDGE);
+				GL11.glCopyTexImage2D(GL11.GL_TEXTURE_2D,0,GL11.GL_RGBA8,0,0,w,h,0);
+				glassWidth=w;
+				glassHeight=h;
+			} else {
+				GL11.glBindTexture(GL11.GL_TEXTURE_2D,glassTexture);
+				GL11.glCopyTexSubImage2D(GL11.GL_TEXTURE_2D,0,0,0,0,0,w,h);
+			}
+		} finally {
+			GL11.glBindTexture(GL11.GL_TEXTURE_2D,old);
+		}
+	}
+
+	private static final GlassShader GLASS = new GlassShader("glass");
+
+	public static boolean glass(DrawContext ctx,float x,float y,float w,float h,float r,float strength,int top,int bottom) {
+		if (glassTexture==0 || !GLASS.bind()) return false;
+		int old = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+		begin();
+		try {
+			GL11.glBindTexture(GL11.GL_TEXTURE_2D,glassTexture);
+			GLASS.setInt("Sampler0",GL11.glGetInteger(org.lwjgl.opengl.GL13.GL_ACTIVE_TEXTURE)-org.lwjgl.opengl.GL13.GL_TEXTURE0);
+			GLASS.set("Screen",glassWidth,glassHeight);
+			GLASS.set("Size",w/2,h/2);
+			GLASS.set("Radius",r);
+			GLASS.set("Power",strength);
+			Matrix4f m = toMatrix(ctx.getMatrices().peek().getModel());
+			float x0=m.m00()*(x-1)+m.m30(),x1=m.m00()*(x+w+1)+m.m30();
+			float y0=m.m11()*(y-1)+m.m31(),y1=m.m11()*(y+h+1)+m.m31();
+			float a=w/2+1,b=h/2+1;
+			GL11.glBegin(GL11.GL_QUADS);
+			glassCorner(x0,y0,-a,-b,applyAlpha(top));
+			glassCorner(x0,y1,-a,b,applyAlpha(bottom));
+			glassCorner(x1,y1,a,b,applyAlpha(bottom));
+			glassCorner(x1,y0,a,-b,applyAlpha(top));
+			GL11.glEnd();
+			return true;
+		} finally {
+			GL11.glColor4f(1,1,1,1);
+			GL11.glBindTexture(GL11.GL_TEXTURE_2D,old);
+			GLASS.unbind();
+			end();
+		}
+	}
+
+	private static void glassCorner(float x,float y,float u,float v,int argb) {
+		GL11.glColor4ub((byte)(argb>>16),(byte)(argb>>8),(byte)argb,(byte)(argb>>24));
+		GL11.glTexCoord2f(u,v);
+		GL11.glVertex2f(x,y);
+	}
 
 	private Render2D() {
 	}
@@ -66,12 +129,10 @@ public final class Render2D {
 		rect(ctx, cx - r, cy - r, r * 2, r * 2, r, color);
 	}
 
-	/** A soft elliptical glow: opaque centre fading to transparent at the edge. */
 	public static void glow(DrawContext ctx, float cx, float cy, float rx, float ry, int color) {
 		glow(toMatrix(ctx.getMatrices().peek().getModel()), cx, cy, rx, ry, color);
 	}
 
-	/** Radial glow on an arbitrary plane, including sky billboards. */
 	public static void glow(Matrix4f m, float cx, float cy, float rx, float ry, int color) {
 		if (rx <= 0 || ry <= 0 || alpha <= 0) return;
 		m = WorldRender.view(m);
@@ -129,14 +190,12 @@ public final class Render2D {
 		shape(m, x, y, w, h, radius, thickness, softness, topLeft, topRight, bottomRight, bottomLeft);
 	}
 
-	/** A rounded shape in the plane of a matrix (also used in world space). */
 	public static void shape(Matrix4f m, float x, float y, float w, float h, float radius, float thickness, float softness,
 							 int topLeft, int topRight, int bottomRight, int bottomLeft) {
 		shapeRaw(WorldRender.view(m), x, y, w, h, radius, thickness, softness,
 			topLeft, topRight, bottomRight, bottomLeft);
 	}
 
-	/** Use when the caller's matrix already includes the camera transform. */
 	public static void shapeRaw(Matrix4f m, float x, float y, float w, float h, float radius, float thickness, float softness,
 							 int topLeft, int topRight, int bottomRight, int bottomLeft) {
 		if (w <= 0 || h <= 0) return;
@@ -270,7 +329,6 @@ public final class Render2D {
 		return (a << 24) | (argb & 0x00FFFFFF);
 	}
 
-	/** The game's GUI matrix is a row-major 4x4 of its own class; JOML needs column-major values. */
 	public static Matrix4f toMatrix(net.minecraft.util.math.Matrix4f mc) {
 		FloatBuffer buffer = BufferUtils.createFloatBuffer(16);
 		mc.writeRowFirst(buffer);
@@ -280,8 +338,6 @@ public final class Render2D {
 		buffer.get(a);
 		return new Matrix4f(a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7], a[8], a[9], a[10], a[11], a[12], a[13], a[14], a[15]);
 	}
-
-	// ---- Text ----
 
 	public static TextRenderer font() {
 		return MinecraftClient.getInstance().textRenderer;
@@ -310,7 +366,7 @@ public final class Render2D {
 	public static void text(DrawContext ctx, String text, float x, float y, int color, boolean shadow) {
 		int c = applyAlpha(color);
 		if (((c >>> 24) & 0xFF) < 5) return;
-		// Align legacy TTF glyphs with the text origin expected by the HUD and GUI layouts.
+
 		float baselineOffset = currentFont() == null ? 0f : 2.5f;
 		ctx.drawText(font(), styled(text), x, y + baselineOffset, c, shadow);
 	}

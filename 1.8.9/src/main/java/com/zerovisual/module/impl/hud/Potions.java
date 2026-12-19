@@ -15,7 +15,6 @@ import net.minecraft.util.ResourceLocation;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Card with active effects and their remaining time. */
 public class Potions extends HudModule {
 	private static final int ICON = 11;
 	private static final String[] ROMAN = {"", " II", " III", " IV", " V", " VI", " VII", " VIII", " IX", " X"};
@@ -34,7 +33,7 @@ public class Potions extends HudModule {
 
 	@Override
 	protected float[] defaultPosition(float screenW, float screenH, float w, float h) {
-		// below InfoHUD when it is shown
+
 		InfoHud info = ZeroVisualClient.get().modules().get(InfoHud.class);
 		return new float[]{6, info.isEnabled() && info.isOnScreen() && !info.hasCustomPosition() ? info.getLastY() + info.getLastH() + 6 : 30};
 	}
@@ -62,7 +61,7 @@ public class Potions extends HudModule {
 		}
 
 		if (rows.isEmpty()) {
-			// placeholder so the card can be positioned in the chat
+
 			if (!isEditing()) return;
 			rows.add(new String[]{Lang.get("zerovisual.hud.potions.empty"), ""});
 			colors.add(Theme.TEXT_DIM);
@@ -97,7 +96,6 @@ public class Potions extends HudModule {
 
 	private static final ResourceLocation INVENTORY = new ResourceLocation("textures/gui/container/inventory.png");
 
-	/** The 18 px effect icons of 1.8.9 are in the inventory texture, eight to a row. */
 	private void icon(DrawContext ctx, Potion effect, float x, float y) {
 		if (!effect.hasStatusIcon()) return;
 		int index = effect.getStatusIconIndex();

@@ -8,7 +8,6 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-/** Play with friends needs the LAN port, also when the world was opened with the vanilla "Open to LAN". */
 @Mixin(IntegratedServer.class)
 public class IntegratedServerMixin {
 	@Inject(method = "shareToLAN", at = @At("RETURN"))
@@ -16,7 +15,7 @@ public class IntegratedServerMixin {
 		try {
 			PwfManager.setLanPort(Integer.parseInt(cir.getReturnValue()));
 		} catch (NumberFormatException ignored) {
-			// opening failed: vanilla returns null
+
 		}
 	}
 }

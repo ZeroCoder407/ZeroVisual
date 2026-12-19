@@ -10,7 +10,6 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Held items follow the forearm of a bent arm. */
 @Mixin(PlayerEntityModel.class)
 public class PlayerEntityModelMixin {
 	@Inject(method = "setArmAngle", at = @At("TAIL"))

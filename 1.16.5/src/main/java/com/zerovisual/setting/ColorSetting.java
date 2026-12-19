@@ -5,7 +5,6 @@ import com.google.gson.JsonPrimitive;
 
 import java.awt.Color;
 
-/** ARGB color, edited in the GUI as hue / saturation / brightness. */
 public class ColorSetting extends Setting<Integer> {
 	public ColorSetting(String name, int defaultArgb) {
 		super(name, defaultArgb);

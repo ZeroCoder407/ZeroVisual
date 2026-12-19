@@ -11,10 +11,6 @@ import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 import java.util.function.Consumer;
 
-/**
- * Dev tooling only (DevScreenshots): a pretend friend inside the host's own game. It answers the invite, waits for
- * the direct link and sends a Minecraft server list ping through it; the reply proves the whole chain works.
- */
 public final class PwfSelfTest {
 	private PwfSelfTest() {
 	}
@@ -40,7 +36,7 @@ public final class PwfSelfTest {
 				log.accept("PWFTEST connected in " + (System.currentTimeMillis() - start) + " ms, pinging the world");
 				String status = ping(port[0]);
 				log.accept("PWFTEST ping reply: " + (status.length() > 160 ? status.substring(0, 160) + "..." : status));
-				// a second friend connection: try to log in and see whether the world checks the license
+
 				PwfSession host2 = PwfManager.newHost(lanPort);
 				log.accept("PWFTEST login: " + loginCheck(host2, protocol(status)));
 			} catch (Exception e) {
@@ -51,7 +47,6 @@ public final class PwfSelfTest {
 		t.start();
 	}
 
-	/** Server list ping (handshake + status request), returns the start of the JSON status. */
 	private static String ping(int port) throws IOException {
 		try (Socket s = new Socket(InetAddress.getLoopbackAddress(), port)) {
 			s.setSoTimeout(10_000);
@@ -69,7 +64,7 @@ public final class PwfSelfTest {
 			packet(out, new byte[]{0x00});
 			DataInputStream in = new DataInputStream(s.getInputStream());
 			readVarInt(in);
-			readVarInt(in); // packet id
+			readVarInt(in);
 			int len = readVarInt(in);
 			byte[] json = new byte[len];
 			in.readFully(json);
@@ -82,7 +77,6 @@ public final class PwfSelfTest {
 		return m.find() ? Integer.parseInt(m.group(1)) : 769;
 	}
 
-	/** Connects through a new invite and sends Login Start: the first answer tells whether the license is checked. */
 	private static String loginCheck(PwfSession host, int protocol) throws Exception {
 		long start = System.currentTimeMillis();
 		while (host.code() == null && System.currentTimeMillis() - start < 10_000) Thread.sleep(50);

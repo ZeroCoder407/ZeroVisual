@@ -3,7 +3,6 @@ package com.zerovisual.gui;
 import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.text.Text;
 
-/** The newer ButtonWidget.builder(...) API of 1.17+ on top of the 1.16.5 constructor. */
 public final class Button16 {
 	private final Text label;
 	private final ButtonWidget.PressAction action;

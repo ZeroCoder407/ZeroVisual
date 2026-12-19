@@ -7,7 +7,6 @@ in vec4 Color;
 uniform mat4 ModelViewMat;
 uniform mat4 ProjMat;
 
-// UV0 holds the fragment position relative to the rectangle center, in GUI units.
 out vec2 localPos;
 out vec4 vertexColor;
 

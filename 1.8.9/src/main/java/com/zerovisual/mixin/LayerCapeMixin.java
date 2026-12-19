@@ -12,7 +12,6 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** During an emote the cape hangs from the chest of the pose, as it does on the newer versions where it is a child of the body. */
 @Mixin(LayerCape.class)
 public class LayerCapeMixin {
 	@Shadow

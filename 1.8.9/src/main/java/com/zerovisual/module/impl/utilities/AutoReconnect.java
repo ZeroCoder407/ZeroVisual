@@ -18,7 +18,6 @@ import net.minecraftforge.fml.common.gameevent.TickEvent;
 
 import java.util.List;
 
-/** "Reconnect" button on the disconnect screen, optionally with an automatic countdown. */
 public class AutoReconnect extends Module {
 	private static final int RECONNECT_ID = 0x7A01, CANCEL_ID = 0x7A02;
 
@@ -35,7 +34,6 @@ public class AutoReconnect extends Module {
 		setEnabled(true);
 	}
 
-	/** Remembers the server while you play on it. */
 	@Override
 	public void onTick() {
 		ServerData info = mc.getCurrentServerData();

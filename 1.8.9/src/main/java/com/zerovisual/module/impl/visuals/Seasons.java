@@ -16,7 +16,6 @@ import org.joml.Quaternionf;
 
 import java.time.LocalDate;
 
-/** Falling leaves, snow, petals or fluff around you. Auto follows the real season. */
 public class Seasons extends Module implements com.zerovisual.ZeroVisualClient.WorldEffect {
 	public final ModeSetting mode = add(new ModeSetting("Mode", "Auto", "Auto", "Autumn", "Winter", "Spring", "Summer"));
 	public final NumberSetting count = add(new NumberSetting("Count", 350, 50, 800, 10));
@@ -57,7 +56,6 @@ public class Seasons extends Module implements com.zerovisual.ZeroVisualClient.W
 		WorldRender.end();
 	}
 
-	/** Day light falls at night: the sky darkening of 1.8.9 goes from 0 (day) to 11. */
 	private static float skyFactor(World world) {
 		return 1 - world.getSkylightSubtracted() / 15f;
 	}
@@ -74,7 +72,6 @@ public class Seasons extends Module implements com.zerovisual.ZeroVisualClient.W
 		return SeasonFx.Kind.AUTUMN;
 	}
 
-	/** The top of the highest solid block of a column, its own shape counted (slabs, snow layers). */
 	private static double ground(World world, int x, int z) {
 		BlockPos top = world.getPrecipitationHeight(new BlockPos(x, 0, z));
 		BlockPos below = top.down();

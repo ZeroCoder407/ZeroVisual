@@ -17,7 +17,6 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.EntityHitResult;
 
-/** Card with the health, distance and armor of the entity you fight or look at. */
 public class TargetHud extends HudModule {
 	private static final EquipmentSlot[] ARMOR = {EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET, EquipmentSlot.MAINHAND};
 	private static final float W = 150;
@@ -42,7 +41,7 @@ public class TargetHud extends HudModule {
 		if (onLook.get() && mc.hitResult instanceof EntityHitResult hit && hit.getEntity() instanceof LivingEntity living) {
 			return living;
 		}
-		// preview on yourself while positioning in the chat
+
 		if (isEditing()) return mc.player;
 		return null;
 	}
@@ -128,7 +127,7 @@ public class TargetHud extends HudModule {
 		Render2D.rect(ctx, x, y, size, size, 6, 0xFF14141B);
 		if (entity instanceof AbstractClientPlayer player) {
 			PlayerFaceRenderer.draw(ctx, player.getSkin(), (int) x + 3, (int) y + 3, (int) size - 6);
-			// red flash while hurt
+
 			if (player.hurtTime > 0) Render2D.rect(ctx, x + 3, y + 3, size - 6, size - 6, 2, ColorUtil.withAlpha(0xFF3040, player.hurtTime / 10f * 0.5f));
 		} else {
 			Render2D.gradientV(ctx, x + 3, y + 3, size - 6, size - 6, 4, Theme.accentLight(), Theme.accent());

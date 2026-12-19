@@ -10,7 +10,7 @@ import org.spongepowered.asm.mixin.injection.At;
 
 @Mixin(LivingEntity.class)
 public class LivingEntityMixin {
-	/** Swing speed of the local player's hand (animation only). */
+
 	@ModifyReturnValue(method = "getHandSwingDuration", at = @At("RETURN"))
 	private int zerovisual$swingSpeed(int duration) {
 		if ((Object) this != MinecraftClient.getInstance().player) return duration;

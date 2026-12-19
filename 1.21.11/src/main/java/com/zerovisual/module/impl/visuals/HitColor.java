@@ -8,9 +8,8 @@ import com.zerovisual.setting.BooleanSetting;
 import com.zerovisual.setting.ColorSetting;
 import com.zerovisual.setting.NumberSetting;
 
-/** Changes the red tint of damaged entities. Applied in OverlayTextureMixin. */
 public class HitColor extends Module {
-	/** Vanilla hurt overlay color (ARGB). */
+
 	public static final int VANILLA = 0xB3FF0000;
 
 	public final BooleanSetting useAccent = add(new BooleanSetting("Accent color", true));
@@ -22,7 +21,6 @@ public class HitColor extends Module {
 		super("HitColor", "Entity hurt tint color", Category.VISUALS);
 	}
 
-	/** Overlay color to upload, or the vanilla one while disabled. */
 	public int getOverlayColor() {
 		if (!isEnabled()) return VANILLA;
 		int base = useAccent.get() ? Theme.accent() : color.get();

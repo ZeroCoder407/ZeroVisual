@@ -14,12 +14,11 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Replaces the vanilla player name tag with the styled one. */
 @Mixin(EntityRenderer.class)
 public class EntityRendererMixin {
 	@Inject(method = "renderLabelIfPresent", at = @At("HEAD"), cancellable = true)
 	private void zerovisual$nametags(Entity entity, Text text, MatrixStack matrices, VertexConsumerProvider consumers, int light, CallbackInfo ci) {
-		// Mini me borrows the owner profile, but is a cosmetic model, not another player.
+
 		if (entity == com.zerovisual.module.impl.cosmetics.Pet.posedEntity) {
 			ci.cancel();
 			return;

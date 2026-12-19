@@ -11,7 +11,6 @@ import com.zerovisual.render.DrawContext;
 import org.lwjgl.input.Keyboard;
 import net.minecraft.client.settings.KeyBinding;
 
-/** WASD, mouse buttons with CPS and the jump key, lit while pressed. */
 public class Keystrokes extends HudModule {
 	private static final float KEY = 22;
 	private static final float GAP = 2;
@@ -75,8 +74,7 @@ public class Keystrokes extends HudModule {
 		int textColor = ColorUtil.lerp(Theme.TEXT_MUTED, 0xFFFFFFFF, p);
 
 		if (label == null) {
-			// letters by key code, so a non-latin keyboard layout still shows W A S D
-			// LWJGL key names do not depend on the keyboard layout, so W A S D stay latin
+
 			int code = binding.getKeyCode();
 			String name = code < 0 ? "M" + (code + 101) : String.valueOf(Keyboard.getKeyName(code)).toUpperCase();
 			if (name.length() > 3) name = name.substring(0, 3);

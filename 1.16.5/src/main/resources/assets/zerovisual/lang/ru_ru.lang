@@ -128,6 +128,15 @@ zerovisual.module.viewmodel.desc=Положение и размер предме
 zerovisual.module.watermark.desc=Логотип клиента, FPS и время
 zerovisual.module.waypoints.desc=Свои точки в мире с расстоянием (по умолчанию J — список)
 zerovisual.module.wings.desc=Крылья за спиной (вид от 3-го лица)
+zerovisual.module.tnttime.desc=BedWars — таймер над каждым зажжённым блоком динамита
+zerovisual.module.heightoverlay.desc=BedWars — сколько блоков осталось до заданного лимита высоты
+zerovisual.module.teamupgrades.desc=BedWars — последнее улучшение команды из сообщений чата
+zerovisual.module.lootcompare.desc=SkyWars — подсветка брони в сундуке с лучшей базовой защитой
+zerovisual.module.openedchests.desc=SkyWars — сколько разных сундуков вы открыли за раунд
+zerovisual.module.refillalert.desc=SkyWars — таймер пополнения с момента открытия первого сундука
+zerovisual.module.combocounter.desc=Дуэли — серия попаданий подряд по одному сопернику
+zerovisual.module.projectilestats.desc=Дуэли — число выпущенных стрел и дальность самого длинного полёта
+zerovisual.module.roundrecap.desc=Дуэли — попадания, лучшая серия и длительность боя
 zerovisual.module.zoom.desc=Приближение камеры, пока зажата клавиша (по умолчанию C), колёсико меняет силу зума
 zerovisual.module.nametags.desc=Красивые ники игроков со здоровьем, пингом и бронёй
 zerovisual.module.motionblur.desc=Размытие изображения при движении камеры
@@ -261,3 +270,69 @@ zerovisual.waypoints.here=Мои координаты
 zerovisual.waypoints.here_done=Координаты подставлены
 zerovisual.waypoints.bad_coords=Введите корректные X, Y и Z
 zerovisual.waypoints.added=Точка добавлена: %s
+
+zerovisual.music.next_track=Далее
+zerovisual.hud.fighthelper.wall_back=Сзади преграда — сместись вбок
+zerovisual.hud.fighthelper.edge_back=Сзади обрыв — не отступай
+zerovisual.hud.fighthelper.closing=Соперник сближается — смени направление
+zerovisual.hud.fighthelper.opening=Дистанция растёт — восстановись
+zerovisual.module.resourcecounter.desc=BedWars — железо, золото, алмазы и изумруды в инвентаре
+zerovisual.module.woolalert.desc=BedWars — предупреждение о малом запасе шерсти
+zerovisual.module.irongoal.desc=BedWars — сколько железа осталось собрать для покупки
+zerovisual.module.trapalert.desc=BedWars — выделяет сообщение о срабатывании ловушки
+zerovisual.bedwars.resources=Жел %s  Зол %s  Алм %s  Изум %s
+zerovisual.bedwars.wool=Мало шерсти: %s
+zerovisual.bedwars.iron=Нужно железа: %s
+zerovisual.bedwars.ready=Железо собрано
+zerovisual.bedwars.trap=Ловушка сработала!
+zerovisual.music.remove_queue=Убрать из очереди
+zerovisual.music.append_queue=Добавить в конец очереди
+zerovisual.hud.fighthelper.outnumbered=Несколько соперников смотрят на тебя — смени позицию
+zerovisual.music.playlist=Плейлист
+zerovisual.music.paste_list=Вставить список
+zerovisual.music.clear_list=Очистить
+zerovisual.music.bad_list=Скопируй список песен, а не ссылку
+zerovisual.music.list_hint=Исполнитель — песня, по одной на строку
+zerovisual.music.list_copy=Нажми на трек, чтобы скопировать
+zerovisual.music.list_copied=Скопировано
+
+zerovisual.music.install=Установить расширение
+
+zerovisual.music.retry_install=Ошибка • Повторить
+
+zerovisual.music.catalog=Каталог
+
+zerovisual.music.browser=Браузер
+
+zerovisual.music.unlink=Отключить
+
+zerovisual.music.pair=Код скопирован. Вставь в ZeroVisual Playlist
+
+zerovisual.music.no_control=Открой трек во вкладке плеера
+
+zerovisual.music.empty_web=Подключено. Открой список треков
+
+zerovisual.music.play_web=Нажми для запуска в браузере
+
+zerovisual.music.bad_pair=Ошибка локального подключения
+
+zerovisual.hud.fighthelper.scan_lava=Лава
+zerovisual.hud.fighthelper.scan_fire=Огонь
+zerovisual.hud.fighthelper.scan_edge=Обрыв
+zerovisual.hud.fighthelper.scan_wall=Стена
+zerovisual.hud.fighthelper.scan_hazard=Опасный блок
+zerovisual.hud.fighthelper.scan_unit= бл.
+zerovisual.hud.fighthelper.scan_stop=Стой
+zerovisual.hud.fighthelper.scan_go=Проход
+zerovisual.hud.fighthelper.scan_dir0=впереди
+zerovisual.hud.fighthelper.scan_dir1=спереди справа
+zerovisual.hud.fighthelper.scan_dir2=справа
+zerovisual.hud.fighthelper.scan_dir3=сзади справа
+zerovisual.hud.fighthelper.scan_dir4=сзади
+zerovisual.hud.fighthelper.scan_dir5=сзади слева
+zerovisual.hud.fighthelper.scan_dir6=слева
+zerovisual.hud.fighthelper.scan_dir7=спереди слева
+
+
+zerovisual.preview.pin=Нажмите +, чтобы добавить в избранное
+zerovisual.preview.empty=Ничего не найдено

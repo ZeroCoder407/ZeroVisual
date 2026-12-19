@@ -9,7 +9,6 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** .friends add/remove/list is handled locally and never reaches the server. */
 @Mixin(EntityPlayerSP.class)
 public class EntityPlayerSPMixin {
 	@Inject(method = "sendChatMessage", at = @At("HEAD"), cancellable = true)

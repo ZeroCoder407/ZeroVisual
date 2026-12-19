@@ -8,7 +8,6 @@ import com.zerovisual.setting.ColorSetting;
 import com.zerovisual.setting.NumberSetting;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 
-/** Red pulsing vignette at the screen edges when your health is low. */
 public class LowHealth extends Module {
 	public final NumberSetting threshold = add(new NumberSetting("Hearts", 4, 1, 10, 0.5));
 	public final NumberSetting strength = add(new NumberSetting("Strength", 0.6, 0.1, 1, 0.05));
@@ -22,10 +21,10 @@ public class LowHealth extends Module {
 
 	public void render(GuiGraphicsExtractor ctx) {
 		if (mc.player == null || mc.player.isCreative() || mc.player.isSpectator()) return;
-		// real health only: absorption hearts (e.g. after a totem) do not make you safe
+
 		float hp = mc.player.getHealth();
 		float limit = threshold.getFloat() * 2;
-		// stronger the lower the health, eased so it does not pop in
+
 		float target = hp <= 0 || hp >= limit ? 0 : 1f - hp / limit * 0.6f;
 		shown += (target - shown) * 0.12f;
 		if (shown < 0.01f) return;

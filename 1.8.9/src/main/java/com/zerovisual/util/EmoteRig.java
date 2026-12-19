@@ -21,30 +21,20 @@ import org.lwjgl.opengl.GL11;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Bendable limbs of one player or armor model. The arms, legs and body are cut in two at the middle, keeping their
- * skin mapping: the upper half stays in the vanilla part, the lower half becomes a child with its hinge at the cut.
- * With no rotation it looks exactly like the vanilla model, so sleeves, pants, the jacket and armor just work.
- * While a joint bends, a band of faces rebuilt every frame closes the gap around it, so a limb stays one piece.
- * <p>
- * 1.8.9 has no root part: the hips are a GL transform around the whole model ({@link #applyHips}), and the sleeves
- * of ModelPlayer are parts of their own that copy the arm angles; their lower halves follow in {@link #syncWear}.
- */
 public final class EmoteRig {
-	/** Half a texture row: the skin row just under the cut stretches over the bend. */
+
 	private static final float ARM_CUT = 4, LEG_CUT = 6, BODY_CUT = 6;
-	/** Where the parts hang in the vanilla pose. */
+
 	private static final float WAIST_Y = 6, HIP_Y = 12;
 
 	private final ModelBiped model;
 	private final ModelRenderer head, body, rightArm, leftArm, rightLeg, leftLeg;
 	private final Part bodyLow, rightArmLow, leftArmLow, rightLegLow, leftLegLow;
-	/** Sleeves, pants and jacket of ModelPlayer with their lower halves, following the arm, leg or body. */
+
 	private final List<Part[]> wear = new ArrayList<Part[]>();
 	private final List<Joint> joints = new ArrayList<Joint>();
 	private final float rightArmY, leftArmY, rightLegX, leftLegX;
 
-	/** The hip transform for this frame: pivot in model units, angles in radians (Z, Y, X order). */
 	private float hipX, hipY, hipZ, hipPitch, hipYaw, hipRoll;
 	private boolean posed;
 
@@ -84,9 +74,6 @@ public final class EmoteRig {
 		if (low != null) wear.add(new Part[]{low, follows});
 	}
 
-	// ---- geometry ----
-
-	/** A face of the model: four corners in model units with texture coordinates already divided by the texture size. */
 	static final class Quad {
 		final float[] x, y, z, u, v;
 
@@ -115,7 +102,6 @@ public final class EmoteRig {
 			return out;
 		}
 
-		/** As TexturedQuad#draw: the normal from two edges, one quad per draw call. */
 		void draw(float scale) {
 			if (size() < 3) return;
 			float ax = x[0] - x[1], ay = y[0] - y[1], az = z[0] - z[1];
@@ -137,7 +123,6 @@ public final class EmoteRig {
 		}
 	}
 
-	/** A box that draws the faces it is given (the vanilla ModelBox builds its own from a size). */
 	static final class QuadBox extends ModelBox {
 		final List<Quad> quads;
 
@@ -152,17 +137,13 @@ public final class EmoteRig {
 		}
 	}
 
-	/**
-	 * A part drawn right away every frame instead of from a display list, so faces that change (the bands) are
-	 * current; transforms as the vanilla ModelRenderer.
-	 */
 	static final class Part extends ModelRenderer {
 		final List<Quad> quads;
 
 		Part(ModelBase base, List<Quad> quads) {
 			super(base);
 			this.quads = quads;
-			// arrows stuck in a player pick a random part with boxes; these have none
+
 			base.boxList.remove(this);
 		}
 
@@ -181,7 +162,6 @@ public final class EmoteRig {
 		}
 	}
 
-	/** One side of a cut limb: three points along the cut, around the hinge, and the faces between them. */
 	private static final class Face {
 		final float[] x, z, u;
 		final float v;
@@ -197,7 +177,6 @@ public final class EmoteRig {
 		}
 	}
 
-	/** The band of one cut. {@code source} is the part that really turns: sleeves follow the arm. */
 	private static final class Joint {
 		final Part band;
 		final float cut;
@@ -214,7 +193,6 @@ public final class EmoteRig {
 		}
 	}
 
-	/** Moves everything from below {@code cut} into a new child part hinged there; returns that child (null for an empty part). */
 	private Part split(ModelRenderer part, float cut) {
 		if (part == null || part.cubeList.isEmpty()) return null;
 		List<Quad> upper = new ArrayList<Quad>(), lower = new ArrayList<Quad>();
@@ -242,7 +220,7 @@ public final class EmoteRig {
 					lower.add(shifted(clip(polygon, cut, false), cut));
 				}
 			}
-			// caps close the hole at the joint when the limb bends
+
 			if (bottom != null) upper.add(flat(bottom, cut, 0));
 			if (top != null) lower.add(flat(top, cut, cut));
 		}
@@ -275,7 +253,6 @@ public final class EmoteRig {
 		return out;
 	}
 
-	/** The band under the clipped part of a side face: its two points on the cut give the edge. */
 	private static Face face(Quad clipped, float cut, float textureHeight) {
 		int a = -1, b = -1;
 		for (int i = 0; i < clipped.size(); i++) {
@@ -290,7 +267,6 @@ public final class EmoteRig {
 		return new Face(x, z, u, clipped.v[a] + 0.5f / textureHeight);
 	}
 
-	/** Rebuilds the bands: two steps around each hinge, so the outside of a bend comes out round. */
 	private void closeJoints() {
 		for (Joint joint : joints) {
 			ModelRenderer low = joint.source;
@@ -324,7 +300,6 @@ public final class EmoteRig {
 		quad.v[corner] = face.v;
 	}
 
-	/** A copy of a flat face moved to height {@code y}, then shifted by {@code dy}. */
 	private static Quad flat(Quad polygon, float y, float dy) {
 		Quad out = new Quad(polygon.size());
 		for (int i = 0; i < out.size(); i++) {
@@ -337,7 +312,6 @@ public final class EmoteRig {
 		return out;
 	}
 
-	/** The part of a side face above (or below) the cut, with the texture coordinates carried along. */
 	private static Quad clip(Quad polygon, float cut, boolean above) {
 		int n = polygon.size();
 		List<float[]> out = new ArrayList<float[]>();
@@ -363,9 +337,6 @@ public final class EmoteRig {
 		return q;
 	}
 
-	// ---- pose ----
-
-	/** Every frame after the vanilla angles: the lower halves back to rest, and what vanilla never sets back to default. */
 	public void rest() {
 		rest(bodyLow);
 		rest(rightArmLow);
@@ -375,7 +346,7 @@ public final class EmoteRig {
 		body.rotationPointX = body.rotationPointY = body.rotationPointZ = 0;
 		body.rotateAngleZ = 0;
 		head.rotateAngleZ = 0;
-		// 1.8.9 sets the X and Y of the legs every frame, never Z
+
 		rightLeg.rotateAngleZ = 0;
 		leftLeg.rotateAngleZ = 0;
 		rightArm.rotationPointY = rightArmY;
@@ -390,7 +361,6 @@ public final class EmoteRig {
 		if (part != null) part.rotateAngleX = part.rotateAngleY = part.rotateAngleZ = 0;
 	}
 
-	/** Puts the model into the pose; {@code w} fades between what the game set and the pose. */
 	public void apply(EmotePose p, float w) {
 		hip.identity().rotateZYX(p.hipRz * w, p.hipRy * w, p.hipRx * w);
 		hip.transform(v.set(0, HIP_Y, 0));
@@ -403,7 +373,6 @@ public final class EmoteRig {
 		hipRoll = euler.z;
 		posed = true;
 
-		// the body part is the chest, hanging from the waist; its lower half stays with the hips
 		waist.identity().rotateZYX(p.waistRz * w, p.waistRy * w, p.waistRx * w);
 		waist.transform(v.set(0, WAIST_Y, 0));
 		body.rotationPointX = -v.x;
@@ -440,12 +409,11 @@ public final class EmoteRig {
 		leftLeg.rotationPointZ = Mth.lerp(w, leftLeg.rotationPointZ, 0);
 		if (rightLegLow != null) rightLegLow.rotateAngleX = p.rKnee * w;
 		if (leftLegLow != null) leftLegLow.rotateAngleX = p.lKnee * w;
-		// vanilla copied the head into the hat before the pose was set
+
 		ModelBiped.copyModelAngles(head, model.bipedHeadwear);
 		closeJoints();
 	}
 
-	/** The head and the arms ride on the chest: their joint moves and turns with the waist. */
 	private void onChest(ModelRenderer part, float x, float y, float rx, float ry, float rz, float w) {
 		waist.transform(v.set(x, y - WAIST_Y, 0));
 		part.rotationPointX = Mth.lerp(w, part.rotationPointX, v.x);
@@ -457,7 +425,6 @@ public final class EmoteRig {
 		part.rotateAngleZ = Mth.lerp(w, part.rotateAngleZ, euler.z);
 	}
 
-	/** After ModelPlayer copied the limb angles into the sleeves: their lower halves bend the same way. */
 	public void syncWear() {
 		for (Part[] pair : wear) {
 			pair[0].rotateAngleX = pair[1].rotateAngleX;
@@ -467,8 +434,6 @@ public final class EmoteRig {
 		closeJoints();
 	}
 
-	/** Around the whole model while it is drawn: the hips of the pose. Pair with {@link GlStateManager#popMatrix()}. */
-	/** Into the space of the chest, as the body part is drawn: the cape hangs from it. False when not posed. */
 	public boolean toChest(float scale) {
 		if (!posed) return false;
 		GlStateManager.translate(hipX * scale, hipY * scale, hipZ * scale);
@@ -488,7 +453,6 @@ public final class EmoteRig {
 		if (hipPitch != 0) GlStateManager.rotate((float) Math.toDegrees(hipPitch), 1, 0, 0);
 	}
 
-	/** After the game moved the GL matrix to the arm: on to the forearm, so held items stay in the hand. */
 	public void toHand(boolean right, float scale) {
 		ModelRenderer low = right ? rightArmLow : leftArmLow;
 		if (low == null) return;

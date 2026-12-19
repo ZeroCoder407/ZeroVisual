@@ -29,7 +29,6 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Random;
 
-/** Glowing stars (or circles) bursting out of the entity you hit. */
 public class HitParticles extends Module {
 	private static final Identifier STAR = Identifier.of(ZeroVisualClient.MOD_ID, "textures/gui/star_white.png");
 	private static final int MAX_PARTICLES = 400;
@@ -100,7 +99,7 @@ public class HitParticles extends Module {
 
 		if (shape.is("Stars")) {
 			RenderSystem.enableBlend();
-			// additive blending makes overlapping stars glow
+
 			RenderSystem.blendFunc(GlStateManager.SrcFactor.SRC_ALPHA, GlStateManager.DstFactor.ONE);
 			RenderSystem.setShader(ShaderProgramKeys.POSITION_TEX_COLOR);
 			RenderSystem.setShaderTexture(0, STAR);

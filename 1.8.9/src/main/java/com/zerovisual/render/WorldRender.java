@@ -16,32 +16,24 @@ import org.lwjgl.opengl.GL11;
 import java.nio.FloatBuffer;
 import java.util.function.Consumer;
 
-/**
- * Helpers for effects drawn in the world from RenderWorldLastEvent, with the API of the newer versions.
- * Positions are camera-relative: the camera rotation is already on the model-view stack. Everything is drawn
- * immediately; {@link #begin} and {@link #end} wrap a group of effects.
- */
 public final class WorldRender {
 	private static final FloatBuffer MATRIX = BufferUtils.createFloatBuffer(16);
 
 	private WorldRender() {
 	}
 
-	/** Matrix at a world position, facing the camera. */
 	public static Matrix4f billboard(Vec3d pos, Vec3d cam, Quaternionf cameraRotation) {
 		return new Matrix4f()
 			.translate((float) (pos.x - cam.x), (float) (pos.y - cam.y), (float) (pos.z - cam.z))
 			.rotate(cameraRotation);
 	}
 
-	/** Matrix lying flat (XZ plane) at a world position. */
 	public static Matrix4f flat(Vec3d pos, Vec3d cam) {
 		return new Matrix4f()
 			.translate((float) (pos.x - cam.x), (float) (pos.y - cam.y), (float) (pos.z - cam.z))
 			.rotateX((float) Math.toRadians(90));
 	}
 
-	/** Multiplies {@code m} onto the GL model-view matrix; pair with {@link GlStateManager#popMatrix()}. */
 	public static void push(Matrix4f m) {
 		GlStateManager.pushMatrix();
 		MATRIX.clear();
@@ -49,7 +41,6 @@ public final class WorldRender {
 		GL11.glMultMatrix(MATRIX);
 	}
 
-	/** Rounded shape (see Render2D) in the plane of {@code m}. */
 	public static void shape(Matrix4f m, float x, float y, float w, float h, float radius, float thickness, float softness,
 							 int topLeft, int topRight, int bottomRight, int bottomLeft) {
 		push(m);
@@ -58,14 +49,12 @@ public final class WorldRender {
 		GlStateManager.popMatrix();
 	}
 
-	/** Soft glowing dot: a blurred halo plus a solid core. */
 	public static void glowDot(Matrix4f m, float radius, int color) {
 		int halo = ColorUtil.fade(color, 0.45f);
 		shape(m, -radius * 3, -radius * 3, radius * 6, radius * 6, radius * 3, 0, radius * 2.5f, halo, halo, halo, halo);
 		shape(m, -radius, -radius, radius * 2, radius * 2, radius, 0, 0, color, color, color, color);
 	}
 
-	/** Ring with a gradient and a soft glow. */
 	public static void ring(Matrix4f m, float radius, float thickness, int colorA, int colorB, float glow) {
 		if (glow > 0) {
 			int ga = ColorUtil.fade(colorA, 0.35f), gb = ColorUtil.fade(colorB, 0.35f);
@@ -74,14 +63,12 @@ public final class WorldRender {
 		shape(m, -radius, -radius, radius * 2, radius * 2, radius, thickness, 0, colorA, colorB, colorB, colorA);
 	}
 
-	/** Colored quads with normal blending. */
 	public static void quads(Consumer<Quads> body) {
 		GlStateManager.enableBlend();
 		GlStateManager.tryBlendFuncSeparate(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA, GL11.GL_ONE, GL11.GL_ONE_MINUS_SRC_ALPHA);
 		draw(body);
 	}
 
-	/** Colored quads that add light. */
 	public static void quadsAdditive(Consumer<Quads> body) {
 		GlStateManager.enableBlend();
 		GlStateManager.blendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE);
@@ -108,7 +95,6 @@ public final class WorldRender {
 		GlStateManager.enableTexture2D();
 	}
 
-	/** Text in the plane of {@code m} (Y down, as on screen), at full brightness, with an optional background. */
 	public static void text(Matrix4f m, String text, float x, float y, int color, int background, boolean seeThrough, boolean shadow) {
 		Minecraft mc = Minecraft.getMinecraft();
 		boolean alpha = GL11.glIsEnabled(GL11.GL_ALPHA_TEST);
@@ -135,15 +121,11 @@ public final class WorldRender {
 		GlStateManager.popMatrix();
 	}
 
-	/**
-	 * The top of a block bent by a height field, with strips of its side texture along the {@code open} edges
-	 * (see WaveSheet for their order). {@code x, y, z} is the camera-relative corner of the top.
-	 */
 	public static void bentTop(net.minecraft.block.state.IBlockState state, net.minecraft.util.BlockPos pos, float x, float y, float z,
 							   boolean[] open, com.zerovisual.fx.WaveSheet.Heights heights) {
 		Minecraft mc = Minecraft.getMinecraft();
 		net.minecraft.client.resources.model.IBakedModel model = mc.getBlockRendererDispatcher().getModelFromBlockState(state, mc.theWorld, pos);
-		// no lightmap here: the light of the block above darkens the colors
+
 		float light = mc.theWorld.getLightBrightness(pos.up());
 		mc.getTextureManager().bindTexture(net.minecraft.client.renderer.texture.TextureMap.locationBlocksTexture);
 		GlStateManager.enableTexture2D();
@@ -170,7 +152,6 @@ public final class WorldRender {
 		GlStateManager.shadeModel(GL11.GL_FLAT);
 	}
 
-	/** The corners of the texture of a quad in the block atlas; 1.8.9 keeps them only in the vertex data. */
 	private static float[] uvBounds(net.minecraft.client.renderer.block.model.BakedQuad quad) {
 		int[] data = quad.getVertexData();
 		int stride = data.length / 4;
@@ -192,7 +173,6 @@ public final class WorldRender {
 		return 0xFF000000 | r << 16 | g << 8 | bl;
 	}
 
-	/** Nothing is queued on 1.8.9. */
 	public static void flush() {
 	}
 

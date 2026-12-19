@@ -19,12 +19,6 @@ import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
 
-/**
- * KillEffect "ArmsLegs": magic lifts the victim into the air and pulls the arms and legs outwards;
- * four tentacles seize the limbs, rip them off in one pull and fling the parts to the ground, where
- * they lie for a moment and fade away. Pure magic, glowing silhouettes instead of a real model being
- * torn apart: no blood, no wounds.
- */
 public final class TentacleTear {
 	private static final float LIFT_END = 0.55f;
 	private static final float SPREAD_END = 1.25f;
@@ -77,7 +71,7 @@ public final class TentacleTear {
 			float after = s - TEAR;
 
 			if (s < TEAR) {
-				// the body floats up, limbs visibly pulled outwards (stretched a little), shaking harder
+
 				float shake = spread * 0.035f;
 				Vec3d jitter = new Vec3d(MathHelper.sin(s * 44f) * shake, MathHelper.sin(s * 57f) * shake * 0.6f, MathHelper.cos(s * 39f) * shake);
 				drawBody(t, cam, lift, spread, jitter, context);
@@ -86,7 +80,6 @@ public final class TentacleTear {
 				if (module.soundEnabled() && mc().player != null) mc().player.playSound(SoundEvents.ENTITY_ENDERMAN_TELEPORT, 0.6f, 0.45f);
 			}
 
-			// arm positions around the lifted body (in its local space, then rotated by yaw)
 			Vec3d center = t.body.pos.add(0, STRETCH_Y * t.body.height * 0.5f + LIFT_H * lift, 0);
 			drawMagicCircle(t, cam, s, lift, spread);
 
@@ -94,14 +87,13 @@ public final class TentacleTear {
 			drawFlash(t, cam, s, center);
 
 			if (after > 0) {
-				// the parts fly apart, fall, lie on the ground and fade
+
 				drawPieces(t, cam, after, center);
 			}
 		}
 		com.zerovisual.render.WorldRender.end();
 	}
 
-	// body pose constants
 	private static final float LIFT_H = 1.35f;
 	private static final float STRETCH_Y = 1f;
 
@@ -109,17 +101,16 @@ public final class TentacleTear {
 		MatrixStack matrices = new MatrixStack();
 		Vec3d at = t.body.pos.add(jitter).add(0, LIFT_H * lift, 0);
 		matrices.translate(at.x - cam.x, at.y - cam.y, at.z - cam.z);
-		// limbs pulled out: scale sideways a touch and rotate slowly
+
 		matrices.scale(1f + spread * 0.24f, 1f - spread * 0.06f, 1f);
 		matrices.multiply(new Quaternionf().rotateY((float) Math.toRadians(spread * 18f)));
 		t.body.submit(matrices, consumers());
 	}
 
-	/** Where a limb anchor sits: wrists out to the sides, ankles below and slightly out. */
 	private Vec3d limbAnchor(Tear t, int i, Vec3d center) {
 		float h = t.body.height;
 		double[] angles = {0.6, Math.PI - 0.6, Math.PI * 0.5 - 0.35, Math.PI * 0.5 + 0.35};
-		// arms: high and wide; legs: low and slightly out
+
 		boolean arm = i < 2;
 		double a = angles[i] + Math.toRadians(t.yaw);
 		double radius = arm ? h * 0.42 : h * 0.16;
@@ -127,7 +118,6 @@ public final class TentacleTear {
 		return center.add(Math.cos(a) * radius, y, Math.sin(a) * radius);
 	}
 
-	/** Four long tentacles rise from the ground, seize the wrists and ankles and pull outward. */
 	private void drawArms(Tear t, Vec3d cam, float s, float spread, Vec3d center, boolean pulling) {
 		int light = Theme.accentLight();
 		for (int i = 0; i < ARMS; i++) {
@@ -135,11 +125,11 @@ public final class TentacleTear {
 			Vec3d ground = t.body.pos.add(anchor.x - center.x, 0.02, anchor.z - center.z);
 			float grow = easeOut(MathHelper.clamp((s - LIFT_END * 0.6f) / 0.6f, 0, 1));
 			if (grow <= 0.01f) continue;
-			// the tentacle arcs from its ground root to the limb, bowing out
+
 			Vec3d mid = ground.lerp(anchor, 0.5f).add((anchor.x - ground.x) * 0.35, -0.15f, (anchor.z - ground.z) * 0.35);
 			float whip = pulling ? MathHelper.sin(s * 3f + i) * 0.03f : 0;
 			DrawTube.draw(cam, ground, mid.add(0, whip, 0), anchor, grow, BASE_PURPLE, TIP_CYAN);
-			// a taut line of light from the limb outwards: the magic is pulling
+
 			if (spread > 0.05f && pulling) {
 				Vec3d out = new Vec3d(anchor.x - center.x, 0, anchor.z - center.z).normalize();
 				Vec3d far = anchor.add(out.multiply(0.55 * spread, 0.1 * spread, 0.55 * spread));
@@ -153,7 +143,7 @@ public final class TentacleTear {
 					q.vertex(new Matrix4f(), x1 - 0.01f, y1 - 0.01f, z1, ColorUtil.withAlpha(light, 0f));
 				});
 			}
-			// a glowing seize ring around the limb
+
 			Matrix4f at = WorldRender.billboard(anchor, cam, rot());
 			WorldRender.ring(at, 0.11f, 0.018f, ColorUtil.withAlpha(light, 0.9f * grow), ColorUtil.withAlpha(accent(t), 0.9f * grow), 0.04f);
 			WorldRender.glowDot(at, 0.05f, ColorUtil.withAlpha(light, 0.9f * grow));
@@ -174,7 +164,6 @@ public final class TentacleTear {
 		return Theme.accent();
 	}
 
-	/** Rings of magic on the ground and wisps rising under the body. */
 	private void drawMagicCircle(Tear t, Vec3d cam, float s, float lift, float spread) {
 		float fade = 1 - MathHelper.clamp((s - REST_END) / (END - REST_END), 0, 1);
 		if (fade <= 0.01f) return;
@@ -185,7 +174,7 @@ public final class TentacleTear {
 			ColorUtil.withAlpha(accent, 0.7f * fade), ColorUtil.withAlpha(light, 0.7f * fade), 0.12f);
 		WorldRender.ring(new Matrix4f(flat).rotateZ(s * 0.6f), 0.62f + spread * 0.2f, 0.018f,
 			ColorUtil.withAlpha(light, 0.5f * fade), ColorUtil.withAlpha(accent, 0.5f * fade), 0.05f);
-		// a pentagram drawn in light inside the outer ring
+
 		WorldRender.quadsAdditive(q -> {
 			double[] angles = new double[5];
 			for (int i = 0; i < 5; i++) angles[i] = -Math.PI / 2 + i * (Math.PI * 2 / 5) + s * 0.35;
@@ -204,7 +193,7 @@ public final class TentacleTear {
 				q.vertex(flat, x1 + nx, 0.012f, z1 + nz, c);
 			}
 		});
-		// glyph triangles turning between the rings
+
 		for (int i = 0; i < 5; i++) {
 			double a = i * 1.2566 + s * 0.9;
 			float gx = (float) Math.cos(a) * 0.76f, gz = (float) Math.sin(a) * 0.76f;
@@ -213,7 +202,7 @@ public final class TentacleTear {
 				ColorUtil.withAlpha(light, 0.55f * fade), ColorUtil.withAlpha(accent, 0.55f * fade),
 				ColorUtil.withAlpha(accent, 0.55f * fade), ColorUtil.withAlpha(light, 0.55f * fade));
 		}
-		// cracks split the ground with light as the magic builds up
+
 		float crackGlow = MathHelper.clamp((s - 0.1f) / 0.5f, 0, 1) * fade;
 		if (crackGlow > 0.02f) {
 			WorldRender.quadsAdditive(q -> {
@@ -230,7 +219,7 @@ public final class TentacleTear {
 				}
 			});
 		}
-		// rune ticks rotating around the circle
+
 		WorldRender.quadsAdditive(q -> {
 			for (int i = 0; i < 10; i++) {
 				double a = i * 0.628 + s * 0.8;
@@ -243,7 +232,7 @@ public final class TentacleTear {
 				q.vertex(flat, x - 0.04f, 0.09f, z - 0.01f, ColorUtil.withAlpha(accent, 0f));
 			}
 		});
-		// a spinning hoop of runes around the lifted body
+
 		if (lift > 0.1f) {
 			Vec3d waist = t.body.pos.add(0, LIFT_H * lift + t.body.height * 0.45f, 0);
 			Matrix4f hoop = new Matrix4f(WorldRender.billboard(waist, cam, rot())).rotateZ(s * 1.6f);
@@ -255,7 +244,7 @@ public final class TentacleTear {
 				WorldRender.glowDot(tick, 0.03f, ColorUtil.withAlpha(light, 0.6f * lift * fade));
 			}
 		}
-		// a column of light under the lifted body
+
 		if (lift > 0.05f) {
 			WorldRender.quadsAdditive(q -> {
 				int cb = ColorUtil.withAlpha(light, 0.22f * lift * fade);
@@ -267,7 +256,7 @@ public final class TentacleTear {
 				q.vertex(flat, -w * 0.7f, LIFT_H * lift, 0, ct);
 			});
 		}
-		// sparks orbiting the body
+
 		for (int i = 0; i < 8; i++) {
 			double a = orbitAngle(i, s);
 			float r = 0.55f + 0.1f * MathHelper.sin(s * 3 + i);
@@ -275,13 +264,13 @@ public final class TentacleTear {
 			WorldRender.glowDot(WorldRender.billboard(at, cam, rot()), 0.03f,
 				ColorUtil.withAlpha(i % 2 == 0 ? accent : light, 0.6f * fade));
 		}
-		// a scorched ring fading away after the dust settles
+
 		float burn = MathHelper.clamp((s - REST_END * 0.7f) / 0.8f, 0, 1);
 		if (burn > 0 && burn < 1) {
 			WorldRender.ring(WorldRender.flat(t.body.pos.add(0, 0.02, 0), cam), 1.35f, 0.05f,
 				ColorUtil.withAlpha(0xFF3A2A20, (1 - burn) * 0.55f), ColorUtil.withAlpha(0xFF2A1E18, (1 - burn) * 0.55f), 0.1f);
 		}
-		// wisps rising along the lifted body
+
 		for (int i = 0; i < 6; i++) {
 			float life = ((s * 0.8f + i * 0.17f) % 1f);
 			double a = i * 1.05 + s;
@@ -294,7 +283,7 @@ public final class TentacleTear {
 	private void drawFlash(Tear t, Vec3d cam, float s, Vec3d center) {
 		float at = (s - TEAR) / 0.35f;
 		if (at < 0 || at >= 1) return;
-		// a burst of sparks thrown out in every direction
+
 		for (int i = 0; i < 14; i++) {
 			double a = i * 0.4488 + 0.3;
 			double up = 0.35 + (i % 4) * 0.18;
@@ -306,7 +295,7 @@ public final class TentacleTear {
 			ColorUtil.withAlpha(Theme.accentLight(), (1 - at) * 0.9f));
 		WorldRender.ring(WorldRender.billboard(center, cam, rot()), 0.2f + at * 1.1f, 0.03f,
 			ColorUtil.withAlpha(Theme.accent(), (1 - at) * 0.8f), ColorUtil.withAlpha(Theme.accentLight(), (1 - at) * 0.8f), 0.08f);
-		// six rip lines bursting out of the body for the first moments
+
 		if (at < 0.45f) {
 			float burst = 1 - at / 0.45f;
 			WorldRender.quadsAdditive(q -> {
@@ -323,12 +312,11 @@ public final class TentacleTear {
 				}
 			});
 		}
-		// a flat shockwave sweeping the ground
+
 		WorldRender.ring(WorldRender.flat(t.body.pos.add(0, 0.04, 0), cam), 0.3f + at * 2.6f, 0.05f * (1 - at) + 0.01f,
 			ColorUtil.withAlpha(Theme.accentLight(), (1 - at) * 0.7f), ColorUtil.withAlpha(Theme.accent(), (1 - at) * 0.7f), 0.12f);
 	}
 
-	/** Six parts: head, torso, two arms and two legs, flung out, dropped, resting and fading. */
 	private void drawPieces(Tear t, Vec3d cam, float dt, Vec3d center) {
 		int accent = Theme.accent();
 		float fade = 1 - MathHelper.clamp((dt - (REST_END - TEAR)) / 0.5f, 0, 1);
@@ -345,26 +333,26 @@ public final class TentacleTear {
 			final int kind = i;
 			WorldRender.quads( b -> {
 				switch (kind) {
-					case 0 -> { // head with a jaw
+					case 0 -> {
 						BoxKit.taper(b, m, -0.12f, -0.12f, -0.1f, 0.12f, 0.12f, 0.1f, 0.86f, SHARD);
 						BoxKit.box(b, m, -0.1f, 0.07f, -0.09f, 0.1f, 0.15f, 0.09f, 0xFF38314C);
 						BoxKit.box(b, m, -0.06f, -0.14f, 0.05f, 0.06f, -0.11f, 0.1f, 0xFF1A1622);
 					}
-					case 1 -> { // chest and pelvis
+					case 1 -> {
 						BoxKit.taper(b, m, -0.16f, -0.26f, -0.11f, 0.16f, 0.26f, 0.11f, 0.78f, SHARD);
 						BoxKit.box(b, m, -0.13f, -0.08f, -0.1f, 0.13f, 0.0f, 0.1f, 0xFF332C44);
 					}
-					case 2, 3 -> { // arms with a fist
+					case 2, 3 -> {
 						BoxKit.taper(b, m, -0.05f, -0.34f, -0.05f, 0.05f, 0.34f, 0.05f, 0.45f, SHARD);
 						BoxKit.box(b, m, -0.055f, -0.42f, -0.055f, 0.055f, -0.33f, 0.055f, 0xFF38314C);
 					}
-					default -> { // legs with a boot
+					default -> {
 						BoxKit.taper(b, m, -0.06f, -0.36f, -0.06f, 0.06f, 0.36f, 0.06f, 0.4f, SHARD);
 						BoxKit.box(b, m, -0.065f, -0.44f, -0.065f, 0.065f, -0.35f, 0.065f, 0xFF38314C);
 					}
 				}
 			});
-			// a bright edge seam along the part, so it reads as torn magic rather than a grey box
+
 			WorldRender.quadsAdditive(q -> {
 				int c = ColorUtil.withAlpha(accent, 0.55f * fade);
 				float len = kind == 0 ? 0.12f : kind == 1 ? 0.26f : kind == 2 || kind == 3 ? 0.34f : 0.36f;
@@ -373,7 +361,7 @@ public final class TentacleTear {
 				q.vertex(m, len * 0.28f, -len, 0.0f, ColorUtil.withAlpha(accent, 0f));
 				q.vertex(m, -len * 0.28f, -len, 0.0f, ColorUtil.withAlpha(accent, 0f));
 			});
-			// a fading trail streak behind the flying part
+
 			if (dt < Piece.LAND_TIME * 1.6f && fade > 0.1f) {
 				final Vec3d atT = at;
 				Vec3d back = at.add(p.velocity.multiply(-0.13f, -0.13f, -0.13f));
@@ -387,7 +375,7 @@ public final class TentacleTear {
 				});
 			}
 			WorldRender.glowDot(new Matrix4f(m), 0.05f, ColorUtil.withAlpha(accent, 0.7f * fade));
-			// while fading the part smoulders away into rising sparks
+
 			float dissolve = MathHelper.clamp((dt - (REST_END - TEAR)) / 0.5f, 0, 1);
 			if (dissolve > 0) {
 				for (int sp = 0; sp < 3; sp++) {
@@ -397,7 +385,7 @@ public final class TentacleTear {
 						ColorUtil.withAlpha(accent, (1 - ph) * dissolve * 0.8f));
 				}
 			}
-			// dust kicked up at the impact
+
 			if (landed) {
 				final float impact = MathHelper.clamp((dt - Piece.LAND_TIME) / 0.5f, 0, 1);
 				final Vec3d atF = at;
@@ -418,7 +406,7 @@ public final class TentacleTear {
 					});
 				}
 			}
-			// a small impact ring where the part hit the ground
+
 			if (landed) {
 				float impact = MathHelper.clamp((dt - Piece.LAND_TIME) / 0.4f, 0, 1);
 				WorldRender.ring(WorldRender.flat(new Vec3d(at.x, ground + 0.02, at.z), cam), 0.08f + impact * 0.3f, 0.012f,
@@ -439,7 +427,6 @@ public final class TentacleTear {
 		return t < 0.5f ? 2 * t * t : 1 - (float) Math.pow(-2 * t + 2, 2) / 2;
 	}
 
-	/** A smooth tentacle drawn as overlapping tapered segments along a quadratic curve. */
 	private static final class DrawTube {
 		static void draw(Vec3d cam, Vec3d a, Vec3d b, Vec3d c, float grow, int colA, int colB) {
 			int segs = 14;
@@ -450,7 +437,7 @@ public final class TentacleTear {
 					Vec3d p = quadBezier(a, b, c, u);
 					int color = u < 0.5f ? ColorUtil.lerp(colA, 0xFF8A5CF0, u * 2f) : ColorUtil.lerp(0xFF8A5CF0, colB, (u - 0.5f) * 2f);
 					drawSeg(v, cam, prev, p, 0.095f * (1 - u * 0.7f), color);
-					// joint bulge keeps the curve smooth instead of beaded
+
 					if (k % 3 == 0) {
 						float bw = 0.1f * (1 - u * 0.7f);
 						Matrix4f bm = new Matrix4f().translate((float) (p.x - cam.x), (float) (p.y - cam.y), (float) (p.z - cam.z));
@@ -459,7 +446,7 @@ public final class TentacleTear {
 					prev = p;
 				}
 			});
-			// glowing nodes along the tentacle
+
 			for (int k = 2; k <= 10; k += 3) {
 				float u = k / (float) segs * grow;
 				Vec3d p = quadBezier(a, b, c, u);
@@ -467,7 +454,7 @@ public final class TentacleTear {
 				WorldRender.glowDot(WorldRender.billboard(p, cam, new org.joml.Quaternionf()), size,
 					ColorUtil.withAlpha(0xFFC08BFF, 0.75f));
 			}
-			// three small claws at the tip
+
 			Vec3d tip = quadBezier(a, b, c, grow);
 			Vec3d prevP = quadBezier(a, b, c, Math.max(0f, grow - 0.15f));
 			for (int k = -1; k <= 1; k++) {
@@ -505,7 +492,6 @@ public final class TentacleTear {
 		}
 	}
 
-	/** One torn-off part: launched outwards, falls with gravity, lands flat and lies still. */
 	private static final class Piece {
 		final Vec3d start;
 		final Vec3d velocity;
@@ -519,7 +505,6 @@ public final class TentacleTear {
 			this.spinSpeed = spinSpeed;
 		}
 
-		/** Flight, then one small bounce and a settle. */
 		Vec3d position(float dt) {
 			float t = Math.min(dt, LAND_TIME);
 			Vec3d flying = start.add(velocity.multiply(t, t, t)).add(0, -4.5 * t * t, 0);
@@ -531,7 +516,7 @@ public final class TentacleTear {
 		}
 
 		float tumble(float dt, boolean landed) {
-			if (landed) return (float) Math.toRadians(78); // lying flat
+			if (landed) return (float) Math.toRadians(78);
 			return spin + spinSpeed * Math.min(dt, LAND_TIME) * 9f;
 		}
 
@@ -554,7 +539,7 @@ public final class TentacleTear {
 			this.start = start;
 			this.yaw = 0;
 			float h = body.height;
-			// head, torso, two arms, two legs scattered from the limb positions outwards
+
 			pieces[0] = new Piece(body.pos.add(0, LIFT_H + h * 0.92f, 0), new Vec3d(0.7, 2.2, 0.35), 0.4f, 1.1f);
 			pieces[1] = new Piece(body.pos.add(0, LIFT_H + h * 0.5f, 0), new Vec3d(-0.45, 1.6, -0.55), 1.3f, 0.8f);
 			pieces[2] = new Piece(body.pos.add(0.62, LIFT_H + h * 0.72f, 0), new Vec3d(3.1, 1.1, 0.45), 0.2f, 1.4f);

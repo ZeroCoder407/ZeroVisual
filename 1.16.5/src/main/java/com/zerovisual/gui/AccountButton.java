@@ -13,7 +13,6 @@ import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.util.Identifier;
 import net.minecraft.text.Text;
 
-/** Pill in the top left corner of the title screen: current nickname, opens the account manager. */
 public class AccountButton extends ClickableWidget {
 	private final Screen parent;
 	private final Anim hover = new Anim(18f, 0f);

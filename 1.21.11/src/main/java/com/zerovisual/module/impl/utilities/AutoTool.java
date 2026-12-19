@@ -12,10 +12,6 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 
-/**
- * Highlights the hotbar slot with the best tool for the block you are looking at.
- * A hint only: it never switches the slot for you.
- */
 public class AutoTool extends Module {
 	public final BooleanSetting onlyWhileMining = add(new BooleanSetting("Only while mining", true));
 
@@ -23,7 +19,6 @@ public class AutoTool extends Module {
 		super("AutoTool", "Highlights the best hotbar tool for the block", Category.UTILITIES);
 	}
 
-	/** Drawn on the HUD after the vanilla hotbar. */
 	public void render(GuiGraphics ctx) {
 		if (mc.player == null || mc.level == null || mc.player.isSpectator()) return;
 		if (onlyWhileMining.get() && !mc.options.keyAttack.isDown()) return;
@@ -38,7 +33,7 @@ public class AutoTool extends Module {
 		for (int i = 0; i < 9; i++) {
 			ItemStack stack = mc.player.getInventory().getItem(i);
 			float speed = stack.getDestroySpeed(state);
-			// a tool that cannot harvest the drop is not "better" even if it is faster
+
 			if (state.requiresCorrectToolForDrops() && !stack.isCorrectToolForDrops(state)) continue;
 			if (speed > bestSpeed + 0.01f) {
 				bestSpeed = speed;

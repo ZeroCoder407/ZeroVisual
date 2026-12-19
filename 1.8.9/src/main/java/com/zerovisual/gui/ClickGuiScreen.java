@@ -24,7 +24,6 @@ public class ClickGuiScreen extends ZvScreen {
 	private static final float SEARCH_W = 170;
 	private static final float SEARCH_H = 20;
 
-	/** Shared between screen instances so panel positions survive reopening. */
 	private static final Map<Category, Panel.PanelState> LAYOUT = new EnumMap<>(Category.class);
 
 	private final net.minecraft.client.gui.GuiScreen parent;
@@ -38,8 +37,8 @@ public class ClickGuiScreen extends ZvScreen {
 	private String search = "";
 	private boolean searchFocused;
 	private float scale = 1f;
+	private final MenuLayout menu = new MenuLayout();
 	private int perRow = 1;
-	private float rowStep = 300;
 
 	public ClickGuiScreen(net.minecraft.client.gui.GuiScreen parent) {
 		this.parent = parent;
@@ -49,34 +48,32 @@ public class ClickGuiScreen extends ZvScreen {
 	protected void init() {
 		panels.clear();
 		Category[] categories = Category.values();
-		// as many panels per row as fit, the rest go to a second row
+
 		perRow = Math.max(1, Math.min(categories.length, (int) ((width - 12 + GAP) / (Panel.WIDTH + GAP))));
 		float total = perRow * Panel.WIDTH + (perRow - 1) * GAP;
 		float startX = (width - total) / 2f;
 		int rows = (categories.length + perRow - 1) / perRow;
-		rowStep = rows <= 1 ? height : Math.max(120, (height - 60) / (float) rows);
-		// After a resize (or with an old layout) a panel may be off screen: then lay all panels out again,
-		// clamping them one by one would stack them on top of each other.
+		float startY = rows > 1 ? 6 : Math.min(36, height / 10f);
+		float rowStep = (searchY() - 14 - startY) / rows;
+
 		boolean offScreen = false;
 		for (Category category : categories) {
 			Panel.PanelState s = LAYOUT.get(category);
-			// a new category would land on top of the saved panels
+
 			if (s == null && !LAYOUT.isEmpty()) offScreen = true;
-			if (s != null && (s.x < 0 || s.x > width - Panel.WIDTH || s.y < 0 || s.y > height - Panel.HEADER - 40)) offScreen = true;
+			if (s != null && (s.x < 0 || s.x > width - Panel.WIDTH || s.y < 0 || s.y > searchY() - 20 - Panel.HEADER - 24)) offScreen = true;
 		}
 		if (offScreen) LAYOUT.clear();
 
 		for (int i = 0; i < categories.length; i++) {
 			Category category = categories[i];
 			float defaultX = startX + (i % perRow) * (Panel.WIDTH + GAP);
-			float defaultY = 36 + (i / perRow) * rowStep;
+			float defaultY = startY + (i / perRow) * rowStep;
 			Panel.PanelState state = LAYOUT.computeIfAbsent(category, c -> new Panel.PanelState(defaultX, defaultY));
 			List<Module> modules = ZeroVisualClient.get().modules().getByCategory(category);
 			panels.add(new Panel(category, modules, state));
 		}
 	}
-
-	// ---- Rendering ----
 
 	@Override
 	public void renderBackground(DrawContext ctx, int mouseX, int mouseY, float delta) {
@@ -84,31 +81,47 @@ public class ClickGuiScreen extends ZvScreen {
 		if (ZeroVisualClient.get().modules().get(ClickGui.class).blur.get()) Blur.apply();
 		else Blur.stop();
 		float o = openAnim.get();
-		ctx.fillGradient(0, 0, width, height, ColorUtil.withAlpha(0x000000, 0.35f * o), ColorUtil.withAlpha(0x05030A, 0.65f * o));
+		float dim = MenuLayout.style().dim.getFloat() * o;
+		ctx.fillGradient(0, 0, width, height, ColorUtil.withAlpha(0x000000, dim * 7 / 13), ColorUtil.withAlpha(0x05030A, dim));
 	}
 
 	@Override
 	public void render(DrawContext ctx, int mouseX, int mouseY, float delta) {
 
+		Render2D.prepareGlass(MenuLayout.style().appearance.is("Liquid Glass"), net.minecraft.client.Minecraft.getMinecraft().displayWidth, net.minecraft.client.Minecraft.getMinecraft().displayHeight);
 		float o = openAnim.update(1f);
 		float eased = 1f - (1f - o) * (1f - o) * (1f - o);
-		scale = 0.92f + 0.08f * eased;
+		menu.animate();
+		eased = menu.alpha;
+		scale = menu.scale;
 		double mx = toLocalX(mouseX);
 		double my = toLocalY(mouseY);
 
 		ctx.getMatrices().push();
-		ctx.getMatrices().translate(width / 2f, height / 2f, 0);
+		ctx.getMatrices().translate(width / 2f + menu.offsetX, height / 2f + menu.offset, 0);
 		ctx.getMatrices().scale(scale, scale, 1);
 		ctx.getMatrices().translate(-width / 2f, -height / 2f, 0);
 		Render2D.setAlpha(eased);
-
-		for (int i = 0; i < panels.size(); i++) {
-			// each row gets its own vertical budget: in a small window a panel no longer grows into the next row
-			float bottom = 36 + (i / perRow) * rowStep + rowStep - 8;
-			panels.get(i).render(ctx, mx, my, search, bottom);
+		if (MenuLayout.classic()) {
+			for (Panel panel : panels) panel.cascade = MenuLayout.style().motion.get().equals("Cascade")
+				? 24 * MenuLayout.style().intensity.getFloat() * Math.max(0, 1 - menu.phase * 2 + panel.category.ordinal() / (float) panels.size()) : 0;
 		}
+		if (!MenuLayout.classic()) {
+			menu.render(new MenuCanvas(ctx),panels,width,height,search,mx,my);
+		} else {
+
+			for (Panel panel : panels) {
+				float bottom = searchY() - 20;
+				for (Panel next : panels) {
+					if (next.state.y > panel.state.y + Panel.HEADER && Math.abs(next.state.x - panel.state.x) < Panel.WIDTH)
+						bottom = Math.min(bottom, next.state.y - 6);
+				}
+				panel.render(ctx, mx, my, search, bottom);
+			}
+		}
+		if (MenuLayout.style().glow.get()) Render2D.shadow(ctx,(float)mx-4,(float)my-4,8,8,4,MenuLayout.style().glowSize.getFloat(),MenuLayout.highlight());
 		renderSearch(ctx, mx, my);
-		renderDescription(ctx, mx, my);
+		if (MenuLayout.classic() && MenuLayout.style().descriptions.get()) renderDescription(ctx, mx, my);
 
 		Render2D.setAlpha(1f);
 		ctx.getMatrices().pop();
@@ -118,7 +131,7 @@ public class ClickGuiScreen extends ZvScreen {
 	}
 
 	private float searchX() {
-		// search bar and the profiles button are centered together
+
 		return (width - SEARCH_W - 80) / 2f;
 	}
 
@@ -129,29 +142,25 @@ public class ClickGuiScreen extends ZvScreen {
 	private void renderSearch(DrawContext ctx, double mx, double my) {
 		float x = searchX(), y = searchY();
 		float f = searchFocus.update(searchFocused);
-		int accent = Theme.accent();
+		int accent = Theme.menuAccent();
 
-		Render2D.shadow(ctx, x, y + 2, SEARCH_W, SEARCH_H, 8, 10, 0x80000000);
-		Render2D.rect(ctx, x, y, SEARCH_W, SEARCH_H, 8, Theme.BACKGROUND);
-		Render2D.outline(ctx, x, y, SEARCH_W, SEARCH_H, 8, 1, ColorUtil.lerp(0x14FFFFFF, accent, f));
+		MenuLayout.panel(new MenuCanvas(ctx), x, y, SEARCH_W, SEARCH_H);
+		if (f > .01f) Render2D.outline(ctx, x, y, SEARCH_W, SEARCH_H, Math.min(10,MenuLayout.style().menuRadius.getFloat()), 1, ColorUtil.fade(accent,f));
 
-		// magnifier
-		int iconColor = ColorUtil.lerp(Theme.TEXT_DIM, Theme.accentLight(), f);
+		int iconColor = ColorUtil.lerp(Theme.menuMuted(), Theme.menuValue(), f);
 		Render2D.outline(ctx, x + 8, y + 5.5f, 7, 7, 3.5f, 1.2f, iconColor);
 		Render2D.rect(ctx, x + 14, y + 12, 3, 1.4f, 0.7f, iconColor);
 
 		boolean empty = search.isEmpty();
 		String shown = empty && !searchFocused ? Lang.get("zerovisual.gui.search") : search;
 		if (searchFocused && (System.currentTimeMillis() / 500) % 2 == 0) shown += "_";
-		Render2D.text(ctx, shown, x + 22, y + 6, empty ? Theme.TEXT_DIM : Theme.TEXT);
+		Render2D.text(ctx, shown, x + 22, y + 6, empty ? Theme.menuMuted() : Theme.menuInk());
 
-		// profiles button to the right of the search bar
 		float bx = profilesX(), bw = 74;
 		float hv = profilesHover.update(mx >= bx && mx <= bx + bw && my >= y && my <= y + SEARCH_H);
-		Render2D.shadow(ctx, bx, y + 2, bw, SEARCH_H, 8, 10, 0x80000000);
-		Render2D.rect(ctx, bx, y, bw, SEARCH_H, 8, ColorUtil.lerp(Theme.BACKGROUND, 0xF0181822, hv));
-		Render2D.outline(ctx, bx, y, bw, SEARCH_H, 8, 1, ColorUtil.lerp(0x14FFFFFF, accent, hv));
-		Render2D.centeredText(ctx, "☰ " + Lang.get("zerovisual.profiles.title"), bx + bw / 2, y + 6, ColorUtil.lerp(Theme.TEXT_MUTED, Theme.TEXT, hv));
+		MenuLayout.panel(new MenuCanvas(ctx), bx, y, bw, SEARCH_H);
+		if (hv > .01f) Render2D.outline(ctx, bx, y, bw, SEARCH_H, Math.min(10,MenuLayout.style().menuRadius.getFloat()), 1, ColorUtil.fade(accent,hv));
+		Render2D.centeredText(ctx, "☰ " + Lang.get("zerovisual.profiles.title"), bx + bw / 2, y + 6, ColorUtil.lerp(Theme.menuMuted(), Theme.menuInk(), hv));
 	}
 
 	private float profilesX() {
@@ -169,21 +178,18 @@ public class ClickGuiScreen extends ZvScreen {
 		Render2D.centeredText(ctx, hovered.getDescription(), width / 2f, searchY() - 14, Theme.TEXT_MUTED);
 	}
 
-	// ---- Input ----
-
 	private double toLocalX(double x) {
-		return width / 2.0 + (x - width / 2.0) / scale;
+		return width / 2.0 + (x - width / 2.0 - menu.offsetX) / scale;
 	}
 
 	private double toLocalY(double y) {
-		return height / 2.0 + (y - height / 2.0) / scale;
+		return height / 2.0 + (y - height / 2.0 - menu.offset) / scale;
 	}
 
 	@Override
 	public boolean mouseClicked(double mouseX, double mouseY, int button) {
 		double mx = toLocalX(mouseX), my = toLocalY(mouseY);
 
-		// a key field waiting for input takes mouse buttons too (e.g. side buttons for zoom)
 		for (Panel panel : panels) {
 			if (panel.isListening() && panel.captureMouse(button)) return true;
 		}
@@ -200,10 +206,11 @@ public class ClickGuiScreen extends ZvScreen {
 			return true;
 		}
 
+		if (!MenuLayout.classic()) return menu.click(mx,my,button);
 		for (int i = panels.size() - 1; i >= 0; i--) {
 			Panel panel = panels.get(i);
 			if (!panel.isHovered(mx, my)) continue;
-			// bring to front
+
 			panels.remove(i);
 			panels.add(panel);
 			if (button == 0 && panel.isHeaderHovered(mx, my)) {
@@ -229,7 +236,7 @@ public class ClickGuiScreen extends ZvScreen {
 	public boolean mouseDragged(double mouseX, double mouseY, int button, double deltaX, double deltaY) {
 		if (dragging != null) {
 			dragging.state.x = (float) (toLocalX(mouseX) - dragOffsetX);
-			dragging.state.y = (float) (toLocalY(mouseY) - dragOffsetY);
+			dragging.state.y = Math.max(0, Math.min(searchY() - 20 - Panel.HEADER - 24, (float) (toLocalY(mouseY) - dragOffsetY)));
 			return true;
 		}
 		return super.mouseDragged(mouseX, mouseY, button, deltaX, deltaY);
@@ -238,6 +245,7 @@ public class ClickGuiScreen extends ZvScreen {
 	@Override
 	public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
 		double mx = toLocalX(mouseX), my = toLocalY(mouseY);
+		if (!MenuLayout.classic()) return menu.scroll(mx,my,verticalAmount);
 		for (int i = panels.size() - 1; i >= 0; i--) {
 			if (panels.get(i).isHovered(mx, my)) {
 				panels.get(i).scroll(verticalAmount);
@@ -298,6 +306,7 @@ public class ClickGuiScreen extends ZvScreen {
 
 	@Override
 	protected void removed() {
+		Render2D.captureGlass(false,0,0);
 		Blur.stop();
 	}
 
@@ -307,10 +316,8 @@ public class ClickGuiScreen extends ZvScreen {
 		client.displayGuiScreen(parent);
 	}
 
-	// ---- Layout persistence ----
-
-	/** Used when rolling back a failed profile load. */
 	public static void resetLayout() {
+		MenuLayout.load(null);
 		LAYOUT.clear();
 	}
 
@@ -323,10 +330,12 @@ public class ClickGuiScreen extends ZvScreen {
 			s.addProperty("open", state.open);
 			json.add(category.name(), s);
 		});
+		MenuLayout.save(json);
 		return json;
 	}
 
 	public static void loadLayout(JsonObject json) {
+		MenuLayout.load(json);
 		for (Category category : Category.values()) {
 			if (!json.has(category.name())) continue;
 			JsonObject s = json.getAsJsonObject(category.name());

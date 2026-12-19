@@ -5,10 +5,18 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import org.jetbrains.annotations.Nullable;
 
-/** The living entity you hit last, fed by the attack callback. Used by TargetHUD and TargetESP. */
 public final class TargetTracker {
 	private static LivingEntity target;
 	private static long lastAttack;
+	private static Object owner;
+
+	public static void tick() {
+		if (target != null && (owner != Minecraft.getInstance().player || target.level() != Minecraft.getInstance().level
+				|| System.currentTimeMillis() - lastAttack > 10000)) {
+			target = null;
+			owner = null;
+		}
+	}
 
 	private TargetTracker() {
 	}
@@ -16,18 +24,17 @@ public final class TargetTracker {
 	public static void onAttack(Entity entity) {
 		if (entity instanceof LivingEntity living) {
 			target = living;
+			owner = Minecraft.getInstance().player;
 			lastAttack = System.currentTimeMillis();
 		}
 	}
 
-	/** The last hit entity, dead or alive, if it was hit within {@code keepMs} (for kill effects). */
 	@Nullable
 	public static LivingEntity lastAttacked(long keepMs) {
 		if (target == null || System.currentTimeMillis() - lastAttack > keepMs) return null;
 		return target;
 	}
 
-	/** The last hit entity if it is still alive, near and was hit within {@code keepMs}. */
 	@Nullable
 	public static LivingEntity get(long keepMs) {
 		Minecraft mc = Minecraft.getInstance();

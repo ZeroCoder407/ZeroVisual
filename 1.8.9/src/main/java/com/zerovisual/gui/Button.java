@@ -2,7 +2,6 @@ package com.zerovisual.gui;
 
 import com.zerovisual.render.DrawContext;
 
-/** A button of the menus, in the rounded style of ButtonStyle. */
 public class Button extends ZvScreen.Widget {
 	public interface Action {
 		void press(Button button);

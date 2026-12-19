@@ -22,10 +22,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import java.util.List;
 
-/**
- * ChatTweaks (timestamps, background opacity, slide-in) and ChatHeads (the head of the sender).
- * While drawChat walks the lines, the line being drawn is remembered from its getUpdatedCounter call.
- */
 @Mixin(GuiNewChat.class)
 public class GuiNewChatMixin {
 	@Shadow
@@ -51,7 +47,6 @@ public class GuiNewChatMixin {
 		return client == null ? null : client.modules().get(ChatHeads.class);
 	}
 
-	/** A new message: the time in front, once (the stored message keeps it when the chat is rebuilt). */
 	@ModifyArg(method = "printChatMessageWithOptionalDeletion", at = @At(value = "INVOKE",
 		target = "Lnet/minecraft/client/gui/GuiNewChat;setChatLine(Lnet/minecraft/util/IChatComponent;IIZ)V"), index = 0)
 	private IChatComponent zerovisual$timestamp(IChatComponent message) {
@@ -61,11 +56,11 @@ public class GuiNewChatMixin {
 
 	@Inject(method = "setChatLine", at = @At("HEAD"))
 	private void zerovisual$beginMessage(IChatComponent message, int id, int updateCounter, boolean displayOnly, CallbackInfo ci) {
+		if (!displayOnly) com.zerovisual.module.impl.minigames.MiniGameHud.announcement(message.getUnformattedText());
 		ChatHeads heads = zerovisual$heads();
 		if (heads != null) heads.beginMessage(message);
 	}
 
-	/** The text is wrapped narrower when a head goes in front of it; the number of lines is remembered. */
 	@Redirect(method = "setChatLine", at = @At(value = "INVOKE",
 		target = "Lnet/minecraft/client/gui/GuiUtilRenderComponents;splitText(Lnet/minecraft/util/IChatComponent;ILnet/minecraft/client/gui/FontRenderer;ZZ)Ljava/util/List;"))
 	private List<IChatComponent> zerovisual$wrap(IChatComponent message, int width, FontRenderer font, boolean trim, boolean forceColor) {
@@ -87,7 +82,6 @@ public class GuiNewChatMixin {
 		return line.getUpdatedCounter();
 	}
 
-	/** The background of a line: the opacity of ChatTweaks, moved with the slide-in. */
 	@Redirect(method = "drawChat", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/GuiNewChat;drawRect(IIIII)V", ordinal = 0))
 	private void zerovisual$lineBackground(int left, int top, int right, int bottom, int color) {
 		ChatTweaks tweaks = zerovisual$tweaks();
@@ -95,7 +89,7 @@ public class GuiNewChatMixin {
 			Gui.drawRect(left, top, right, bottom, color);
 			return;
 		}
-		// vanilla uses half the text alpha: the setting goes from none to twice that
+
 		int alpha = Math.min(255, Math.round((color >>> 24) * 2 * tweaks.background.getFloat()));
 		int offset = Math.round(tweaks.lineOffset(zerovisual$line));
 		if (alpha > 0) Gui.drawRect(left + offset, top, right + offset, bottom, alpha << 24);

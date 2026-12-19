@@ -14,7 +14,6 @@ import net.minecraft.client.util.DefaultSkinHelper;
 import net.minecraft.text.Text;
 import net.minecraft.util.Uuids;
 
-/** Pill in the top left corner of the title screen: current nickname, opens the account manager. */
 public class AccountButton extends ClickableWidget {
 	private final Screen parent;
 	private final Anim hover = new Anim(18f, 0f);

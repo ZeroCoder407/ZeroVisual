@@ -12,7 +12,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public class WorldMixin {
 	@Inject(method = {"getRainGradient", "getThunderGradient"}, at = @At("HEAD"), cancellable = true)
 	private void zerovisual$noWeather(float delta, CallbackInfoReturnable<Float> cir) {
-		// client world only, never the integrated server
+
 		if (!((World) (Object) this).isClient()) return;
 		ZeroVisualClient client = ZeroVisualClient.get();
 		if (client != null && client.modules().get(NoWeather.class).isEnabled()) cir.setReturnValue(0f);

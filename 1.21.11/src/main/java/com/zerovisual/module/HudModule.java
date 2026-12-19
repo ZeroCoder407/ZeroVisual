@@ -3,34 +3,30 @@ package com.zerovisual.module;
 import com.zerovisual.gui.HudEditor;
 import net.minecraft.client.gui.GuiGraphics;
 
-/**
- * A module that draws an element on the in-game HUD.
- * Draggable elements remember their position as a fraction of the free screen space,
- * so they stay in place when the window or GUI scale changes.
- */
 public abstract class HudModule extends Module {
-	/** Normalized position 0..1, or -1 for the default position. */
+
 	private float hudX = -1, hudY = -1;
 	private float lastX, lastY, lastW, lastH;
 	private long lastRenderTime;
 
 	protected HudModule(String name, String description) {
-		super(name, description, Category.HUD);
+		this(name, description, Category.HUD);
+	}
+
+	protected HudModule(String name, String description, Category category) {
+		super(name, description, category);
 	}
 
 	public abstract void render(GuiGraphics ctx, float tickDelta);
 
-	/** Whether the element can be moved in the chat screen. */
 	public boolean isDraggable() {
 		return false;
 	}
 
-	/** Top-left corner used until the player moves the element. */
 	protected float[] defaultPosition(float screenW, float screenH, float w, float h) {
 		return new float[]{6, 6};
 	}
 
-	/** Resolves the element position for this frame and records its bounds for dragging. */
 	protected float[] place(GuiGraphics ctx, float w, float h) {
 		float sw = ctx.guiWidth();
 		float sh = ctx.guiHeight();
@@ -53,7 +49,6 @@ public abstract class HudModule extends Module {
 		return new float[]{x, y};
 	}
 
-	/** Moves the element so its top-left corner is at (x, y) in scaled pixels. */
 	public void moveTo(float x, float y, float screenW, float screenH) {
 		float freeW = Math.max(1, screenW - lastW);
 		float freeH = Math.max(1, screenH - lastH);
@@ -83,7 +78,6 @@ public abstract class HudModule extends Module {
 		hudY = y;
 	}
 
-	/** True if the element was drawn in the last few frames (it can be hidden, e.g. TargetHUD without a target). */
 	public boolean isOnScreen() {
 		return System.currentTimeMillis() - lastRenderTime < 150;
 	}
@@ -108,7 +102,6 @@ public abstract class HudModule extends Module {
 		return lastH;
 	}
 
-	/** True while the chat is open and HUD elements can be dragged. */
 	protected boolean isEditing() {
 		return HudEditor.isEditing();
 	}

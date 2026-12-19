@@ -3,15 +3,10 @@ package com.zerovisual.emote;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * A looping emote as a list of poses at given times. Between the poses everything eases.
- * The height of the hips comes from the legs, so the lower foot always stays on the floor; {@code lift} adds a jump.
- */
 final class Keys implements Emote.Animation {
-	/** Length of the thigh and of the shin, in model pixels. */
+
 	private static final float SEGMENT = 6;
 
-	/** One pose. All the setters return this, so a pose reads as one line. */
 	static final class Pose {
 		final EmotePose p = new EmotePose();
 		float lift;
@@ -62,7 +57,6 @@ final class Keys implements Emote.Animation {
 			return this;
 		}
 
-		/** Weight shifted sideways, and the hips turned and tilted. */
 		Pose hip(float x, float ry, float rz) {
 			p.hipX = x;
 			p.hipRy = ry;

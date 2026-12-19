@@ -36,7 +36,6 @@ public abstract class Setting<T> {
 		set(defaultValue);
 	}
 
-	/** Shows the setting in the GUI only while the condition holds. */
 	@SuppressWarnings("unchecked")
 	public <S extends Setting<T>> S visibleWhen(BooleanSupplier condition) {
 		this.visibility = condition;

@@ -19,7 +19,6 @@ import org.joml.Quaternionf;
 
 import java.time.LocalDate;
 
-/** Falling leaves, snow, petals or fluff around you. Auto follows the real season. */
 public class Seasons extends Module {
 	public final ModeSetting mode = add(new ModeSetting("Mode", "Auto", "Auto", "Autumn", "Winter", "Spring", "Summer"));
 	public final NumberSetting count = add(new NumberSetting("Count", 350, 50, 800, 10));

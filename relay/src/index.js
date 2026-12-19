@@ -1,6 +1,3 @@
-// ZeroVisual relay: passes "this player started or stopped an emote" and "this player listens to this track" between
-// players in the same room, and answers music searches (see music.js).
-// A room is a hash of the server address. Nothing is stored: when the last player leaves, the room is gone.
 import { handleMusic, SERVICES, TRACK_ID } from "./music.js";
 import { handleAi } from "./ai.js";
 import { LINK, PlayerLink } from "./link.js";
@@ -45,10 +42,10 @@ export class EmoteRoom {
 		if (sockets.length >= MAX_PLAYERS) return new Response("Room is full", { status: 503 });
 		const uuid = new URL(request.url).searchParams.get("uuid");
 		const pair = new WebSocketPair();
-		// hibernation: an idle room costs nothing, and the player id stays with the socket
+
 		this.state.acceptWebSocket(pair[1]);
 		pair[1].serializeAttachment({ uuid, emote: null, music: null, look: null, minute: 0, count: 0 });
-		// the newcomer sees who is already dancing, what the others listen to and their cosmetics
+
 		for (const other of sockets) {
 			const info = other.deserializeAttachment();
 			if (info?.emote) pair[1].send(JSON.stringify({ t: "play", uuid: info.uuid, id: info.emote }));
@@ -65,7 +62,7 @@ export class EmoteRoom {
 			info.minute = minute;
 			info.count = 0;
 		}
-		// the counter must survive every early return, or malformed messages bypass the limit
+
 		if (++info.count > MAX_MESSAGES_PER_MINUTE) {
 			socket.serializeAttachment(info);
 			return;
@@ -88,12 +85,12 @@ export class EmoteRoom {
 			info.emote = null;
 			this.broadcast(socket, { t: "stop", uuid: info.uuid });
 		} else if (message.t === "music") {
-			// a track and where in it the player is; no track: the player stopped listening
+
 			const pos = Number(message.pos);
 			const svc = message.svc;
 			if ((SERVICES.includes(svc) || svc === "system") && TRACK_ID.test(message.id ?? "") && Number.isInteger(pos) && pos >= 0 && pos <= MAX_POSITION_MS) {
 				info.music = { svc, id: message.id, pos, paused: message.paused === true, at: Date.now() };
-				// the system player (what plays in Windows) has nothing to look up: its names come along
+
 				if (svc === "system") {
 					info.music.title = String(message.title ?? "").slice(0, 80);
 					info.music.artist = String(message.artist ?? "").slice(0, 60);
@@ -104,7 +101,7 @@ export class EmoteRoom {
 			}
 			this.broadcast(socket, musicMessage(info));
 		} else if (message.t === "look") {
-			// which of the player's cosmetics are on: the same short object to everybody, no other data
+
 			info.look = lookOf(message.cos);
 			this.broadcast(socket, { t: "look", uuid: info.uuid, cos: info.look });
 		}
@@ -129,13 +126,12 @@ export class EmoteRoom {
 			try {
 				socket.send(text);
 			} catch {
-				// this player just left
+
 			}
 		}
 	}
 }
 
-/** What a player listens to, with the position moved on to now while it plays. */
 function musicMessage(info) {
 	const m = info.music;
 	if (!m) return { t: "music", uuid: info.uuid };
@@ -145,10 +141,9 @@ function musicMessage(info) {
 	return out;
 }
 
-/** Only the known cosmetics and their ranges: an unknown or broken object clears the look. */
 function lookOf(cos) {
 	if (!cos || typeof cos !== "object") return null;
-	// the game sends the colour as a signed 32-bit int: back to the unsigned ARGB it is
+
 	const color = (v) => (Number.isInteger(v) ? (v | 0) >>> 0 : 0);
 	const index = (v) => (Number.isInteger(v) ? Math.max(0, Math.min(9, v)) : 0);
 	return {

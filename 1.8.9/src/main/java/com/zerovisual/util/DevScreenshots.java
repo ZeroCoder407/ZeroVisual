@@ -14,10 +14,6 @@ import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
 import net.minecraftforge.fml.common.gameevent.TickEvent;
 
-/**
- * Development only: with the environment variable ZV_DEVSHOTS set, walks through the menu, a test world and the HUD
- * and saves screenshots to run/screenshots, then quits. Nobody presses anything.
- */
 public final class DevScreenshots {
 	private final Minecraft mc = Minecraft.getMinecraft();
 	private int step, wait;
@@ -44,7 +40,6 @@ public final class DevScreenshots {
 	private int musicStep;
 	private int armStep;
 
-	/** ZV_DEVSHOTS=music: the music player (needs a relay with /music: -Dzerovisual.relay=ws://127.0.0.1:8799). */
 	private void music() {
 		wait = 30;
 		switch (musicStep++) {
@@ -116,7 +111,7 @@ public final class DevScreenshots {
 		}
 		if (step == 0 && !(mc.currentScreen instanceof GuiMainMenu)) return;
 		if (step == 0 && !titleShot) {
-			// the title screen as a fresh install shows it (a previous run may have changed the settings)
+
 			com.zerovisual.module.impl.utilities.MainMenu menu = ZeroVisualClient.get().modules().get(com.zerovisual.module.impl.utilities.MainMenu.class);
 			menu.background.set(true);
 			menu.customLogo.set(true);
@@ -156,8 +151,41 @@ public final class DevScreenshots {
 				wait = 80;
 				break;
 			case 4:
+				boolean sakura = "sakura".equals(System.getenv("ZV_DEVSHOTS"));
+				if (sakura || "killfx".equals(System.getenv("ZV_DEVSHOTS"))) {
+					com.zerovisual.module.impl.cosmetics.KillEffect fx = ZeroVisualClient.get().modules().get(com.zerovisual.module.impl.cosmetics.KillEffect.class);
+					switch (armStep++) {
+						case 0:
+							fx.setEnabled(true);
+							mc.gameSettings.fovSetting = 50;
+							mc.thePlayer.sendChatMessage("/effect @p clear");
+							mc.thePlayer.sendChatMessage("/time set 6000");
+							mc.gameSettings.thirdPersonView = 0;
+							mc.gameSettings.hideGUI = true;
+							mc.thePlayer.rotationYaw = mc.thePlayer.rotationPitch = 0;
+							wait = 25;
+							break;
+						case 1: case 5:
+							net.minecraft.client.entity.EntityOtherPlayerMP victim = new net.minecraft.client.entity.EntityOtherPlayerMP(mc.theWorld, mc.thePlayer.getGameProfile());
+							victim.setPositionAndRotation(mc.thePlayer.posX, mc.thePlayer.posY, mc.thePlayer.posZ + 5, 180, 0);
+							victim.prevRenderYawOffset = victim.renderYawOffset = victim.prevRotationYawHead = victim.rotationYawHead = 180;
+							fx.style.set(sakura ? "Sakura" : armStep == 2 ? "Hell" : "ArmsLegs");
+							fx.trigger(victim);
+							wait = 21;
+							break;
+						case 2: shot(sakura ? "zv_sakura_hell_open" : "zv_hell_open"); wait = 10; break;
+						case 3: shot(sakura ? "zv_sakura_hell_pull" : "zv_hell_pull"); wait = 52; break;
+						case 4: shot(sakura ? "zv_sakura_hell_end" : "zv_hell_end"); wait = 5; break;
+						case 6: shot(sakura ? "zv_sakura_arms_lift" : "zv_arms_lift"); wait = 13; break;
+						case 7: shot(sakura ? "zv_sakura_arms_split" : "zv_arms_split"); wait = 14; break;
+						case 8: shot(sakura ? "zv_sakura_arms_land" : "zv_arms_land"); wait = 36; break;
+						case 9: shot(sakura ? "zv_sakura_arms_end" : "zv_arms_end"); wait = 5; break;
+						default: mc.gameSettings.hideGUI = false; mc.shutdown();
+					}
+					return;
+				}
 				if ("arm".equals(System.getenv("ZV_DEVSHOTS"))) {
-					// DEBUG-ARM: one emote, then quit
+
 					if (armStep == 0) {
 						for (Module m : ZeroVisualClient.get().modules().getModules()) {
 							String n = m.getName();
@@ -236,7 +264,7 @@ public final class DevScreenshots {
 				mc.gameSettings.thirdPersonView = 2;
 				mc.gameSettings.fovSetting = 40;
 				mc.thePlayer.rotationPitch = 10;
-				// through the wheel, as a player does: its blur must go away when it closes
+
 				com.zerovisual.gui.EmoteWheelScreen.keepOpen = true;
 				mc.displayGuiScreen(new com.zerovisual.gui.EmoteWheelScreen(ZeroVisualClient.get().modules().get(com.zerovisual.module.impl.cosmetics.EmoteMenu.class)));
 				wait = 10;
@@ -262,6 +290,12 @@ public final class DevScreenshots {
 				break;
 			case 16:
 				mc.gameSettings.fovSetting = 70;
+				mc.theWorld.sendQuittingDisconnectingPacket();
+				mc.loadWorld(null);
+				mc.displayGuiScreen(new GuiMainMenu());
+				wait = 40;
+				break;
+			case 17:
 				mc.shutdown();
 				break;
 			default:

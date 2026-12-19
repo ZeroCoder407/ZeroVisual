@@ -7,7 +7,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
 
-/** Leaves, snow, petals or fluff falling around a point, carried by the wind, lying on the ground for a while. */
 public final class SeasonFx {
 	public enum Kind {
 		AUTUMN(1.1f, 0.9f, false, 0xD9541E, 0xE8962A, 0xF0C03C, 0xA83A1E, 0xC4761F),
@@ -27,7 +26,6 @@ public final class SeasonFx {
 		}
 	}
 
-	/** The height things land on in a block column. */
 	@FunctionalInterface
 	public interface Ground {
 		double at(int x, int z);
@@ -95,7 +93,7 @@ public final class SeasonFx {
 				f.blockX = bx;
 				f.blockZ = bz;
 				f.ground = ground.at(bx, bz);
-				if (f.ground > f.y + 1) { // ran into a wall
+				if (f.ground > f.y + 1) {
 					respawn(f, x, y, z, height, true, ground);
 					continue;
 				}
@@ -131,7 +129,6 @@ public final class SeasonFx {
 		f.color = kind.palette[random.nextInt(kind.palette.length)];
 	}
 
-	/** Draws everything. {@code shade} darkens the colors with the light around, 1 is full daylight. */
 	public void draw(Quads q, double camX, double camY, double camZ, Quaternionf cameraRotation, float size, float shade) {
 		for (Flake f : flakes) {
 			float x = (float) (f.x - camX), y = (float) (f.y - camY), z = (float) (f.z - camZ);
@@ -162,7 +159,7 @@ public final class SeasonFx {
 		float alpha = Math.min(f.age / FADE_IN, 1);
 		float edge = (float) Math.max(Math.abs(f.x - centerX), Math.abs(f.z - centerZ)) / radius;
 		alpha *= clamp((1 - edge) / 0.25f);
-		alpha *= clamp((distance - 0.3f) / 0.9f); // nothing big passes right in front of the eye
+		alpha *= clamp((distance - 0.3f) / 0.9f);
 		if (f.landed >= 0) alpha *= clamp((stay - f.landed) / FADE_OUT);
 		return alpha;
 	}
@@ -225,7 +222,7 @@ public final class SeasonFx {
 		double x, y, z, ground;
 		int blockX, blockZ;
 		float age, spin;
-		float landed = -1; // seconds on the ground, negative while in the air
+		float landed = -1;
 		int color;
 		final float phase = random.nextFloat() * TWO_PI;
 		final float swaySpeed = 0.8f + random.nextFloat() * 1.2f;
@@ -233,6 +230,6 @@ public final class SeasonFx {
 		final float drag = 0.7f + random.nextFloat() * 0.6f;
 		final float weight = 0.75f + random.nextFloat() * 0.5f;
 		final float scale = 0.75f + random.nextFloat() * 0.5f;
-		final float lift = 0.012f + random.nextFloat() * 0.02f; // leaves on the ground do not flicker into each other
+		final float lift = 0.012f + random.nextFloat() * 0.02f;
 	}
 }

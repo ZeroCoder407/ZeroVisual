@@ -5,7 +5,8 @@ public enum Category {
 	COSMETICS("Cosmetics", "✦"),
 	HUD("HUD", "▣"),
 	UTILITIES("Utilities", "⚙"),
-	PERFORMANCE("Performance", "⚡");
+	PERFORMANCE("Performance", "⚡"),
+	MINIGAMES("ForMiniGames", "✦");
 
 	private final String displayName;
 	private final String icon;

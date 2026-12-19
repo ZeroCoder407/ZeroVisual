@@ -6,10 +6,6 @@ import net.minecraft.client.gui.widget.ClickableWidget;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.text.Text;
 
-/**
- * A 1.16.5 screen with the input and render methods of the newer versions (the DrawContext takes a MatrixStack),
- * so the menus share their layout code with 1.21.x.
- */
 public abstract class ZScreen16 extends Screen {
 	protected ZScreen16(Text title) {
 		super(title);

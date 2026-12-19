@@ -16,12 +16,6 @@ import java.io.Writer;
 import java.nio.charset.StandardCharsets;
 import java.util.Locale;
 
-/**
- * The "system player": what plays anywhere in Windows (Yandex Music, VK or YouTube Music in a browser, Spotify, ...),
- * read from the media overlay Windows shows next to the volume, with its buttons. A small PowerShell script
- * (assets/zerovisual/media/system_media.ps1) talks to Windows' own media API; nothing leaves the computer.
- * No Minecraft classes here.
- */
 public final class SystemMedia {
 	public static final String SERVICE = "system";
 	private static final String SCRIPT = "/assets/zerovisual/media/system_media.ps1";
@@ -44,8 +38,8 @@ public final class SystemMedia {
 	private SystemMedia() {
 	}
 
-	/** Every game tick: starts or stops the script with the setting. */
 	public static void tick(boolean on) {
+		if ((!on || !WINDOWS) && !enabled && process == null) return;
 		enabled = on && WINDOWS;
 		if (!enabled) {
 			stopScript();
@@ -54,7 +48,6 @@ public final class SystemMedia {
 		if (process == null && System.currentTimeMillis() >= nextStart) startScript();
 	}
 
-	/** What plays in Windows now, or null. */
 	public static MusicTrack track() {
 		return enabled ? track : null;
 	}
@@ -74,7 +67,6 @@ public final class SystemMedia {
 		return canSeek;
 	}
 
-	/** The cover image (PNG or JPEG bytes) of the current track, or null; the version goes up with each new one. */
 	public static byte[] cover() {
 		return cover;
 	}
@@ -103,8 +95,6 @@ public final class SystemMedia {
 		position = Math.max(0, ms);
 		positionAt = System.currentTimeMillis();
 	}
-
-	// ---- the script ----
 
 	private static void send(String command) {
 		Writer w = commands;
@@ -152,7 +142,7 @@ public final class SystemMedia {
 				in.write("quit\n".getBytes(StandardCharsets.UTF_8));
 				in.flush();
 			} catch (IOException ignored) {
-				// it is gone already
+
 			}
 			p.destroy();
 		}
@@ -164,7 +154,7 @@ public final class SystemMedia {
 		File file = new File(dir, "system_media.ps1");
 		try (InputStream in = SystemMedia.class.getResourceAsStream(SCRIPT); OutputStream out = new FileOutputStream(file)) {
 			if (in == null) throw new IOException("script missing");
-			// a UTF-8 mark, so Windows PowerShell 5 reads the file as UTF-8
+
 			out.write(new byte[]{(byte) 0xEF, (byte) 0xBB, (byte) 0xBF});
 			byte[] buffer = new byte[8192];
 			int n;
@@ -180,11 +170,11 @@ public final class SystemMedia {
 				try {
 					receive(line);
 				} catch (RuntimeException ignored) {
-					// a line it could not describe
+
 				}
 			}
 		} catch (IOException ignored) {
-			// the script ended
+
 		}
 		synchronized (SystemMedia.class) {
 			if (process == p) {
@@ -199,10 +189,10 @@ public final class SystemMedia {
 		byte[] buffer = new byte[1024];
 		try {
 			while (errors.read(buffer) >= 0) {
-				// read and dropped, so a full pipe never stops the script
+
 			}
 		} catch (IOException ignored) {
-			// the script ended
+
 		}
 	}
 
@@ -231,7 +221,7 @@ public final class SystemMedia {
 		if (!"media".equals(type)) return;
 		String title = str(m, "title");
 		String artist = str(m, "artist");
-		// a page that names nothing (a bare audio file in a tab) gives its address as the title
+
 		if (title.isEmpty() || title.matches("(?i)^(https?://)?[\\w.-]+\\.[a-z]{2,}/\\S*$")) {
 			if (track != null) MusicPlayer.changed();
 			track = null;
@@ -256,7 +246,6 @@ public final class SystemMedia {
 		return o.has(key) && !o.get(key).isJsonNull() ? o.get(key).getAsString().trim() : "";
 	}
 
-	/** "Yandex.Music_...!App", "chrome.exe" and the like, as people call them. */
 	static String appName(String id) {
 		String s = id.toLowerCase(Locale.ROOT);
 		if (s.contains("yandex.music") || s.contains("yandexmusic")) return "Яндекс Музыка";

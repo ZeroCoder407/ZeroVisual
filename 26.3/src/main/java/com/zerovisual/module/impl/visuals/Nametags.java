@@ -34,11 +34,6 @@ import org.joml.Matrix4f;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Replaces the vanilla player name tags with styled ones (health, ping, armor).
- * Tags are only drawn where the game itself decided to show a name tag (AvatarRendererMixin replaces the
- * vanilla tag in place), so hidden team name tags stay hidden and sneaking players are not visible through walls.
- */
 public class Nametags extends Module {
 	private static final EquipmentSlot[] ITEM_SLOTS = {
 		EquipmentSlot.MAINHAND, EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET, EquipmentSlot.OFFHAND
@@ -55,10 +50,6 @@ public class Nametags extends Module {
 		super("Nametags", "Styled player name tags with health, ping and armor", Category.VISUALS);
 	}
 
-	/**
-	 * Called instead of the vanilla name tag of a player, while the player is submitted.
-	 * Returns true when the vanilla tag must be skipped.
-	 */
 	public boolean replace(AvatarRenderState state, SubmitNodeCollector collector) {
 		if (state.nameTag == null || state.nameTagAttachment == null) return false;
 		Camera camera = mc.gameRenderer.mainCamera();
@@ -67,7 +58,6 @@ public class Nametags extends Module {
 		return true;
 	}
 
-	/** Your own tag in third person (the game never shows it). */
 	public void render(WorldContext context) {
 		if (mc.player == null || mc.level == null || !self.get()) return;
 		if (mc.options.getCameraType() == CameraType.FIRST_PERSON || mc.player.isInvisible()) return;
@@ -80,7 +70,7 @@ public class Nametags extends Module {
 	private void draw(int id, Vec3 pos, Component name, boolean sneaking, Camera camera) {
 		Entity entity = mc.level != null ? mc.level.getEntity(id) : null;
 		Player player = entity instanceof Player p ? p : null;
-		// sneaking players keep the vanilla rule: no tag through walls
+
 		boolean seeThrough = !sneaking;
 		Vec3 cam = camera.position();
 		float s = 0.025f * scale.getFloat();
@@ -146,7 +136,7 @@ public class Nametags extends Module {
 		float startX = -stacks.size() * 16 / 2f;
 		for (int i = 0; i < stacks.size(); i++) {
 			ItemStack stack = stacks.get(i);
-			// a state per item: submissions are rendered later
+
 			ItemStackRenderState itemState = new ItemStackRenderState();
 			mc.getItemModelResolver().updateForTopItem(itemState, stack, ItemDisplayContext.GUI, mc.level, player, 0);
 			PoseStack matrices = new PoseStack();

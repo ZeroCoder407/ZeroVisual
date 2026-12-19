@@ -9,10 +9,6 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.util.ResourceLocation;
 import org.lwjgl.opengl.GL11;
 
-/**
- * What the newer versions get from the game's DrawContext, on 1.8.9: the GUI is drawn right away with the
- * fixed-function matrix stack, so most of this forwards to GlStateManager and Gui.
- */
 public final class DrawContext {
 	private final Minecraft mc = Minecraft.getMinecraft();
 	private final ScaledResolution resolution;
@@ -42,7 +38,6 @@ public final class DrawContext {
 		return matrices;
 	}
 
-	/** Nothing is batched on 1.8.9. */
 	public void draw() {
 	}
 
@@ -69,7 +64,6 @@ public final class DrawContext {
 		GlStateManager.popMatrix();
 	}
 
-	/** The stack count and the durability bar. */
 	public void drawStackOverlay(ItemStack stack, int x, int y) {
 		if (stack == null) return;
 		mc.getRenderItem().renderItemOverlayIntoGUI(mc.fontRendererObj, stack, x, y, null);
@@ -85,7 +79,6 @@ public final class DrawContext {
 		Gui.drawModalRectWithCustomSizedTexture(x, y, u, v, w, h, textureW, textureH);
 	}
 
-	/** Clips drawing to a rectangle in GUI coordinates, ignoring the matrix (as the vanilla scissor of the newer versions does not). */
 	public void enableScissor(int x1, int y1, int x2, int y2) {
 		int scale = resolution.getScaleFactor();
 		GL11.glEnable(GL11.GL_SCISSOR_TEST);
@@ -96,7 +89,6 @@ public final class DrawContext {
 		GL11.glDisable(GL11.GL_SCISSOR_TEST);
 	}
 
-	/** The fixed-function model-view matrix, with the method names of the newer versions' MatrixStack. */
 	public static final class Matrices {
 		public void push() {
 			GlStateManager.pushMatrix();
@@ -114,7 +106,6 @@ public final class DrawContext {
 			GlStateManager.scale(x, y, z);
 		}
 
-		/** Turns around the Z axis by {@code degrees}. */
 		public void rotateZ(float degrees) {
 			GlStateManager.rotate(degrees, 0, 0, 1);
 		}

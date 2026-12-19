@@ -18,7 +18,6 @@ import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 import org.joml.Matrix4f;
 
-/** Translucent gradient wings on your back that slowly flap (third person and other players). */
 public class Wings extends Module {
 	private static final float[][] SHAPE = {
 		{0.10f, 0.22f}, {0.32f, 0.42f}, {0.55f, 0.55f}, {0.78f, 0.58f}, {0.95f, 0.50f}, {1.00f, 0.32f},

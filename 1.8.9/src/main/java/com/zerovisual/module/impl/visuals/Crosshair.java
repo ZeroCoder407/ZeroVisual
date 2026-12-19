@@ -11,7 +11,6 @@ import com.zerovisual.setting.ModeSetting;
 import com.zerovisual.setting.NumberSetting;
 import com.zerovisual.render.DrawContext;
 
-/** Replaces the vanilla crosshair. Drawn from InGameHudMixin. */
 public class Crosshair extends Module {
 	public final ModeSetting style = add(new ModeSetting("Style", "Cross", "Cross", "Cross + Dot", "Dot", "Circle", "Circle + Dot", "T", "Square", "Brackets", "Chevron", "Diamond"));
 	public final NumberSetting size = add(new NumberSetting("Size", 5, 2, 12, 0.5)
@@ -76,7 +75,7 @@ public class Crosshair extends Module {
 				break;
 			}
 			case "Chevron": {
-				// two diagonal strokes meeting under the centre, drawn as steps so they stay pixel sharp
+
 				int steps = Math.max(2, Math.round(s));
 				for (int i = 0; i < steps; i++) {
 					Render2D.rect(ctx, cx - i - t, cy + g + steps - i, t, t, 0, c);

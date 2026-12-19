@@ -11,8 +11,6 @@ import org.joml.Quaternionf;
 import org.joml.Vector3f;
 import org.lwjgl.opengl.GL11;
 
-
-/** World effects for 1.16.5: camera-relative geometry through the vanilla Tessellator. */
 public final class WorldRender {
 	private static Matrix4f view;
 	private static final java.util.Deque<State> states = new java.util.ArrayDeque<>();
@@ -56,14 +54,12 @@ public final class WorldRender {
 		if (state.blend) RenderSystem.enableBlend(); else RenderSystem.disableBlend();
 	}
 
-	/** Matrix at a world position, facing the camera. */
 	public static Matrix4f billboard(Vec3d pos, Vec3d cam, Quaternionf cameraRotation) {
 		return new Matrix4f()
 			.translate((float) (pos.x - cam.x), (float) (pos.y - cam.y), (float) (pos.z - cam.z))
 			.rotate(cameraRotation);
 	}
 
-	/** Matrix lying flat (XZ plane) at a world position. */
 	public static Matrix4f flat(Vec3d pos, Vec3d cam) {
 		return new Matrix4f()
 			.translate((float) (pos.x - cam.x), (float) (pos.y - cam.y), (float) (pos.z - cam.z))
@@ -135,7 +131,6 @@ public final class WorldRender {
 		if (cull) RenderSystem.enableCull(); else RenderSystem.disableCull();
 	}
 
-	/** Camera transform for immediate world shapes; null while drawing GUI or vanilla text. */
 	public static Matrix4f view(Matrix4f model) {
 		return view == null ? model : new Matrix4f(view).mul(model);
 	}
@@ -145,7 +140,6 @@ public final class WorldRender {
 		Render2D.shape(m, x, y, w, h, radius, thickness, softness, topLeft, topRight, bottomRight, bottomLeft);
 	}
 
-	/** The top of a block, bent by the wave; the side faces only where the neighbour is open. */
 	public static void bentTop(net.minecraft.block.BlockState state, net.minecraft.util.math.BlockPos pos, float x, float y, float z,
 							   boolean[] open, com.zerovisual.fx.WaveSheet.Heights heights) {
 		net.minecraft.client.MinecraftClient mc = net.minecraft.client.MinecraftClient.getInstance();
@@ -177,7 +171,6 @@ public final class WorldRender {
 		net.minecraft.client.render.Tessellator.getInstance().draw();
 	}
 
-	/** Nothing is queued separately on 1.16.5. */
 	public static void flush() {
 	}
 }

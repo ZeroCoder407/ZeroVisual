@@ -16,14 +16,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.WeakHashMap;
 
-/**
- * Shows the head of the player who wrote a chat message next to it. The sender is the online player
- * whose name appears first near the start of the message (works with ranks and prefixes). Applied in ChatHudMixin.
- */
 public class ChatHeads extends Module {
-	/** Space taken by the head in front of the text. */
+
 	public static final int OFFSET = 10;
-	/** The name must start within this many characters, so names mentioned later in a message are ignored. */
+
 	private static final int MAX_NAME_POSITION = 40;
 
 	private final Map<ChatLine, Head> heads = Collections.synchronizedMap(new WeakHashMap<>());
@@ -34,28 +30,24 @@ public class ChatHeads extends Module {
 		setEnabled(true);
 	}
 
-	/** Start of ChatHud#addVisibleMessage: find the sender of the message. */
 	public void beginMessage(IChatComponent content) {
 		pending = isEnabled() ? findSender(content.getUnformattedText()) : null;
 	}
 
-	/** Width available for the text of the message being added. */
 	public int wrapWidth(int width) {
 		return pending != null ? width - OFFSET : width;
 	}
 
-	/** End of ChatHud#addVisibleMessage: the first {@code count} visible lines belong to the message. */
 	public void endMessage(List<ChatLine> visible, int count) {
 		if (pending == null) return;
 		count = Math.min(count, visible.size());
 		for (int i = 0; i < count; i++) {
-			// lines are inserted at the front, so the first line of the message has the highest index
+
 			heads.put(visible.get(i), new Head(pending, i == count - 1));
 		}
 		pending = null;
 	}
 
-	/** Draws the head for a chat line and returns the text offset (0 when the line has no head). */
 	public int drawHead(DrawContext ctx, ChatLine line, int y, int color) {
 		if (!isEnabled() || line == null) return 0;
 		Head head = heads.get(line);
@@ -85,7 +77,6 @@ public class ChatHeads extends Module {
 		return best != null ? best.getLocationSkin() : null;
 	}
 
-	/** Position of {@code name} in {@code text} as a whole word (Steve must not match Steve123), or -1. */
 	private static int indexOfWord(String text, String name) {
 		int from = 0;
 		while (true) {

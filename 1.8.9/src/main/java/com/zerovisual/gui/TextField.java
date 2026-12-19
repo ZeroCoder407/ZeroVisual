@@ -5,10 +5,6 @@ import com.zerovisual.render.Render2D;
 import net.minecraft.client.gui.GuiScreen;
 import org.lwjgl.input.Keyboard;
 
-/**
- * A one-line text input for the menus (1.8.9 has no text field that takes the menu font).
- * Typing goes to the end; Backspace, Ctrl+Backspace, Ctrl+V and Ctrl+A (clear on typing) work.
- */
 public class TextField extends ZvScreen.Widget {
 	public interface Filter {
 		boolean test(String text);
@@ -49,12 +45,10 @@ public class TextField extends ZvScreen.Widget {
 		this.color = 0xFF000000 | rgb;
 	}
 
-	/** A read-only field still selects and copies, but takes no typing. */
 	public void setEditable(boolean editable) {
 		this.editable = editable;
 	}
 
-	/** Shows dots instead of the text. */
 	public void setPassword(boolean password) {
 		this.password = password;
 	}
@@ -73,7 +67,7 @@ public class TextField extends ZvScreen.Widget {
 		if (!visible) return;
 		String shown = password ? repeat('•', text.length()) : text;
 		float maxW = width - 4;
-		// keep the end in view
+
 		while (shown.length() > 0 && Render2D.textWidthF(shown) > maxW) shown = shown.substring(1);
 		if (text.isEmpty() && !focused) {
 			Render2D.text(ctx, placeholder, x, y, Theme.TEXT_DIM);

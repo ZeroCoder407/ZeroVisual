@@ -9,7 +9,6 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** CrystalOptimizer: no healing beams between the crystals and the dragon. */
 @Mixin(RenderDragon.class)
 public class RenderDragonMixin {
 	@Inject(method = "drawRechargeRay", at = @At("HEAD"), cancellable = true)

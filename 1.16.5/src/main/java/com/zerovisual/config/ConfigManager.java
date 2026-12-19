@@ -21,13 +21,12 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Stream;
 
-/** Saves modules, settings, binds and GUI layout to config/zerovisual.json. */
 public class ConfigManager {
 	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 
 	private final Path file = FabricLoader.getInstance().getConfigDir().resolve("zerovisual.json");
 	private final ModuleManager modules;
-	/** Keep a failed startup config intact until an explicit successful profile load. */
+
 	private boolean saveBlocked;
 
 	public ConfigManager(ModuleManager modules) {
@@ -44,8 +43,6 @@ public class ConfigManager {
 			ZeroVisualClient.LOGGER.error("Config load failed; preserving the original file and blocking autosave", e);
 		}
 	}
-
-	// ---- Profiles: named copies of the whole config in config/zerovisual/profiles ----
 
 	private Path profilesDir() {
 		return file.resolveSibling("zerovisual").resolve("profiles");
@@ -89,7 +86,7 @@ public class ConfigManager {
 		try {
 			applySafely(new JsonParser().parse(Files.readString(path, StandardCharsets.UTF_8)).getAsJsonObject());
 			if (saveBlocked && Files.exists(file)) {
-				// Recovery is explicit, but retain the unreadable original for manual repair.
+
 				Path backup = Files.createTempFile(file.getParent(), "zerovisual-unreadable-", ".json");
 				Files.copy(file, backup, StandardCopyOption.REPLACE_EXISTING);
 			}
@@ -112,9 +109,15 @@ public class ConfigManager {
 		}
 	}
 
+	private static final boolean LEGACY_KEYS = false;
+	private JsonObject imported;
+
 	private void apply(JsonObject root) {
 		JsonObject moduleData = root.getAsJsonObject("modules");
+		if (moduleData == null && !root.has("gui")) throw new IllegalArgumentException("Missing profile data");
+		imported = moduleData;
 		if (moduleData != null) {
+			ProfileKeys.normalize(root, moduleData, LEGACY_KEYS);
 			for (Module module : modules.getModules()) {
 				JsonObject data = moduleData.getAsJsonObject(module.getName());
 				if (data != null) loadModule(module, data);
@@ -122,11 +125,26 @@ public class ConfigManager {
 		}
 
 		JsonObject gui = root.getAsJsonObject("gui");
-		if (gui != null) com.zerovisual.gui.ClickGuiScreen.loadLayout(gui);
+		if (gui != null) {
+			for (java.util.Map.Entry<String, JsonElement> entry : gui.entrySet()) {
+				if (!entry.getValue().isJsonObject()) continue;
+				JsonObject panel = entry.getValue().getAsJsonObject();
+				if (panel.has("x")) coordinate(panel, "x");
+				if (panel.has("y")) coordinate(panel, "y");
+			}
+			com.zerovisual.gui.ClickGuiScreen.resetLayout();
+			com.zerovisual.gui.ClickGuiScreen.loadLayout(gui);
+		}
+	}
+
+	private static float coordinate(JsonObject position, String axis) {
+		float value = position.get(axis).getAsFloat();
+		if (!Float.isFinite(value)) throw new IllegalArgumentException("Invalid layout coordinate: " + axis);
+		return value;
 	}
 
 	private void loadModule(Module module, JsonObject data) {
-		if (data.has("key")) module.setKey(data.get("key").getAsInt());
+		if (data.has("key")) module.setKey(ProfileKeys.decode(data.get("key").getAsInt(), LEGACY_KEYS, module.getName()));
 
 		JsonObject settings = data.getAsJsonObject("settings");
 		if (settings != null) {
@@ -138,7 +156,10 @@ public class ConfigManager {
 
 		if (module instanceof HudModule hud && data.has("hud")) {
 			JsonObject pos = data.getAsJsonObject("hud");
-			hud.setHudPosition(pos.get("x").getAsFloat(), pos.get("y").getAsFloat());
+			hud.setHudPosition(coordinate(pos, "x"), coordinate(pos, "y"));
+		} else if (module instanceof HudModule) {
+
+			((HudModule) module).resetPosition();
 		}
 
 		if (data.has("enabled")) module.setEnabled(data.get("enabled").getAsBoolean());
@@ -183,11 +204,18 @@ public class ConfigManager {
 		for (Module module : modules.getModules()) {
 			JsonObject data = new JsonObject();
 			data.addProperty("enabled", module.isEnabled());
-			data.addProperty("key", module.getKey());
+			int key = ProfileKeys.encode(module.getKey(), LEGACY_KEYS);
+			JsonObject previous = imported == null ? null : imported.getAsJsonObject(module.getName());
+			if (previous != null && previous.has("key")) {
+				int original = previous.get("key").getAsInt();
+				if (original > 0 && ProfileKeys.decode(original, LEGACY_KEYS, module.getName()) == module.getKey()) key = original;
+			}
+			data.addProperty("key", key);
 			JsonObject settings = new JsonObject();
 			for (Setting<?> setting : module.getSettings()) {
 				settings.add(setting.getName(), setting.toJson());
 			}
+			if (previous != null) ProfileKeys.keepMissing(previous.getAsJsonObject("settings"), settings);
 			data.add("settings", settings);
 			if (module instanceof HudModule hud && hud.hasCustomPosition()) {
 				JsonObject pos = new JsonObject();
@@ -197,6 +225,8 @@ public class ConfigManager {
 			}
 			moduleData.add(module.getName(), data);
 		}
+		ProfileKeys.keepMissing(imported, moduleData);
+		root.addProperty("keyFormat", "glfw");
 		root.add("modules", moduleData);
 		root.add("gui", com.zerovisual.gui.ClickGuiScreen.saveLayout());
 		return root;

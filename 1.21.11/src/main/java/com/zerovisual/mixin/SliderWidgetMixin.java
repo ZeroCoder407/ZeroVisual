@@ -13,7 +13,6 @@ import com.mojang.blaze3d.pipeline.RenderPipeline;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 
-/** Rounded dark slider track with an accent handle. */
 @Mixin(AbstractSliderButton.class)
 public abstract class SliderWidgetMixin extends AbstractWidget {
 	public SliderWidgetMixin(int x, int y, int width, int height, Component message) {

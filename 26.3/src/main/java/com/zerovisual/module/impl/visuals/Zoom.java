@@ -10,7 +10,6 @@ import com.zerovisual.setting.NumberSetting;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.minecraft.client.KeyMapping;
 
-/** OptiFine-style zoom while the zoom key is held. FOV is changed in GameRendererMixin. */
 public class Zoom extends Module {
 	private static KeyMapping zoomKey;
 
@@ -20,7 +19,7 @@ public class Zoom extends Module {
 	public final BooleanSetting scroll = add(new BooleanSetting("Scroll", true));
 
 	private final Anim anim = new Anim(14f, 1f);
-	/** Factor changed with the mouse wheel during the current zoom, or -1. */
+
 	private float scrolled = -1;
 
 	public Zoom() {
@@ -37,7 +36,6 @@ public class Zoom extends Module {
 		return isEnabled() && zoomKey != null && zoomKey.isDown() && mc.gui.screen() == null;
 	}
 
-	/** Returns the FOV divisor for the current frame (1 = no zoom). */
 	public float getDivisor() {
 		boolean zooming = isZooming();
 		if (!zooming) scrolled = -1;
@@ -49,7 +47,6 @@ public class Zoom extends Module {
 		return anim.update(target);
 	}
 
-	/** Mouse wheel while zooming; returns true when the scroll was used (the hotbar must not change). */
 	public boolean onScroll(double amount) {
 		if (!scroll.get() || !isZooming() || amount == 0) return false;
 		float current = scrolled > 0 ? scrolled : factor.getFloat();

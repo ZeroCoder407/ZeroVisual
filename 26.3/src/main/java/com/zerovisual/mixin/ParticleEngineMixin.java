@@ -15,7 +15,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(ParticleEngine.class)
 public class ParticleEngineMixin {
-	/** CrystalOptimizer: no explosion clouds (crystals, TNT); the explosion itself is unchanged. */
+
 	@Inject(method = "createParticle", at = @At("HEAD"), cancellable = true)
 	private void zerovisual$noExplosions(ParticleOptions options, double x, double y, double z, double xa, double ya, double za,
 										 CallbackInfoReturnable<Particle> cir) {
@@ -28,7 +28,6 @@ public class ParticleEngineMixin {
 		}
 	}
 
-	/** ParticleLimit: only a share of all particles is added (block breaking particles come here too). */
 	@Inject(method = "add", at = @At("HEAD"), cancellable = true)
 	private void zerovisual$limit(Particle particle, CallbackInfo ci) {
 		ZeroVisualClient client = ZeroVisualClient.get();

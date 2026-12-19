@@ -8,12 +8,8 @@ import com.zerovisual.setting.BooleanSetting;
 import com.zerovisual.setting.ColorSetting;
 import com.zerovisual.setting.NumberSetting;
 
-/**
- * Recolors the enchantment glint. The glint shader multiplies its purple texture by ColorModulator,
- * so the modulator is the wanted color divided by the texture's own color (RenderPhaseMixin).
- */
 public class GlintColor extends Module {
-	/** Brightest channels of the vanilla glint texture (157, 80, 249), normalized. */
+
 	private static final float TEX_R = 157 / 249f, TEX_G = 80 / 249f, TEX_B = 1f;
 
 	public final BooleanSetting useAccent = add(new BooleanSetting("Accent color", false));
@@ -27,7 +23,6 @@ public class GlintColor extends Module {
 		super("GlintColor", "Custom color of the enchantment glint", Category.VISUALS);
 	}
 
-	/** Glint texturing was set up: tint it. */
 	public void apply() {
 		int c;
 		if (rainbow.get()) c = java.awt.Color.HSBtoRGB((System.currentTimeMillis() % 4000) / 4000f, 0.8f, 1f);
@@ -38,7 +33,6 @@ public class GlintColor extends Module {
 		applied = true;
 	}
 
-	/** Glint texturing was cleared: restore the shader color. */
 	public void reset() {
 		if (!applied) return;
 		RenderSystem.color4f(1f, 1f, 1f, 1f);

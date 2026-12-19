@@ -1,6 +1,5 @@
 package com.zerovisual.render;
 
-/** Frame-rate independent exponential easing towards a target value. */
 public class Anim {
 	private final float speed;
 	private float value;

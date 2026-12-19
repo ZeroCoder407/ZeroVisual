@@ -12,7 +12,6 @@ import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Splits 1.16.5 ModelPart cuboids while retaining their original skin UVs. */
 public final class ModelPartSlicer16 {
 	private static final Class<?> QUAD;
 	private static final Class<?> VERTEX;
@@ -167,7 +166,7 @@ public final class ModelPartSlicer16 {
 			Point point = points[i];
 			Array.set(vertices, i, VERTEX_CTOR.newInstance(new Vec3f(point.x, point.y + shiftY, point.z), point.u, point.v));
 		}
-		// The constructor initializes its UVs; replace its vertices with the clipped, already normalized ones.
+
 		Object blank = Array.newInstance(VERTEX, 4);
 		for (int i = 0; i < 4; i++) Array.set(blank, i, VERTEX_CTOR.newInstance(new Vec3f(), 0f, 0f));
 		Object copy = QUAD_CTOR.newInstance(blank, 0f, 0f, 1f, 1f, 1f, 1f, false, Direction.NORTH);

@@ -15,7 +15,6 @@ import java.util.List;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.resources.language.I18n;
 
-/** Sliding cards on the right edge when a module is turned on or off. */
 public class Notifications extends HudModule {
 	private static final float W = 140;
 	private static final float H = 28;
@@ -37,20 +36,18 @@ public class Notifications extends HudModule {
 		post(module, module.getName(), I18n.get(on ? "zerovisual.notify.enabled" : "zerovisual.notify.disabled"), on);
 	}
 
-	/** A card with any text, e.g. "Screenshot copied". Thread-safe: may be called from background threads. */
 	public void notify(String title, String subtitle, boolean success) {
 		if (!isEnabled()) return;
 		mc.execute(() -> post(null, title, subtitle, success));
 	}
 
 	private void post(Object source, String title, String subtitle, boolean success) {
-		// a repeated toggle replaces the card of the same module
+
 		if (source != null) toasts.removeIf(t -> t.source == source);
 		toasts.add(new Toast(source, title, subtitle, success, System.currentTimeMillis()));
 		while (toasts.size() > MAX) toasts.removeFirst();
 	}
 
-	/** Called by the ClickGUI so the cards are drawn above its blurred background. */
 	public void renderOnTop(GuiGraphics ctx) {
 		drawingOnTop = true;
 		render(ctx, 0);
@@ -66,7 +63,7 @@ public class Notifications extends HudModule {
 
 		float sw = ctx.guiWidth();
 		float y = ctx.guiHeight() / 2f - H;
-		// stay below the module list when it sits on the right side
+
 		ModuleList list = ZeroVisualClient.get().modules().get(ModuleList.class);
 		if (list.isEnabled() && list.isOnScreen() && list.getLastX() + list.getLastW() > sw - W - 6) {
 			y = Math.max(y, list.getLastY() + list.getLastH() + 6);

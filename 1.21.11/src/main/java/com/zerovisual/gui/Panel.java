@@ -11,7 +11,6 @@ import java.util.List;
 import java.util.Locale;
 import net.minecraft.client.gui.GuiGraphics;
 
-/** A draggable column with the modules of one category. Right click on the header collapses it. */
 public class Panel {
 	static final float WIDTH = 120;
 	static final float HEADER = 26;
@@ -21,6 +20,7 @@ public class Panel {
 	private final List<ModuleButton> buttons = new ArrayList<>();
 	private final Anim open;
 	private float renderedHeight;
+	float cascade;
 	private float scrollTarget;
 	private final Anim scrollAnim = new Anim(16f, 0f);
 
@@ -31,25 +31,26 @@ public class Panel {
 		for (Module module : modules) buttons.add(new ModuleButton(module));
 	}
 
-	private List<ModuleButton> visibleButtons(String search) {
+	List<ModuleButton> visibleButtons(String search) {
 		if (search.isEmpty()) return buttons;
 		String query = search.toLowerCase(Locale.ROOT);
 		return buttons.stream().filter(b -> b.getModule().getName().toLowerCase(Locale.ROOT).contains(query)).toList();
 	}
 
-	/** Scrolls the module list when it is taller than the space left on screen. */
 	public void scroll(double amount) {
 		scrollTarget -= (float) amount * 22;
 	}
 
 	public void render(GuiGraphics ctx, double mx, double my, String search, float screenHeight) {
-		float x = state.x, y = state.y;
+		float x = state.x, y = state.y + cascade;
 		List<ModuleButton> visible = visibleButtons(search);
 
 		float content = 4;
-		for (ModuleButton b : visible) content += b.getHeight();
+		for (ModuleButton b : visible) {
+			content += b.getHeight();
+		}
 		content += 4;
-		// leave room for the search bar at the bottom of the screen
+
 		float body = Math.min(content, Math.max(60, screenHeight - y - HEADER - 48));
 		float maxScroll = Math.max(0, content - body);
 		scrollTarget = Math.max(0, Math.min(scrollTarget, maxScroll));
@@ -59,21 +60,18 @@ public class Panel {
 		float total = HEADER + body * o;
 		renderedHeight = total;
 
-		int accent = Theme.accent();
-		Render2D.shadow(ctx, x, y + 3, WIDTH, total, 9, 12, 0x90000000);
-		Render2D.rect(ctx, x, y, WIDTH, total, 9, Theme.BACKGROUND);
-		Render2D.outline(ctx, x, y, WIDTH, total, 9, 1, 0x14FFFFFF);
+		int accent = MenuLayout.highlight();
+		MenuLayout.panel(new MenuCanvas(ctx), x, y, WIDTH, total);
 
-		// header
-		Render2D.gradientV(ctx, x + 8, y + 7, 12, 12, 4, Theme.accentLight(), accent);
+		Render2D.gradientV(ctx, x + 8, y + 7, 12, 12, 4, ColorUtil.brighten(accent,1.35f), accent);
 		Render2D.centeredText(ctx, category.getIcon(), x + 14.5f, y + 9, 0xFFFFFFFF);
-		Render2D.text(ctx, category.getDisplayName(), x + 26, y + 9, Theme.TEXT);
+		Render2D.text(ctx, category.getDisplayName(), x + 26, y + 9, Theme.menuInk());
 
 		long enabled = buttons.stream().filter(b -> b.getModule().isToggleable() && b.getModule().isEnabled()).count();
 		long toggleable = buttons.stream().filter(b -> b.getModule().isToggleable()).count();
 		if (toggleable > 0) {
 			String count = enabled + "/" + toggleable;
-			Render2D.text(ctx, count, x + WIDTH - 10 - Render2D.textWidth(count), y + 9, Theme.TEXT_DIM);
+			Render2D.text(ctx, count, x + WIDTH - 10 - Render2D.textWidth(count), y + 9, Theme.menuDim());
 		}
 
 		if (o > 0.01f) {
@@ -83,7 +81,7 @@ public class Panel {
 
 			ctx.enableScissor((int) x, (int) (y + HEADER), (int) (x + WIDTH), (int) Math.ceil(y + total));
 			float cy = y + HEADER + 4 - s;
-			// rows hidden by scrolling must not react to the mouse
+
 			boolean mouseInBody = my > y + HEADER && my < y + total;
 			for (ModuleButton b : visible) {
 				b.render(ctx, x, cy, WIDTH, mx, mouseInBody ? my : -1000);
@@ -143,7 +141,6 @@ public class Panel {
 		return false;
 	}
 
-	/** Module under the cursor, for the description line. */
 	public Module getHoveredModule(double mx, double my, String search) {
 		if (!state.open || !isHovered(mx, my) || my <= state.y + HEADER) return null;
 		for (ModuleButton b : visibleButtons(search)) {
@@ -152,7 +149,6 @@ public class Panel {
 		return null;
 	}
 
-	/** Position and collapsed state, persisted in the config. */
 	public static class PanelState {
 		public float x, y;
 		public boolean open = true;

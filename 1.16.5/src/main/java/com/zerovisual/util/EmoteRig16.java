@@ -4,7 +4,6 @@ import com.zerovisual.emote.EmotePose;
 import net.minecraft.client.render.entity.model.BipedEntityModel;
 import net.minecraft.client.render.entity.model.PlayerEntityModel;
 
-/** The lower halves of a player's arms and legs, hinged at elbows and knees. */
 public final class EmoteRig16 {
 	private final ModelPartSlicer16.Joint rightArm, leftArm, rightLeg, leftLeg;
 	private final ModelPartSlicer16.Joint rightSleeve, leftSleeve, rightPants, leftPants;

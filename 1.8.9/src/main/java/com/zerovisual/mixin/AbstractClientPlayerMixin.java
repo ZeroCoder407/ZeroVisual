@@ -10,7 +10,6 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-/** Cape: your own player wears the ZeroVisual cape. */
 @Mixin(AbstractClientPlayer.class)
 public class AbstractClientPlayerMixin {
 	@Inject(method = "getLocationCape", at = @At("HEAD"), cancellable = true)

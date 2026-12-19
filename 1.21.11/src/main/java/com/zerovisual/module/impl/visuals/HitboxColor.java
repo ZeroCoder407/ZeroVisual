@@ -17,11 +17,6 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.Shapes;
 
-/**
- * Colors the hitbox of the entity under the crosshair. With F3+B the vanilla box of that entity is recolored
- * (EntityHitboxDebugRendererMixin); without it the box can be drawn anyway. The crosshair target is only ever an
- * entity you can see and reach, and the box is hidden behind blocks like any other line.
- */
 public class HitboxColor extends Module {
 	public final BooleanSetting useAccent = add(new BooleanSetting("Accent color", true));
 	public final ColorSetting color = add(new ColorSetting("Color", 0xFFF43F5E)
@@ -38,12 +33,10 @@ public class HitboxColor extends Module {
 		return (useAccent.get() ? Theme.accent() : color.get()) | 0xFF000000;
 	}
 
-	/** EntityHitboxDebugRendererMixin: the vanilla hitbox of this entity gets {@link #boxColor()}. */
 	public boolean recolors(Entity entity) {
 		return isEnabled() && entity == mc.crosshairPickEntity;
 	}
 
-	/** Own box when the vanilla hitboxes are off. */
 	public void render(WorldContext context) {
 		if (!withoutF3.get() || mc.debugEntries.isCurrentlyEnabled(DebugScreenEntries.ENTITY_HITBOXES)) return;
 		Entity target = mc.crosshairPickEntity;

@@ -2,7 +2,6 @@ package com.zerovisual.fx;
 
 import org.joml.Matrix4f;
 
-/** Takes colored quads, four vertices each. Every game version feeds it into its own renderer. */
 @FunctionalInterface
 public interface Quads {
 	void vertex(Matrix4f m, float x, float y, float z, int argb);
@@ -14,7 +13,6 @@ public interface Quads {
 		vertex(m, x2, y2, z2, c2);
 	}
 
-	/** A line of the given width in the XY plane of {@code m}. */
 	default void line(Matrix4f m, float x0, float y0, float x1, float y1, float width, int c0, int c1) {
 		float dx = x1 - x0, dy = y1 - y0;
 		float length = (float) Math.sqrt(dx * dx + dy * dy);

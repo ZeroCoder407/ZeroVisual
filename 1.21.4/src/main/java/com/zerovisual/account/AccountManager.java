@@ -27,10 +27,6 @@ import java.util.Optional;
 import java.util.Random;
 import java.util.regex.Pattern;
 
-/**
- * Offline (nickname) accounts for offline-mode servers and singleplayer.
- * Only nicknames are stored; no passwords or tokens.
- */
 public class AccountManager {
 	public static final Pattern VALID_NAME = Pattern.compile("[A-Za-z0-9_]{3,16}");
 	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
@@ -41,7 +37,6 @@ public class AccountManager {
 	private final List<String> accounts = new ArrayList<>();
 	private final Random random = new Random();
 
-	/** The session the game was launched with, so it can be restored. */
 	private Session originalSession;
 	private ProfileKeys originalProfileKeys;
 
@@ -70,7 +65,6 @@ public class AccountManager {
 		}
 	}
 
-	/** Replace the file only after the whole list is written: a crash leaves the old accounts intact. */
 	private void writeAccounts(String json) throws IOException {
 		Path target = file.toAbsolutePath();
 		Files.createDirectories(target.getParent());
@@ -91,7 +85,6 @@ public class AccountManager {
 		return Collections.unmodifiableList(accounts);
 	}
 
-	/** @return false if the name is invalid or already added */
 	public boolean add(String name) {
 		if (!VALID_NAME.matcher(name).matches()) return false;
 		for (String existing : accounts) {
@@ -135,7 +128,7 @@ public class AccountManager {
 			Optional.empty(), Optional.empty(), Session.AccountType.LEGACY);
 		MinecraftClientAccessor accessor = (MinecraftClientAccessor) mc;
 		accessor.zerovisual$setSession(session);
-		// Offline sessions cannot sign chat; keys of the previous account must not be reused.
+
 		accessor.zerovisual$setProfileKeys(ProfileKeys.MISSING);
 		ZeroVisualClient.LOGGER.info("Switched to offline account {}", name);
 	}

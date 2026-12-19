@@ -2,19 +2,18 @@ package com.zerovisual.music;
 
 import com.google.gson.JsonObject;
 
-/** One track of Audius or Jamendo as the relay describes it (see relay/src/music.js). No Minecraft classes here. */
 public final class MusicTrack {
 	public final String svc;
 	public final String id;
 	public final String title;
 	public final String artist;
-	/** Seconds. */
+
 	public final int duration;
-	/** Where the audio (MP3) comes from, straight from the service. */
+
 	public final String stream;
-	/** The page of the track on the service, for the attribution. */
+
 	public final String page;
-	/** The service as people know it ("Audius", "Internet Archive", "Openverse · Wikimedia"). */
+
 	public final String label;
 
 	public MusicTrack(String svc, String id, String label, String title, String artist, int duration, String stream, String page) {
@@ -41,7 +40,6 @@ public final class MusicTrack {
 		return this.svc.equals(svc) && this.id.equals(id);
 	}
 
-	/** "m:ss" of a time in milliseconds. */
 	public static String time(long ms) {
 		long s = Math.max(0, ms / 1000);
 		return (s / 60) + ":" + (s % 60 < 10 ? "0" : "") + (s % 60);

@@ -17,11 +17,6 @@ import net.minecraft.util.math.Box;
 import net.minecraft.util.math.Matrix4f;
 import net.minecraft.util.math.Vec3d;
 
-/**
- * Colors the hitbox of the entity under the crosshair. With F3+B the vanilla box of that entity is recolored
- * (EntityRenderDispatcherMixin); without it the box can be drawn anyway. The crosshair target is only ever an
- * entity you can see and reach, and the box is hidden behind blocks like any other line.
- */
 public class HitboxColor extends Module {
 	public final BooleanSetting useAccent = add(new BooleanSetting("Accent color", true));
 	public final ColorSetting color = add(new ColorSetting("Color", 0xFFF43F5E)
@@ -38,12 +33,10 @@ public class HitboxColor extends Module {
 		return (useAccent.get() ? Theme.accent() : color.get()) | 0xFF000000;
 	}
 
-	/** EntityRenderDispatcherMixin: the vanilla hitbox of this entity gets {@link #boxColor()}. */
 	public boolean recolors(Entity entity) {
 		return isEnabled() && entity == mc.targetedEntity;
 	}
 
-	/** Own box when the vanilla hitboxes are off. */
 	public void render(WorldRenderContext context) {
 		if (!withoutF3.get() || mc.getEntityRenderDispatcher().shouldRenderHitboxes()) return;
 		Entity target = mc.targetedEntity;

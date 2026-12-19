@@ -14,7 +14,7 @@ RATE = 25
 LEG = 6.0
 SPREAD = 1.22
 
-# key, source npz, minimum loop, maximum loop, crossfade seconds, jumps, mirrored video
+
 NEW_DANCES = [
     ('CHINEHIT', 'ChineHit', 4.5, 8.0, 0.45, False, False),
     ('DANCIN', 'Dancin', 2.5, 6.0, 0.45, False, False),
@@ -22,7 +22,7 @@ NEW_DANCES = [
     ('TUTU', 'TuTu', 4.0, 8.0, 0.45, False, False),
 ]
 
-# Landmarks that define the dance: shoulders, elbows, wrists, hips, knees, ankles and feet.
+
 CORE = [11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32]
 
 
@@ -118,7 +118,7 @@ def limb(parent, a, b, c, sign, prev):
     u = unit(parent.T @ (b - a))
     f = unit(parent.T @ (c - b))
     bend = float(np.arccos(np.clip(u @ f, -1, 1)))
-    # nothing in a human body bends past ~155 degrees; MediaPipe invents such folds when the limb is occluded
+
     bend = min(bend, 2.7)
     side = f - u * (u @ f)
     z = prev - u * (u @ prev)
@@ -176,7 +176,7 @@ def bake(world, image, fps, jumps):
     slow = np.convolve(np.pad(hx, window // 2, mode='edge'), kernel, mode='valid')
     side = np.clip((hx - slow) * px, -5, 5)
 
-    # forward/back: a bigger torso in the frame means the dancer came closer to the camera
+
     depth = -(np.median(torso) / torso - 1.0) * 1.8
     depth = smooth1(depth, 0.8)
     depth = np.clip(depth - np.median(depth), -1.2, 1.2)
@@ -325,7 +325,7 @@ def main():
             print('  WARNING: loop seam up to %.2f rad' % seam.max())
         generated[name] = line(name, table)
 
-    # keep the already baked dances untouched; replace or append the new ones
+
     try:
         text = open(target, encoding='utf-8').read()
     except FileNotFoundError:

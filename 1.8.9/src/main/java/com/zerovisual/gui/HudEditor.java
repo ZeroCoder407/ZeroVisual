@@ -16,10 +16,6 @@ import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
 import org.lwjgl.input.Mouse;
 
-/**
- * Drag HUD elements while the chat is open. Left mouse: move, right mouse: reset to default.
- * Snaps to the screen center lines.
- */
 public final class HudEditor {
 	private static final float SNAP = 4;
 
@@ -34,7 +30,6 @@ public final class HudEditor {
 		return Minecraft.getMinecraft().currentScreen instanceof GuiChat;
 	}
 
-	/** Forge events of the chat screen: mouse input before the chat sees it, and drawing after it. */
 	public static void register() {
 		MinecraftForge.EVENT_BUS.register(new HudEditor.Events());
 	}

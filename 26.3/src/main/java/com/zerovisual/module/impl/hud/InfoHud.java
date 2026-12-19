@@ -13,7 +13,6 @@ import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.client.resources.language.I18n;
 
-/** Ping, movement speed and server address. */
 public class InfoHud extends HudModule {
 	public final BooleanSetting ping = add(new BooleanSetting("Ping", true));
 	public final BooleanSetting speed = add(new BooleanSetting("Speed", true));
@@ -34,7 +33,7 @@ public class InfoHud extends HudModule {
 
 	@Override
 	protected float[] defaultPosition(float screenW, float screenH, float w, float h) {
-		// under the watermark; the bottom left corner is covered by the chat
+
 		return new float[]{6, 30};
 	}
 
@@ -44,7 +43,7 @@ public class InfoHud extends HudModule {
 		double dx = mc.player.getX() - lastX, dz = mc.player.getZ() - lastZ;
 		lastX = mc.player.getX();
 		lastZ = mc.player.getZ();
-		// ignore teleports
+
 		double distance = Math.sqrt(dx * dx + dz * dz);
 		speedPerSecond = distance > 10 ? 0 : (float) (distance * 20);
 	}

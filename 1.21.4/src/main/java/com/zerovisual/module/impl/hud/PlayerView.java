@@ -6,7 +6,6 @@ import com.zerovisual.setting.BooleanSetting;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.ingame.InventoryScreen;
 
-/** Your player model on the HUD, like in the inventory. */
 public class PlayerView extends HudModule {
 	private static final float W = 56;
 	private static final float H = 86;
@@ -34,7 +33,7 @@ public class PlayerView extends HudModule {
 		int x = Math.round(pos[0]), y = Math.round(pos[1]);
 		if (background.get()) Theme.card(ctx, x, y, W, H);
 		ctx.draw();
-		// the model looks slightly to the left, towards the screen center
+
 		InventoryScreen.drawEntity(ctx, x, y + 4, x + (int) W, y + (int) H - 2, 36, 0.0625f, x - 40, y + 20, mc.player);
 	}
 }

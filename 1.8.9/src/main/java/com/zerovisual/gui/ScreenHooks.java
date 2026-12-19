@@ -12,7 +12,6 @@ import net.minecraftforge.client.event.GuiScreenEvent;
 import net.minecraftforge.fml.common.eventhandler.SubscribeEvent;
 import net.minecraftforge.fml.common.network.FMLNetworkEvent;
 
-/** The buttons ZeroVisual adds to vanilla screens: Play with friends in the pause and multiplayer menus. */
 public final class ScreenHooks {
 	private static final int HOST_ID = 0x7B01, JOIN_ID = 0x7B02;
 
@@ -48,7 +47,6 @@ public final class ScreenHooks {
 		}
 	}
 
-	/** Leaving the world disconnects the invited friends. */
 	@SubscribeEvent
 	public void onDisconnect(FMLNetworkEvent.ClientDisconnectionFromServerEvent event) {
 		PwfManager.closeHosted();

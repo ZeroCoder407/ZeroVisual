@@ -25,7 +25,6 @@ public class ClientPlayNetworkHandlerMixin {
 	@Shadow
 	private ClientLevel level;
 
-	/** .friends add/remove/list is handled locally and never reaches the server. */
 	@Inject(method = "sendChat", at = @At("HEAD"), cancellable = true)
 	private void zerovisual$friendsCommand(String message, CallbackInfo ci) {
 		String answer = FriendManager.command(message);
@@ -38,7 +37,6 @@ public class ClientPlayNetworkHandlerMixin {
 		}
 	}
 
-	/** After the packet was moved to the main thread: count totem pops for TotemPop. */
 	@Inject(method = "handleEntityEvent", at = @At(value = "INVOKE", target = "Lnet/minecraft/network/protocol/PacketUtils;ensureRunningOnSameThread(Lnet/minecraft/network/protocol/Packet;Lnet/minecraft/network/PacketListener;Lnet/minecraft/network/PacketProcessor;)V", shift = At.Shift.AFTER))
 	private void zerovisual$totemPop(ClientboundEntityEventPacket packet, CallbackInfo ci) {
 		if (packet.getEventId() != EntityEvent.PROTECTED_FROM_DEATH || level == null) return;
@@ -46,10 +44,6 @@ public class ClientPlayNetworkHandlerMixin {
 		if (entity != null) ZeroVisualClient.get().modules().get(TotemPop.class).onPop(entity);
 	}
 
-	/**
-	 * A disabled shield has no entity event any more, only the break sound at the feet of its holder:
-	 * the closest living entity to that spot is the one for ShieldColor.
-	 */
 	@Inject(method = "handleSoundEvent", at = @At(value = "INVOKE", target = "Lnet/minecraft/network/protocol/PacketUtils;ensureRunningOnSameThread(Lnet/minecraft/network/protocol/Packet;Lnet/minecraft/network/PacketListener;Lnet/minecraft/network/PacketProcessor;)V", shift = At.Shift.AFTER))
 	private void zerovisual$shieldBreak(ClientboundSoundPacket packet, CallbackInfo ci) {
 		if (level == null || packet.getSound().value() != SoundEvents.SHIELD_BREAK.value()) return;

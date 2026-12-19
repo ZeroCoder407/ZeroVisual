@@ -6,14 +6,13 @@ import org.joml.Vector3f;
 
 import java.util.UUID;
 
-/** Where the head and the chest of a player really are during an emote, for things worn on them. No Minecraft classes here. */
 public final class EmoteAnchor {
-	/** Block size of a model pixel on a rendered player. */
+
 	private static final float PIXEL = 0.9375f / 16;
-	/** Height of the head joint above the feet, and the height of the player box above that joint. */
+
 	private static final float HEAD_JOINT = 1.501f * 0.9375f, TOP = 1.8f - HEAD_JOINT;
 	private static final float HIP_Y = 12, WAIST_Y = 6;
-	/** Model space has y and z the other way round from the world. */
+
 	private static final Quaternionf FLIP = new Quaternionf().rotationX((float) Math.PI);
 
 	private static final EmotePose POSE = new EmotePose();
@@ -21,12 +20,6 @@ public final class EmoteAnchor {
 	private EmoteAnchor() {
 	}
 
-	/**
-	 * Transform from the space of a thing worn on the head (y up, origin on the head) to the world, relative to the
-	 * feet of the player. Without an emote this is the usual spot above the player, turned to where the head looks.
-	 *
-	 * @param above how far above the top of the player box the thing normally floats
-	 */
 	public static Matrix4f head(UUID player, float bodyYaw, float headYaw, float boxHeight, float above) {
 		Vector3f rest = new Vector3f(0, boxHeight + above, 0);
 		Quaternionf restTurn = new Quaternionf().rotationY((float) Math.toRadians(-headYaw));
@@ -39,9 +32,6 @@ public final class EmoteAnchor {
 		return place(rest, restTurn, hip.transform(neck).add(root(p, hip, w)), turn, TOP + above, bodyYaw, w);
 	}
 
-	/**
-	 * The same for a thing worn on the back: y up and z forward, origin on the spine at {@code height} above the feet.
-	 */
 	public static Matrix4f chest(UUID player, float bodyYaw, float height) {
 		Vector3f rest = new Vector3f(0, height, 0);
 		Quaternionf restTurn = new Quaternionf().rotationY((float) Math.toRadians(-bodyYaw));
@@ -61,12 +51,10 @@ public final class EmoteAnchor {
 		return new Quaternionf().rotateZYX(p.waistRz * w, p.waistRy * w, p.waistRx * w);
 	}
 
-	/** Where the root of the model is: the hips turn around their own joint, as in EmoteRig. */
 	private static Vector3f root(EmotePose p, Quaternionf hip, float w) {
 		return hip.transform(new Vector3f(0, HIP_Y, 0), new Vector3f()).negate().add(p.hipX * w, HIP_Y + p.hipY * w, p.hipZ * w);
 	}
 
-	/** Model pixels to blocks above the feet; what is up for the worn thing is up for that part of the model. */
 	private static Matrix4f place(Vector3f rest, Quaternionf restTurn, Vector3f joint, Quaternionf turn, float lift, float bodyYaw, float w) {
 		Quaternionf body = new Quaternionf().rotationY((float) Math.toRadians(-bodyYaw));
 		Vector3f position = FLIP.transform(joint, new Vector3f()).mul(PIXEL).add(0, HEAD_JOINT, 0);

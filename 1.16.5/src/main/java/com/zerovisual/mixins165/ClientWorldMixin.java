@@ -8,7 +8,6 @@ import net.minecraft.util.math.Vec3d;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 
-/** Tints the sky color used by WorldRenderer in Minecraft 1.16.5. */
 @Mixin(ClientWorld.class)
 public class ClientWorldMixin {
 	@ModifyReturnValue(method = "method_23777", at = @At("RETURN"))

@@ -12,7 +12,6 @@ import net.minecraft.client.resources.language.I18n;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
 
-/** Card with active effects and their remaining time. */
 public class Potions extends HudModule {
 	private static final int ICON = 11;
 	private static final String[] ROMAN = {"", " II", " III", " IV", " V", " VI", " VII", " VIII", " IX", " X"};
@@ -32,7 +31,7 @@ public class Potions extends HudModule {
 
 	@Override
 	protected float[] defaultPosition(float screenW, float screenH, float w, float h) {
-		// below InfoHUD when it is shown
+
 		InfoHud info = ZeroVisualClient.get().modules().get(InfoHud.class);
 		return new float[]{6, info.isEnabled() && info.isOnScreen() && !info.hasCustomPosition() ? info.getLastY() + info.getLastH() + 6 : 30};
 	}
@@ -59,7 +58,7 @@ public class Potions extends HudModule {
 		}
 
 		if (rows.isEmpty()) {
-			// placeholder so the card can be positioned in the chat
+
 			if (!isEditing()) return;
 			rows.add(new String[]{I18n.get("zerovisual.hud.potions.empty"), ""});
 			colors.add(Theme.TEXT_DIM);

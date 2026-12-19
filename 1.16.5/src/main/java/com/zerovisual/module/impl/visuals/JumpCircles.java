@@ -22,28 +22,21 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Set;
 
-/**
- * Effect on the ground where you jump:
- * Circle - expanding ring; Star - the logo star grows and spins, slowing down, and fades with a small shockwave;
- * Shatter - the star appears, then breaks into its five rays which fly apart;
- * Glyphs - two rings of glowing hieroglyphs turning in opposite directions;
- * Block wave - a round ridge runs outwards across the tops of the blocks, like a wave through jelly.
- */
 public class JumpCircles extends Module {
 	private static final float APPEAR_SECONDS = 0.25f;
 	private static final float SHATTER_SECONDS = 0.6f;
-	/** Base opacity of the star, slightly see-through so it blends with the ground. */
+
 	private static final float STAR_ALPHA = 0.9f;
 
 	public final ModeSetting mode = add(new ModeSetting("Mode", "Circle", "Circle", "Star", "Shatter", "Glyphs", "Block wave"));
 	public final NumberSetting radius = add(new NumberSetting("Radius", 1.2, 0.5, 3, 0.1));
 	public final NumberSetting duration = add(new NumberSetting("Duration", 1.2, 0.4, 3, 0.1));
-	/** Shatter: how long the star stays whole before it breaks. */
+
 	public final NumberSetting breakAfter = add(new NumberSetting("Break after", 0.8, 0.2, 3, 0.1));
 
 	private static final String GLYPHS = "\u9b54\u6cd5\u795e\u5149\u529b\u5929\u706b\u96f7\u98a8\u661f\u6708\u5251\u9f8d\u9b42\u7a7a\u6c17";
 	private static final int WAVE_REACH = 7;
-	/** Width of the ridge in blocks. */
+
 	private static final float WAVE_WIDTH = 2.8f;
 
 	private final List<Circle> circles = new ArrayList<>();
@@ -67,11 +60,10 @@ public class JumpCircles extends Module {
 	}
 
 	public void spawn(Vec3d pos) {
-		// a random start angle so stars of consecutive jumps do not look identical
+
 		circles.add(new Circle(pos, System.currentTimeMillis(), (float) (Math.random() * 72), mode.is("Block wave") ? groundAround(pos) : Set.of()));
 	}
 
-	/** The top block of every column near the jump, so the wave only touches what can be seen. */
 	private Set<BlockPos> groundAround(Vec3d pos) {
 		Set<BlockPos> ground = new HashSet<>();
 		BlockPos center = new BlockPos(pos.x, pos.y, pos.z);
@@ -90,7 +82,6 @@ public class JumpCircles extends Module {
 		return ground;
 	}
 
-	/** Total lifetime of one effect in milliseconds for the current mode. */
 	private float lifetime() {
 		return mode.is("Shatter") ? (APPEAR_SECONDS + breakAfter.getFloat() + SHATTER_SECONDS) * 1000f : duration.getFloat() * 1000f;
 	}
@@ -150,7 +141,6 @@ public class JumpCircles extends Module {
 		}
 	}
 
-	/** A round ridge runs out from the jump across the tops of the blocks, rising and falling softly as it passes. */
 	private void renderWave(Circle circle, Vec3d cam, float t) {
 		float front = t * (WAVE_REACH + WAVE_WIDTH);
 		WaveSheet.Heights heights = (x, z) -> swell(circle, x, z, front);
@@ -162,13 +152,12 @@ public class JumpCircles extends Module {
 			open[WaveSheet.WEST] = !opaque(at.west());
 			WorldRender.bentTop(mc.world.getBlockState(at), at, (float) (at.getX() - cam.x), (float) (at.getY() + 1 - cam.y) + 0.002f, (float) (at.getZ() - cam.z), open, heights);
 		}
-		// the sheet needs the depth buffer that the flat effects of this module leave off
+
 		RenderSystem.depthMask(true);
 		WorldRender.flush();
 		RenderSystem.depthMask(false);
 	}
 
-	/** Height of the ridge at a point: a smooth hump across the ring, weaker the further it has travelled. */
 	private float swell(Circle circle, float x, float z, float front) {
 		float dx = x - (float) circle.pos.x, dz = z - (float) circle.pos.z;
 		float distance = (float) Math.sqrt(dx * dx + dz * dz);
@@ -184,7 +173,7 @@ public class JumpCircles extends Module {
 		int light = Theme.accentLight();
 		float r = 0.15f + radius.getFloat() * easeOut(t);
 		float fade = 1f - t;
-		// glow + ring with a gradient across it
+
 		Render2D.shape(m, -r, -r, r * 2, r * 2, r, 0, r * 0.25f,
 			ColorUtil.withAlpha(accent, 0.25f * fade), ColorUtil.withAlpha(light, 0.25f * fade),
 			ColorUtil.withAlpha(light, 0.25f * fade), ColorUtil.withAlpha(accent, 0.25f * fade));
@@ -193,15 +182,14 @@ public class JumpCircles extends Module {
 			ColorUtil.withAlpha(light, fade), ColorUtil.withAlpha(accent, fade));
 	}
 
-	/** Grows from nothing while spinning fast, the spin slows down, then it fades out. */
 	private void renderStar(Matrix4f m, Circle circle, float t) {
 		float size = radius.getFloat() * easeOut(Math.min(1f, t / 0.45f));
-		// two and a half turns, most of them at the start
+
 		float angle = circle.angle + 900f * easeOut(t);
 		float alpha = t < 0.7f ? 1f : 1f - (t - 0.7f) / 0.3f;
 		Matrix4f star = new Matrix4f(m).rotateZ((float) Math.toRadians(angle));
 		drawStar(star, size, alpha);
-		// a small shockwave while the star fades out
+
 		if (t > 0.68f) {
 			float w = (t - 0.68f) / 0.32f;
 			float r = radius.getFloat() * (0.35f + 0.95f * easeOut(w));
@@ -211,12 +199,11 @@ public class JumpCircles extends Module {
 		}
 	}
 
-	/** Appears, stays whole for "Break after" seconds, then its five rays fly apart and fade. */
 	private void renderShatter(Matrix4f m, Circle circle, float seconds) {
 		float r = radius.getFloat();
 		float appear = Math.min(1f, seconds / APPEAR_SECONDS);
 		float breakAt = APPEAR_SECONDS + breakAfter.getFloat();
-		// a short spin while it appears, then it stands still until it breaks
+
 		Matrix4f star = new Matrix4f(m).rotateZ((float) Math.toRadians(circle.angle + 180f * easeOut(appear)));
 		if (seconds < breakAt) {
 			drawStar(star, r * easeOut(appear), 1f);
@@ -229,7 +216,7 @@ public class JumpCircles extends Module {
 			double dir = StarShape.rayAngle(i);
 			Matrix4f piece = new Matrix4f(star)
 				.translate((float) Math.cos(dir) * distance, (float) Math.sin(dir) * distance, 0)
-				// each ray tumbles a little, alternating direction
+
 				.rotateZ((float) Math.toRadians((i % 2 == 0 ? 1 : -1) * 120f * p))
 				.scale(1f - 0.35f * p);
 			StarShape.drawRay(piece, r, i, alpha * STAR_ALPHA);

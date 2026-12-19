@@ -24,9 +24,8 @@ import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 import org.joml.Matrix4f;
 
-/** Translucent gradient wings on your back that slowly flap (third person and other players). */
 public class Wings extends Module {
-	/** Outline of the right wing (x outwards, y up), root at (0, 0). Alternating radii give the feather tips. */
+
 	private static final float[][] SHAPE = {
 		{0.10f, 0.22f}, {0.32f, 0.42f}, {0.55f, 0.55f}, {0.78f, 0.58f}, {0.95f, 0.50f}, {1.00f, 0.32f},
 		{0.86f, 0.20f}, {0.98f, 0.05f}, {0.80f, -0.04f}, {0.88f, -0.20f}, {0.66f, -0.24f}, {0.70f, -0.42f},
@@ -42,7 +41,6 @@ public class Wings extends Module {
 		super("Wings", "Wings on your back (third-person view)", Category.COSMETICS);
 	}
 
-	/** 0 = Angel, 1 = Dragon; also travels to other players. */
 	public int styleIndex() {
 		return style.is("Dragon") ? 1 : 0;
 	}
@@ -86,7 +84,7 @@ public class Wings extends Module {
 
 			Vec3d pos = player.getLerpedPos(tickDelta);
 			float bodyYaw = MathHelper.lerpAngleDegrees(tickDelta, player.prevBodyYaw, player.bodyYaw);
-			// faster flapping while moving
+
 			double speed = player.getVelocity().horizontalLength();
 			boolean dragon = "Dragon".equals(styleName);
 			float beat = dragon ? 0.6f : 1f;
@@ -107,10 +105,9 @@ public class Wings extends Module {
 		RenderSystem.disableBlend();
 	}
 
-	/** @param side 1 = right wing, -1 = left wing */
 	private void drawWing(Matrix4f base, int side, float flapDegrees, boolean dragonStyle, int accent, int light) {
 		float s = size.getFloat();
-		// hinge near the spine, the wing tips swing backwards (-z, away from the body) around the vertical axis
+
 		Matrix4f m = new Matrix4f(base)
 			.translate(side * 0.08f, 0, 0)
 			.rotateY((float) Math.toRadians(side * flapDegrees))
@@ -139,7 +136,6 @@ public class Wings extends Module {
 		outline.vertex(m, 0, 0, 0).color(ColorUtil.withAlpha(light, 0.9f));
 		BufferRenderer.drawWithGlobalProgram(outline.end());
 
-		// a few feather lines from the root
 		BufferBuilder feathers = Tessellator.getInstance().begin(VertexFormat.DrawMode.DEBUG_LINES, VertexFormats.POSITION_COLOR);
 		for (int i = 1; i < SHAPE.length; i += 3) {
 			feathers.vertex(m, 0, 0, 0).color(ColorUtil.withAlpha(light, 0.35f));

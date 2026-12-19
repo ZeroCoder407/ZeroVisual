@@ -13,11 +13,6 @@ import net.minecraft.client.resources.metadata.texture.TextureMetadataSection;
 import net.minecraft.client.renderer.texture.MipmapStrategy;
 import net.minecraft.server.packs.resources.ResourceManager;
 
-/**
- * The loading screen logo is read from the vanilla jar before mod resources exist,
- * so the ZeroVisual version is read straight from our jar.
- * splash.png uses the vanilla layout: left half of the wordmark on top, right half below.
- */
 @Mixin(targets = "net.minecraft.client.gui.screens.LoadingOverlay$LogoTexture")
 public class SplashLogoTextureMixin {
 	@Inject(method = "loadContents", at = @At("HEAD"), cancellable = true)

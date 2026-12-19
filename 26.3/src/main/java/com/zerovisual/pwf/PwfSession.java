@@ -12,17 +12,6 @@ import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.IntConsumer;
 
-/**
- * One Play With Friends connection.
- * <p>
- * Host: the world is open to LAN; the session makes an invite code, takes the friend's answer code and, once the
- * direct link is up, forwards it to the local LAN port of the world.
- * <p>
- * Friend: the session reads the invite, makes the answer code and, once connected, opens a local port that the
- * game joins like any server.
- * <p>
- * No Minecraft classes here: the same code runs in every game version.
- */
 public final class PwfSession implements PeerLink.Listener {
 	public enum State {
 		PREPARING, WAITING, CONNECTED, FAILED, CLOSED
@@ -46,7 +35,6 @@ public final class PwfSession implements PeerLink.Listener {
 		this.lanPort = lanPort;
 	}
 
-	/** Host side: the world is already published on {@code lanPort}. Gathering the addresses runs in the background. */
 	public static PwfSession host(int lanPort, long room) {
 		PwfSession s = new PwfSession(true, lanPort);
 		s.room = room;
@@ -70,10 +58,6 @@ public final class PwfSession implements PeerLink.Listener {
 		return s;
 	}
 
-	/**
-	 * Friend side: parses the invite; null when the code is not valid.
-	 * {@code onLocalPort} receives the local port to join once the link is up (on a background thread).
-	 */
 	public static PwfSession join(String inviteText, IntConsumer onLocalPort) {
 		InviteCode invite = InviteCode.decode(inviteText, false);
 		if (invite == null) return null;
@@ -92,7 +76,7 @@ public final class PwfSession implements PeerLink.Listener {
 				predict(link, invite);
 				s.message = link.hasPublicAddress() ? "" : "no_public_address";
 				s.state = State.WAITING;
-				// probing starts right away: it also opens our router for the host's probes
+
 				link.start(s.session, s.secret, invite.addresses(), s);
 			} catch (IOException e) {
 				s.fail("network");
@@ -101,7 +85,6 @@ public final class PwfSession implements PeerLink.Listener {
 		return s;
 	}
 
-	/** Host side: the answer code from the friend. Returns false when it is not an answer to this invite. */
 	public boolean acceptAnswer(String answerText) {
 		InviteCode answer = InviteCode.decode(answerText, true);
 		PeerLink l = link;
@@ -117,17 +100,14 @@ public final class PwfSession implements PeerLink.Listener {
 		if (net.symmetric() && net.publicIndex() >= 0) link.predictPorts(code.addresses().get(net.publicIndex()), net.portDelta());
 	}
 
-	/** Our network, null while preparing. */
 	public InviteCode.NetInfo localNet() {
 		return localNet;
 	}
 
-	/** The network of the other player, null until their code arrived. */
 	public InviteCode.NetInfo remoteNet() {
 		return remoteNet;
 	}
 
-	/** Identifies this shared world for emotes. */
 	public long room() {
 		return room;
 	}
@@ -140,12 +120,10 @@ public final class PwfSession implements PeerLink.Listener {
 		return state;
 	}
 
-	/** Extra detail for the screen: the failure reason, or a hint key. */
 	public String message() {
 		return message;
 	}
 
-	/** The code to send to the other player (invite or answer), null while preparing. */
 	public String code() {
 		return code;
 	}
@@ -207,7 +185,6 @@ public final class PwfSession implements PeerLink.Listener {
 		}
 	}
 
-	/** Copies both ways until one side ends. */
 	private static void bridge(PeerLink link, Socket local) throws IOException {
 		InputStream fromLocal = local.getInputStream();
 		OutputStream toLocal = local.getOutputStream();
@@ -234,11 +211,10 @@ public final class PwfSession implements PeerLink.Listener {
 				out.flush();
 			}
 		} catch (IOException ignored) {
-			// one side closed
+
 		}
 	}
 
-	/** Local address the friend's game connects to. */
 	public static InetSocketAddress localJoinAddress(int port) {
 		return new InetSocketAddress(InetAddress.getLoopbackAddress(), port);
 	}

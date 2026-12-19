@@ -5,10 +5,6 @@ import com.zerovisual.module.Category;
 import com.zerovisual.module.Module;
 import com.zerovisual.setting.BooleanSetting;
 
-/**
- * Friends are marked with .friends commands: the name tag gets a green mark and FightHelper does not treat them
- * as threats. This module only holds the two switches and the list display in the module menu.
- */
 public class Friends extends Module {
 	public final BooleanSetting badge = add(new BooleanSetting("Name tag badge", true));
 	public final BooleanSetting ignoreThreats = add(new BooleanSetting("Never a threat", true));
@@ -20,7 +16,7 @@ public class Friends extends Module {
 
 	@Override
 	public void onKeyPressed() {
-		// no toggle: the module is a switch panel for the friend list
+
 	}
 
 	@Override

@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="ru"><meta charset="utf-8"><title>ZeroVisual • MusicMenu</title>
+<style>
+body{margin:9vh auto;padding:24px;max-width:640px;background:#111019;color:#eeeaf8;font:17px/1.6 system-ui}
+b,code{color:#c9abff}li{margin:18px 0}input,button{padding:12px;border-radius:9px;border:0;font:inherit}
+input{background:#232032;color:white;width:95%}button{background:#c5a3ff;cursor:pointer;font-weight:600;margin:10px 0}
+</style>
+<b>ZeroVisual / MusicMenu</b>
+<h1>Подключить плейлисты</h1>
+<p id="notice">Расширение распаковано. Подтверди установку в браузере на базе Chromium.</p>
+<ol>
+<li>Перейди на вкладку расширений. Если она не открылась, введи в новой вкладке <code id="url">chrome://extensions</code>.
+<li>Включи «Режим разработчика» и нажми «Загрузить распакованное расширение».
+<li>Вставь путь в окно выбора папки и подтверди выбор.
+</ol>
+<input readonly aria-label="Папка расширения" id="folder"><button id="copy">Скопировать путь</button>
+<p>Если ZeroVisual Playlist уже есть в списке, нажми на карточке «Обновить». Папку удалять нельзя.</p>
+<h2>Управление из игры</h2>
+<p>В MusicMenu выбери «Плейлист» → «Браузер». Код скопируется на две минуты. Открой плейлист в Spotify, Яндекс Музыке, VK Музыке, YouTube Music, SoundCloud, Deezer или Apple Music. Вставь код в ZeroVisual Playlist и нажми «Подключить вкладку».</p>
+<p>Оставь вкладку открытой. Для запуска трека он должен быть загружен на странице. Если плеер блокирует запуск, включи музыку вручную один раз. Кнопка «Отключить» в игре завершает связь.</p>
+<h2>Копирование без управления</h2>
+<p>Открой плейлист и дождись окончания автопрокрутки. В ZeroVisual Playlist нажми «Скопировать список», затем в MusicMenu выбери «Плейлист» → «Вставить список».</p>
+<script>
+const ua=navigator.userAgent;
+document.querySelector('#url').textContent=(navigator.brave?'brave':ua.includes('Edg/')?'edge':ua.includes('OPR/')?'opera':ua.includes('YaBrowser/')?'browser':'chrome')+'://extensions';
+if(!ua.includes('Chrome/'))document.querySelector('#notice').textContent='Открой эту страницу в Brave, Chrome или Edge. Для этого расширения нужен браузер на базе Chromium.';
+const path=document.querySelector('#folder'), button=document.querySelector('#copy');
+const dir=decodeURIComponent(new URL('./playlist-bridge',location.href).pathname);
+path.value=/^\/[a-z]:/i.test(dir)?dir.slice(1).replaceAll('/','\\'):dir;
+button.onclick=async()=>{path.select();try{await navigator.clipboard.writeText(path.value);button.textContent='Путь скопирован'}catch{button.textContent='Нажми Ctrl+C'}};
+</script></html>

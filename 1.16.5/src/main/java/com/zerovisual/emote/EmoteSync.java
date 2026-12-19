@@ -13,20 +13,15 @@ import java.util.HexFormat;
 import java.util.UUID;
 import java.util.concurrent.CompletionStage;
 
-/**
- * Lets players with ZeroVisual see each other's emotes: vanilla servers do not pass mod data between players, so a
- * small relay (see relay/ in the repository) does. Only the player UUID, the emote id and a hash of the server
- * address are sent, nothing else, and {@link #setRoom} with null ends it. No Minecraft classes here.
- */
 public final class EmoteSync {
-	/** The relay (see relay/); -Dzerovisual.relay points a test build at a local one, empty keeps emotes local. */
+
 	public static final String RELAY_URL = System.getProperty("zerovisual.relay", "wss://zerovisual-relay.zerovisual.workers.dev:8443");
 	private static final long RETRY_MS = 15_000;
-	/** Cloudflare answers on these TLS ports too; some networks drop 443 only. */
+
 	private static final int[] PORTS = {8443, 2053, 2083, 2087, 2096, 443};
 	private static final boolean FALLBACK = RELAY_URL.contains("workers.dev");
 	private static volatile int portIndex;
-	/** Failures in a row: after a full round of ports wait longer before trying again. */
+
 	private static volatile int failCount;
 
 	private static volatile String room;
@@ -34,13 +29,12 @@ public final class EmoteSync {
 	private static volatile WebSocket socket;
 	private static volatile boolean connecting;
 	private static volatile long nextTry;
-	/** Goes up on every new connection: the room forgot what this player shared before. */
+
 	private static volatile int generation;
 
 	private EmoteSync() {
 	}
 
-	/** Called every tick with where the player is; {@code place} null means nowhere to share emotes. */
 	public static void setRoom(String place, UUID player) {
 		String wanted = place == null || RELAY_URL.isEmpty() ? null : hash(place);
 		self = player;
@@ -63,12 +57,10 @@ public final class EmoteSync {
 		send("{\"t\":\"stop\"}");
 	}
 
-	/** Goes up with every new connection to the room. */
 	public static int generation() {
 		return generation;
 	}
 
-	/** A message of another feature through the same room (see MusicRoom). */
 	public static void sendRaw(String text) {
 		send(text);
 	}
@@ -80,7 +72,7 @@ public final class EmoteSync {
 
 	private static void connect() {
 		connecting = true;
-		// the room sends everybody's current track again as soon as it accepts the connection
+
 		com.zerovisual.music.MusicRoom.clearOthers();
 		Looks.clearOthers();
 		String target = room;
@@ -108,7 +100,6 @@ public final class EmoteSync {
 		});
 	}
 
-	/** The relay on the current fallback port (Cloudflare workers.dev drops 443 on some networks). */
 	private static String endpoint() {
 		if (!FALLBACK) return RELAY_URL;
 		try {
@@ -161,7 +152,7 @@ public final class EmoteSync {
 				try {
 					receive(BUFFER.toString());
 				} catch (RuntimeException ignored) {
-					// a malformed message changes nothing
+
 				}
 				BUFFER.setLength(0);
 			}

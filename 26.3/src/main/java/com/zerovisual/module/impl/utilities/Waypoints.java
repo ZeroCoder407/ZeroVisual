@@ -25,10 +25,6 @@ import org.joml.Matrix4f;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 
-/**
- * Your own waypoints, drawn in the world with name and distance (also through walls, like a minimap).
- * J opens the waypoint list. A waypoint is created where you die.
- */
 public class Waypoints extends Module {
 	private static KeyMapping openKey;
 
@@ -66,10 +62,6 @@ public class Waypoints extends Module {
 		wasDead = dead;
 	}
 
-	/**
-	 * Called while the world submits of a frame are collected. Markers and labels use the see-through
-	 * pipelines, so they show through walls.
-	 */
 	public void render(WorldContext context) {
 		if (mc.player == null) return;
 		String dimension = WaypointManager.currentDimension();
@@ -84,7 +76,7 @@ public class Waypoints extends Module {
 			Vec3 dir = target.subtract(cam);
 			double distance = dir.length();
 			if (distance < 0.5) continue;
-			// far waypoints are drawn closer along the same direction so they stay inside the view distance
+
 			double drawDistance = Math.min(distance, 48);
 			Vec3 drawPos = cam.add(dir.scale(drawDistance / distance));
 			float s = (float) (0.0035 * Math.max(drawDistance, 4) * scale.get());
@@ -94,7 +86,6 @@ public class Waypoints extends Module {
 				.rotate(context.camera().rotation())
 				.scale(s, -s, s);
 
-			// diamond marker
 			Matrix4f icon = new Matrix4f(m).translate(0, -10, 0).rotateZ((float) Math.toRadians(45));
 			WorldRender.shape(icon, -4.5f, -4.5f, 9, 9, 2, 0, 4, ColorUtil.fade(w.color, 0.5f), ColorUtil.fade(w.color, 0.5f),
 				ColorUtil.fade(w.color, 0.5f), ColorUtil.fade(w.color, 0.5f), true);

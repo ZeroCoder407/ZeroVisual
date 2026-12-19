@@ -11,11 +11,6 @@ import net.minecraft.screen.slot.Slot;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Items glide from slot to slot in inventories (shift click, number keys, double click) instead of jumping.
- * Each frame the slots are compared with the previous frame; a stack that left one slot and showed up in another
- * flies between them, and the target slot is hidden until it lands (HandledScreenMixin).
- */
 public class SmoothSwap extends Module {
 	public final NumberSetting duration = add(new NumberSetting("Duration ms", 160, 60, 400, 10));
 
@@ -46,7 +41,6 @@ public class SmoothSwap extends Module {
 		handler = null;
 	}
 
-	/** Before the slots are drawn: finds the stacks that moved since the last frame. */
 	public void update(ScreenHandler handler) {
 		List<Slot> slots = handler.slots;
 		if (handler != this.handler || last == null || last.length != slots.size()) {
@@ -69,7 +63,7 @@ public class SmoothSwap extends Module {
 				gained.add(new Change(i, withCount(now, same ? now.getCount() - before.getCount() : now.getCount())));
 			}
 		}
-		// Slot packets may arrive in different frames: retain each half of a move briefly.
+
 		long now = System.currentTimeMillis();
 		pendingLost.removeIf(p -> now - p.at() > 300);
 		pendingGained.removeIf(p -> now - p.at() > 300);
@@ -102,13 +96,11 @@ public class SmoothSwap extends Module {
 		for (int i = 0; i < slots.size(); i++) last[i] = slots.get(i).getStack().copy();
 	}
 
-	/** The target slot of a flight stays empty until the item lands. */
 	public boolean hides(Slot slot) {
 		for (Flight f : flights) if (f.to() == slot) return true;
 		return false;
 	}
 
-	/** After the slots: the flying items, in the slot coordinates of the screen. */
 	public void render(DrawContext ctx) {
 		long now = System.currentTimeMillis();
 		float length = duration.getFloat();

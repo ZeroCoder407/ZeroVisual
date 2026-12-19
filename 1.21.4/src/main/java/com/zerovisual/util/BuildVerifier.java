@@ -26,20 +26,9 @@ import java.util.Optional;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
-/**
- * Tells official ZeroVisual builds from rebuilt or modified ones.
- * <p>
- * Official jars carry {@value #SIGNATURE_ENTRY}: an Ed25519 signature, made with the project's private key,
- * of a digest over every other file in the jar (see the {@code signModJar} task in build.gradle, which computes
- * the same digest). Any build without a valid signature shows "Unofficial build" on screen.
- * <p>
- * This is not protection: ZeroVisual is free software under GPL-3.0 and anyone may change it, including
- * removing this check. It only makes unmodified official builds recognizable, so a modified client
- * (for example one with cheats added) is not mistaken for ZeroVisual. See TRADEMARKS.md.
- */
 public final class BuildVerifier {
 	public static final String SIGNATURE_ENTRY = "META-INF/zerovisual.sig";
-	/** Public half of the release signing key (X.509, base64). */
+
 	private static final String PUBLIC_KEY = "MCowBQYDK2VwAyEA3A6uP7I92SVsx2GOJT0y+J8EAPvca5qjNQsTciEhd9w=";
 
 	public enum Status {
@@ -59,7 +48,6 @@ public final class BuildVerifier {
 		return status == Status.UNOFFICIAL;
 	}
 
-	/** Checks the signature on a background thread (reading the jar takes a moment). */
 	public static void start() {
 		if (FabricLoader.getInstance().isDevelopmentEnvironment()) {
 			status = Status.DEVELOPMENT;
@@ -77,16 +65,12 @@ public final class BuildVerifier {
 		thread.start();
 	}
 
-	// ---- on screen ----
-
-	/** Small mark at the top of the in-game HUD, visible on screenshots and videos. */
 	public static void renderHudMark(DrawContext ctx) {
 		if (!isUnofficial()) return;
 		String text = I18n.translate("zerovisual.build.unofficial");
 		Render2D.centeredText(ctx, text, ctx.getScaledWindowWidth() / 2f, 2, 0xB0FF5C6C);
 	}
 
-	/** Warning at the bottom of the title screen. */
 	public static void renderTitleWarning(DrawContext ctx, int width, int height) {
 		if (!isUnofficial()) return;
 		String title = I18n.translate("zerovisual.build.unofficial");
@@ -125,10 +109,6 @@ public final class BuildVerifier {
 		}
 	}
 
-	/**
-	 * SHA-256 over all files except the signature, sorted by name: name, a zero byte, SHA-256 of the content.
-	 * Must stay identical to the digest in build.gradle.
-	 */
 	private static byte[] digest(ZipFile jar) throws IOException, java.security.NoSuchAlgorithmException {
 		List<ZipEntry> entries = new ArrayList<>();
 		jar.stream().filter(e -> !e.isDirectory() && !e.getName().equals(SIGNATURE_ENTRY)).forEach(entries::add);

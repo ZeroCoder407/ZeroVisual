@@ -8,9 +8,8 @@ import com.zerovisual.setting.BooleanSetting;
 import com.zerovisual.render.DrawContext;
 import net.minecraft.item.ItemStack;
 
-/** Worn armor with durability. */
 public class ArmorHud extends HudModule {
-	/** Helmet first: 1.8.9 keeps the armor from the boots up. */
+
 	private static final int[] SLOTS = {3, 2, 1, 0};
 	private static final float CELL = 20;
 

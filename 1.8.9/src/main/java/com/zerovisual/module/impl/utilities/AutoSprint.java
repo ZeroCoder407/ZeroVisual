@@ -6,10 +6,6 @@ import net.minecraft.client.settings.KeyBinding;
 import org.lwjgl.input.Keyboard;
 import org.lwjgl.input.Mouse;
 
-/**
- * Holds the sprint key for you while moving forward, exactly like holding Ctrl.
- * Vanilla still decides whether you can sprint (hunger, using items, sneaking...).
- */
 public class AutoSprint extends Module {
 	public AutoSprint() {
 		super("AutoSprint", "Sprint automatically while moving forward", Category.UTILITIES);

@@ -15,7 +15,6 @@ import net.minecraft.client.network.AbstractClientPlayerEntity;
 import net.minecraft.util.math.Vec3d;
 import org.joml.Matrix4f;
 
-/** A glowing halo floating above the head (third person and other players). */
 public class Halo extends Module {
 	public final NumberSetting radius = add(new NumberSetting("Radius", 0.3, 0.15, 0.6, 0.01));
 	public final BooleanSetting others = add(new BooleanSetting("Other players", true));
@@ -26,7 +25,6 @@ public class Halo extends Module {
 		super("Halo", "Glowing halo above your head", Category.COSMETICS);
 	}
 
-	/** The colour others see: the theme accent or the chosen one. */
 	public int colorForSelf() {
 		return themeColor.get() ? Theme.accent() : color.get() | 0xFF000000;
 	}
@@ -58,12 +56,12 @@ public class Halo extends Module {
 				.translate((float) (pos.x - cam.x), (float) (pos.y - cam.y), (float) (pos.z - cam.z))
 				.mul(EmoteAnchor.head(player.getUuid(), bodyYaw, bodyYaw, player.getHeight(), 0.2f + bob))
 				.rotateX((float) Math.toRadians(90));
-			// a soft glow in the plane of the ring, then the ring itself as a lit tube
+
 			int light = ColorUtil.brighten(base, 1.35f);
 			int glow = ColorUtil.fade(base, 0.35f);
 			float r = radius.getFloat();
 			com.zerovisual.render.Render2D.shape(m, -r - 0.08f, -r - 0.08f, (r + 0.08f) * 2, (r + 0.08f) * 2, r + 0.08f, 0.16f, 0.07f, glow, glow, glow, glow);
-			// solid: it hides its own far side
+
 			com.mojang.blaze3d.systems.RenderSystem.depthMask(true);
 			WorldRender.quads(q -> com.zerovisual.fx.HaloRing.emit(q, m, r, 0.032f, light, base));
 			com.mojang.blaze3d.systems.RenderSystem.depthMask(false);

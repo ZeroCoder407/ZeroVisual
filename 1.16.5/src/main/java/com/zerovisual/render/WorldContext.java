@@ -6,7 +6,6 @@ import net.minecraft.util.math.Quaternion;
 import net.minecraft.util.math.Vec3d;
 import org.joml.Quaternionf;
 
-/** What the world effects need from a 1.16.5 frame, with the method names of the newer versions. */
 public final class WorldContext {
 	private final WorldRenderContext raw;
 	private final Camera camera;

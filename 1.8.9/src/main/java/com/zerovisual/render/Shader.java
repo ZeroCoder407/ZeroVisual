@@ -12,7 +12,6 @@ import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.Map;
 
-/** A GLSL program of the mod, loaded from assets/zerovisual/shaders/<name>.vsh and .fsh on first use. */
 public final class Shader {
 	private final String name;
 	private final Map<String, Integer> uniforms = new HashMap<String, Integer>();
@@ -23,7 +22,6 @@ public final class Shader {
 		this.name = name;
 	}
 
-	/** Binds the program; false if it could not be built (the caller then draws a plain fallback). */
 	public boolean bind() {
 		if (failed) return false;
 		if (program < 0 && !build()) {

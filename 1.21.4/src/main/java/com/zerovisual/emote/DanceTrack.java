@@ -1,13 +1,11 @@
 package com.zerovisual.emote;
 
-/** A dance as a table of joint angles taken from a video, one line per frame, played in a loop. */
 final class DanceTrack implements Emote.Animation {
 	private final float rate;
 	private final float[][] frames;
-	/** Newer tables carry the forward/back hip offset; older ones were baked without it. */
+
 	private final boolean hasHipZ;
 
-	/** @param table frames separated by ';', values by ',', in hundredths (see tools/dance_bake.py for the order) */
 	DanceTrack(float rate, String table) {
 		this.rate = rate;
 		String[] rows = table.split(";");
@@ -62,7 +60,6 @@ final class DanceTrack implements Emote.Animation {
 		p.lKnee = mix(a, b, n, k);
 	}
 
-	/** Angles were unwrapped over the whole dance: at the end of the loop they come back by whole turns. */
 	private static float mix(float[] a, float[] b, int n, float k) {
 		float d = b[n] - a[n];
 		d -= (float) (Math.rint(d / (2 * Math.PI)) * 2 * Math.PI);

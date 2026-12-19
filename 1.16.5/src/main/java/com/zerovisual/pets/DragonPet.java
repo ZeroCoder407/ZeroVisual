@@ -13,11 +13,6 @@ import net.minecraft.util.math.Vec3d;
 import net.minecraft.util.math.Vec3f;
 import org.joml.Quaternionf;
 
-/**
- * The mini dragon pet: the vanilla ender dragon model, scaled down and flown like a companion.
- * Wings, neck, jaw and tail animate from the dragon's own wing position; the body sways and banks
- * along a soft S-curve, bobbing as it floats.
- */
 public final class DragonPet {
 	private EnderDragonEntity dummy;
 	@SuppressWarnings("rawtypes")
@@ -53,12 +48,11 @@ public final class DragonPet {
 		long now = System.currentTimeMillis();
 		float time = (now % 100_000L) / 1000f;
 
-		// wing flap: faster while it chases you
 		float flapSpeed = 0.55f + running * 1.3f;
 		wing = (wing + flapSpeed * 0.016f) % 1f;
 		dummy.prevWingPosition = dummy.wingPosition;
 		dummy.wingPosition = wing;
-		// calm floating pose, no death animation
+
 		dummy.ticksSinceDeath = 0;
 		dummy.hurtTime = 0;
 		dummy.deathTime = 0;
@@ -76,7 +70,6 @@ public final class DragonPet {
 
 		shadow(p, cam, 0.32f * size * (1 - bob));
 
-		// gentle S-curve bank from the floating motion
 		sway = MathHelper.sin(time * 0.62f) * 8f + MathHelper.sin(time * 0.31f + 1.7f) * 4f;
 
 		MatrixStack matrices = view;

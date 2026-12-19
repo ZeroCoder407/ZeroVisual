@@ -12,10 +12,6 @@ import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.ChatScreen;
 
-/**
- * Drag HUD elements while the chat is open. Left mouse: move, right mouse: reset to default.
- * Snaps to the screen center lines.
- */
 public final class HudEditor {
 	private static final float SNAP = 4;
 

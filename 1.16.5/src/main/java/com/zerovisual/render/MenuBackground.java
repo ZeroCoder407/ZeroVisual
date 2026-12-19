@@ -10,7 +10,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
 
-/** Dark menu background with logo stars falling like snow. Replaces the vanilla panorama on 1.16.5. */
 public final class MenuBackground {
 	private static final Identifier STAR = new Identifier(ZeroVisualClient.MOD_ID, "textures/gui/star.png");
 	private static final int TEXTURE_SIZE = 64;

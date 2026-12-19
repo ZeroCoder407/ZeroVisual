@@ -1,11 +1,11 @@
 package com.zerovisual.module.impl.hud;
 
 import com.google.gson.JsonArray;
+import com.zerovisual.lidar.TerrainScan;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.zerovisual.ZeroVisualClient;
 import com.zerovisual.emote.EmoteSync;
-import com.zerovisual.friend.FriendManager;
 import com.zerovisual.gui.Theme;
 import com.zerovisual.module.HudModule;
 import com.zerovisual.module.impl.utilities.Friends;
@@ -16,7 +16,6 @@ import com.zerovisual.setting.NumberSetting;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -26,10 +25,7 @@ import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.arrow.Arrow;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.AABB;
-import net.minecraft.world.phys.BlockHitResult;
-import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
 import java.net.URI;
@@ -44,7 +40,6 @@ import java.util.Map;
 import java.util.HashMap;
 import java.util.UUID;
 
-/** A compact situation table: players around, real warnings, and one line of AI advice. Advice only. */
 public class FightHelper extends HudModule {
 	private static final int RED = 0xFFF43F5E;
 	private static final int AMBER = 0xFFFACC15;
@@ -53,7 +48,6 @@ public class FightHelper extends HudModule {
 	private static final int MUTED = 0xFF9A9AAD;
 	private static final int ROW = 12;
 	private static final int WARNINGS = 3;
-	private static final Direction[] SIDES = {Direction.NORTH, Direction.SOUTH, Direction.WEST, Direction.EAST};
 
 	public final NumberSetting radius = add(new NumberSetting("Radius", 32, 8, 64, 4));
 	public final BooleanSetting mobs = add(new BooleanSetting("Mob warnings", true));
@@ -63,16 +57,18 @@ public class FightHelper extends HudModule {
 
 	private static final long AI_GAP_MS = 5000;
 	private static final long AI_FRESH_MS = 12000;
-	private static final HttpClient HTTP = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
+	private static final class AdviceClient {
+		static final HttpClient HTTP = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
+	}
 
 	private final List<Tip> warnings = new ArrayList<>();
-	/** Times of recent hits, for the "taking heavy damage" line. */
+
 	private final List<Long> hitTimes = new ArrayList<>();
 	private volatile String aiText = "";
 	private volatile int aiColor = MUTED;
 	private volatile long aiReceivedAt;
 	private volatile boolean aiFailed;
-	/** Cloudflare answers on these TLS ports too; some networks drop 443 only. */
+
 	private static final int[] AI_PORTS = {8443, 2053, 2083, 2087, 2096, 443};
 	private int aiPort;
 	private float lastHealth = -1;
@@ -85,8 +81,27 @@ public class FightHelper extends HudModule {
 	private int ticker;
 	private int nearbyPlayers;
 	private int nearbyFriends;
-	private UUID lastWorldPlayer;
-	/** Players that have been closing in with a blade for a while: nearness alone is not a threat. */
+	private Object lastWorldPlayer, lastWorld;
+	private long adviceEpoch;
+	private boolean pending;
+
+	private void resetAdvice() {
+		adviceEpoch++;
+		pending = false;
+		aiAskedAt = aiReceivedAt = 0;
+		aiText = "";
+		aiSent = null;
+		aiFailed = false;
+		aiColor = MUTED;
+	}
+
+	@Override
+	protected void onDisable() {
+		resetAdvice();
+		lastWorld = lastWorldPlayer = focus = attackerRef = null;
+		warnings.clear();
+	}
+
 	private static final Map<UUID, Track> THREATS = new HashMap<>();
 
 	public FightHelper() {
@@ -106,43 +121,31 @@ public class FightHelper extends HudModule {
 
 	@Override
 	public void onTick() {
-		if (++ticker % 4 != 0) return;
-		if (mc.player == null || mc.level == null) {
+		if (lastWorldPlayer != mc.player || lastWorld != mc.level) {
+			lastWorldPlayer = mc.player;
+			lastWorld = mc.level;
+			nearbyPlayers = nearbyFriends = ticker = 0;
 			warnings.clear();
-			nearbyPlayers = 0;
-			nearbyFriends = 0;
-			lastWorldPlayer = null;
-			return;
-		}
-		if (!mc.player.getUUID().equals(lastWorldPlayer)) {
-			lastWorldPlayer = mc.player.getUUID();
-			warnings.clear();
-			aiText = "";
+			resetAdvice();
 			THREATS.clear();
 			lastHealth = -1;
 			attackerUntil = 0;
+			focus = null;
+			situational = null;
 			attackerName = null;
 			attackerRef = null;
 			quickAdvice = null;
 			hitTimes.clear();
 		}
-		analyze();
+		if (lastWorld == null || lastWorldPlayer == null) return;
+		if (!ai.get() && (pending || aiSent != null || aiFailed)) resetAdvice();
+		if (System.currentTimeMillis() - aiReceivedAt >= AI_FRESH_MS) aiText = "";
+		if (ticker++ % 4 == 0) analyze();
 	}
 
 	private void analyze() {
 		Player p = mc.player;
 		List<Tip> found = new ArrayList<>();
-		JsonObject state = new JsonObject();
-		state.addProperty("hp", p.getHealth() / Math.max(1, p.getMaxHealth()));
-		state.addProperty("food", p.getFoodData().getFoodLevel());
-		state.addProperty("armor", p.getArmorValue());
-		state.addProperty("fall", p.fallDistance);
-		JsonArray effects = new JsonArray();
-		if (p.getEffect(net.minecraft.world.effect.MobEffects.POISON) != null) effects.add("poison");
-		if (p.getEffect(net.minecraft.world.effect.MobEffects.WITHER) != null) effects.add("wither");
-		if (p.getEffect(net.minecraft.world.effect.MobEffects.WEAKNESS) != null) effects.add("weakness");
-		state.add("effects", effects);
-		JsonObject terrainState = new JsonObject();
 
 		if (p.isInLava()) found.add(new Tip(t("lava"), RED, 0));
 		else if (p.isOnFire()) found.add(new Tip(t("fire"), AMBER, 24));
@@ -152,6 +155,10 @@ public class FightHelper extends HudModule {
 		}
 		float health = p.getHealth() + p.getAbsorptionAmount();
 		boolean damagedNow = p.hurtTime > 0 || (lastHealth >= 0 && health < lastHealth - 0.05f);
+		long nowMs = System.currentTimeMillis();
+
+		boolean collect = ai.get() && !pending
+				&& nowMs - aiAskedAt >= ((damagedNow || nowMs < attackerUntil) ? 1500 : AI_GAP_MS);
 		lastHealth = health;
 		long now0 = System.currentTimeMillis();
 		if (damagedNow) hitTimes.add(now0);
@@ -183,19 +190,13 @@ public class FightHelper extends HudModule {
 
 		BlockPos feet = p.blockPosition();
 		if (terrain.get()) {
-			boolean lava = lavaNear(feet);
-			boolean cliff = p.onGround() && p.getDeltaMovement().horizontalDistance() > 0.14 && cliffAhead(p, feet);
-			terrainState.addProperty("lava", lava);
-			terrainState.addProperty("cliff", cliff);
-			if (lava) found.add(new Tip(t("lavanear"), AMBER, 14));
-			if (cliff) found.add(new Tip(t("cliff"), AMBER, 18));
+			scan.sample((x, y, z) -> terrainAt(feet, x, y, z), p.getX(), p.getZ(), p.getYRot(), p.getDeltaMovement().x, p.getDeltaMovement().z, p.onGround());
+			if (scan.warning() != TerrainScan.AIR && !p.isInLava()) {
+				found.add(new Tip(terrainHint(), scan.immediate() ? RED : AMBER, scan.immediate() ? 2 : 14));
+			}
 		}
-		terrainState.addProperty("fire", p.isOnFire());
-		terrainState.addProperty("water", p.isInWater());
-		terrainState.add("lidar", lidar(p, feet));
-		state.add("terrain", terrainState);
 
-		JsonArray mobArray = new JsonArray();
+		JsonArray mobArray = collect ? new JsonArray() : null;
 		int arrows = 0;
 		if (mobs.get()) {
 			AABB box = p.getBoundingBox().inflate(16);
@@ -207,7 +208,7 @@ public class FightHelper extends HudModule {
 				float dist = mob.distanceTo(p);
 				if (dist < nearestDist) { nearestDist = dist; nearest = mob; }
 				if (mob.getTarget() == p) targeting++;
-				if (mobArray.size() < 8) {
+				if (collect && mobArray.size() < 8) {
 					JsonObject m = new JsonObject();
 					m.addProperty("type", BuiltInRegistries.ENTITY_TYPE.getKey(mob.getType()).getPath());
 					m.addProperty("dist", Math.round(dist));
@@ -232,16 +233,17 @@ public class FightHelper extends HudModule {
 			}
 		}
 
-		JsonArray playersJson = new JsonArray();
+		JsonArray playersJson = collect ? new JsonArray() : null;
 		nearbyPlayers = 0;
 		nearbyFriends = 0;
 		double maxDist = radius.getFloat();
-		long nowMs = System.currentTimeMillis();
 		THREATS.entrySet().removeIf(e -> nowMs - e.getValue().at > 5000);
 		Player hostile = null;
 		Player nearestFoe = null;
 		Player bowAim = null;
 		double nearestFoeDist = 99;
+		double bestScore = Double.MAX_VALUE;
+		int threats = 0;
 		for (Player other : mc.level.players()) {
 			if (other == p || other.isSpectator()) continue;
 			double dist = other.distanceTo(p);
@@ -252,15 +254,23 @@ public class FightHelper extends HudModule {
 				if (("bow".equals(held) || "trident".equals(held)) && other.isUsingItem() && lookingAt(other, p, 0.85)) bowAim = other;
 			}
 
-			if (damagedNow && !friend && dist < nearestFoeDist) {
-				nearestFoeDist = dist;
-				nearestFoe = other;
+			if ((ai.get() || damagedNow) && !friend && other.getHealth() > 0 && dist <= 16 && !p.isAlliedTo(other) && p.hasLineOfSight(other)) {
+				boolean aimedAtMe = lookingAt(other, p, 0.82);
+				if (dist <= 7 && aimedAtMe) threats++;
+
+				double score = dist - (other == focus ? 1.2 : 0) - (aimedAtMe ? 2 : 0)
+					- (other == attackerRef && nowMs < attackerUntil ? 4 : 0);
+				if (score < bestScore) {
+					bestScore = score;
+					nearestFoeDist = dist;
+					nearestFoe = other;
+				}
 			}
 			nearbyPlayers++;
 			if (friend) nearbyFriends++;
 			boolean danger = !friend && players.get() && trackThreat(other, p, dist, nowMs);
 			if (danger && hostile == null) hostile = other;
-			if (playersJson.size() < 12) {
+			if (collect && playersJson.size() < 12) {
 				JsonObject o = new JsonObject();
 				o.addProperty("d", Math.round(dist));
 				o.addProperty("friend", friend);
@@ -298,10 +308,20 @@ public class FightHelper extends HudModule {
 			} else {
 				found.add(new Tip(t("underattack"), RED, 1));
 			}
-			quickAdvice = quickAdvice(p);
+			quickAdvice = ai.get() ? quickAdvice(p) : null;
 		} else {
 			quickAdvice = null;
 			attackerRef = null;
+		}
+		if (ai.get() && focus != nearestFoe) {
+
+			long asked = aiAskedAt;
+			resetAdvice();
+			aiAskedAt = asked;
+		}
+		situational = ai.get() ? assess(p, nearestFoe, nearestFoeDist, nowMs, threats) : null;
+		if (ai.get() && terrain.get() && scan.immediate() && !p.isInLava()) {
+			situational = scan.alternate() < 0 ? t("scan_stop") : t("scan_go") + " " + t("scan_dir" + scan.alternate());
 		}
 		if (bowAim != null) {
 			found.add(new Tip(I18n.get("zerovisual.hud.fighthelper.aiming", bowAim.getScoreboardName()), AMBER, 20));
@@ -310,6 +330,29 @@ public class FightHelper extends HudModule {
 			found.add(new Tip(I18n.get("zerovisual.hud.fighthelper.threat", hostile.getScoreboardName()), RED, 15));
 		}
 
+		found.sort(Comparator.comparingInt(Tip::priority));
+		warnings.clear();
+		for (int i = 0; i < Math.min(WARNINGS, found.size()); i++) warnings.add(found.get(i));
+		if (!collect) return;
+		JsonObject state = new JsonObject();
+		state.addProperty("hp", p.getHealth() / Math.max(1, p.getMaxHealth()));
+		state.addProperty("food", p.getFoodData().getFoodLevel());
+		state.addProperty("armor", p.getArmorValue());
+		state.addProperty("fall", p.fallDistance);
+		JsonArray effects = new JsonArray();
+		if (p.getEffect(net.minecraft.world.effect.MobEffects.POISON) != null) effects.add("poison");
+		if (p.getEffect(net.minecraft.world.effect.MobEffects.WITHER) != null) effects.add("wither");
+		if (p.getEffect(net.minecraft.world.effect.MobEffects.WEAKNESS) != null) effects.add("weakness");
+		state.add("effects", effects);
+		JsonObject terrainState = new JsonObject();
+		if (terrain.get()) {
+			terrainState.addProperty("lava", scan.nearby(TerrainScan.LAVA));
+			terrainState.addProperty("cliff", scan.immediate() && scan.warning() == TerrainScan.EDGE);
+			terrainState.add("lidar", lidar());
+		}
+		terrainState.addProperty("fire", p.isOnFire());
+		terrainState.addProperty("water", p.isInWater());
+		state.add("terrain", terrainState);
 		state.addProperty("players", nearbyPlayers - nearbyFriends);
 		state.addProperty("friends", nearbyFriends);
 		state.add("near", playersJson);
@@ -329,17 +372,9 @@ public class FightHelper extends HudModule {
 		state.addProperty("arrows", arrows);
 		state.add("mobs", mobArray);
 		state.add("inventory", inventory(p));
-
-		found.sort(Comparator.comparingInt(Tip::priority));
-		warnings.clear();
-		for (int i = 0; i < Math.min(WARNINGS, found.size()); i++) warnings.add(found.get(i));
 		maybeAskAi(state);
 	}
 
-	/**
-	 * A player is hostile only when they keep closing the distance with a sword or axe and look at us
-	 * for a while; armour, sprinting past or simply standing nearby never count.
-	 */
 	private static boolean trackThreat(Player other, Player self, double dist, long now) {
 		UUID id = other.getUUID();
 		Track track = THREATS.get(id);
@@ -365,7 +400,7 @@ public class FightHelper extends HudModule {
 		String weapon = weapon(stack);
 		return "sword".equals(weapon) || "axe".equals(weapon);
 	}
-	/** Where the attacker is relative to the way the player looks. */
+
 	private static String attackDirection(Player self, Player attacker) {
 		double dx = attacker.getX() - self.getX(), dz = attacker.getZ() - self.getZ();
 		double len = Math.hypot(dx, dz);
@@ -379,7 +414,6 @@ public class FightHelper extends HudModule {
 		return ux * nz - uz * nx < 0 ? "left" : "right";
 	}
 
-	/** A quick local hint while the AI is still thinking. */
 	private String quickAdvice(Player p) {
 		float hp = p.getHealth() + p.getAbsorptionAmount();
 		if (hp <= 10 && hasItem(p, "golden_apple")) return t("advice_gapple");
@@ -400,7 +434,6 @@ public class FightHelper extends HudModule {
 		return stack.isEmpty() ? "" : BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath();
 	}
 
-	/** sword / axe / bow / trident, or null for anything else. */
 	private static String weapon(ItemStack stack) {
 		if (stack.isEmpty()) return null;
 		String id = BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath();
@@ -429,7 +462,6 @@ public class FightHelper extends HudModule {
 		return other.isSprinting() && (v.x * dx + v.z * dz) / (speed * len) > 0.5;
 	}
 
-
 	private static JsonArray inventory(Player p) {
 		JsonArray out = new JsonArray();
 		for (ItemStack stack : p.getInventory().getNonEquipmentItems()) addStack(out, stack);
@@ -451,50 +483,85 @@ public class FightHelper extends HudModule {
 		out.add(o);
 	}
 
-	private JsonArray lidar(Player p, BlockPos feet) {
+	private final TerrainScan scan = new TerrainScan();
+
+	private int terrainAt(BlockPos feet, int x, int y, int z) {
+		BlockPos check = feet.offset(x, y, z);
+		if (!mc.level.hasChunk(check.getX() >> 4, check.getZ() >> 4)) return TerrainScan.UNKNOWN;
+		net.minecraft.world.level.block.state.BlockState state = mc.level.getBlockState(check);
+		net.minecraft.world.level.block.Block block = state.getBlock();
+		if (state.getFluidState().is(FluidTags.LAVA)) return TerrainScan.LAVA;
+		if (state.getFluidState().is(FluidTags.WATER)) return TerrainScan.WATER;
+		if (block == net.minecraft.world.level.block.Blocks.FIRE || block == net.minecraft.world.level.block.Blocks.SOUL_FIRE) return TerrainScan.FIRE;
+		if (block == net.minecraft.world.level.block.Blocks.CACTUS || block == net.minecraft.world.level.block.Blocks.COBWEB || block == net.minecraft.world.level.block.Blocks.MAGMA_BLOCK
+				|| block == net.minecraft.world.level.block.Blocks.SWEET_BERRY_BUSH) return TerrainScan.HAZARD;
+		return state.getCollisionShape(mc.level, check).isEmpty() ? TerrainScan.AIR : TerrainScan.WALL;
+	}
+
+	private String terrainHint() {
+		String key;
+		switch (scan.warning()) {
+			case TerrainScan.LAVA: key = "lava"; break;
+			case TerrainScan.FIRE: key = "fire"; break;
+			case TerrainScan.EDGE: key = "edge"; break;
+			case TerrainScan.WALL: key = "wall"; break;
+			default: key = "hazard";
+		}
+		String line = t("scan_" + key) + " " + t("scan_dir" + scan.direction()) + " ~" + scan.distance() + t("scan_unit");
+		if ((!ai.get() && scan.immediate()) || scan.warning() == TerrainScan.WALL) {
+			line += " / " + (scan.alternate() < 0 ? t("scan_stop") : t("scan_go") + " " + t("scan_dir" + scan.alternate()));
+		}
+		return line;
+	}
+
+	private JsonArray lidar() {
 		JsonArray rays = new JsonArray();
-		Vec3 eye = p.getEyePosition();
 		for (int i = 0; i < 8; i++) {
-			double angle = Math.PI * i / 4;
-			double dx = Math.sin(angle), dz = -Math.cos(angle);
-			Vec3 end = eye.add(dx * 10, 0, dz * 10);
-			BlockHitResult hit = mc.level.clip(new ClipContext(eye, end, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, p));
-			int wall = hit.getType() == HitResult.Type.MISS ? 10 : (int) Math.round(Math.sqrt(eye.distanceToSqr(hit.getLocation())));
-			int drop = 0;
-			boolean lava = false, water = false, fire = false;
-			for (int step = 2; step <= 8; step += 2) {
-				BlockPos at = feet.offset((int) Math.round(dx * step), 0, (int) Math.round(dz * step));
-				int ground = groundBelow(at, 16);
-				if (ground < at.getY()) drop = Math.max(drop, at.getY() - ground);
-				for (int dy = -1; dy <= 1; dy++) {
-					BlockPos check = at.offset(0, dy, 0);
-					if (mc.level.getFluidState(check).is(FluidTags.LAVA)) lava = true;
-					if (mc.level.getFluidState(check).is(FluidTags.WATER)) water = true;
-					if (mc.level.getBlockState(check).getBlock() == net.minecraft.world.level.block.Blocks.FIRE) fire = true;
-				}
-			}
 			JsonObject ray = new JsonObject();
 			ray.addProperty("a", i * 45);
-			ray.addProperty("wall", wall);
-			ray.addProperty("drop", Math.min(drop, 16));
-			if (lava) ray.addProperty("lava", true);
-			if (water) ray.addProperty("water", true);
-			if (fire) ray.addProperty("fire", true);
+			ray.addProperty("wall", scan.wall(i));
+			ray.addProperty("drop", scan.drop(i));
+			if (scan.type(i) == TerrainScan.LAVA) ray.addProperty("lava", true);
+			if (scan.type(i) == TerrainScan.WATER) ray.addProperty("water", true);
+			if (scan.type(i) == TerrainScan.FIRE) ray.addProperty("fire", true);
 			rays.add(ray);
 		}
 		return rays;
 	}
 
-	private int groundBelow(BlockPos at, int max) {
-		for (int dy = 0; dy <= max; dy++) {
-			BlockPos check = at.below(dy);
-			if (!mc.level.getBlockState(check).getCollisionShape(mc.level, check).isEmpty()) return check.getY() + 1;
+	private Player focus;
+	private long sampled;
+	private double lastRange, approach;
+	private String situational;
+
+	private String assess(Player self, Player foe, double distance, long now, int threats) {
+		long dt = now - sampled;
+		boolean reset = foe != focus || dt <= 0 || dt > 750;
+		focus = foe;
+		sampled = now;
+
+		double delta = lastRange - distance;
+		approach = reset || Math.abs(delta) > 4 ? 0 : approach * 0.55 + delta * 450 / dt;
+		lastRange = distance;
+		if (foe == null || distance > 16) return null;
+		boolean aimed = lookingAt(foe, self, 0.82);
+		if (!aimed && threats < 2 && now >= attackerUntil) return null;
+		if (terrain.get() && distance < 7) {
+			double dx = self.getX() - foe.getX(), dz = self.getZ() - foe.getZ();
+			if (Math.hypot(dx, dz) > 0.1) {
+				int behind = scan.obstacle(dx, dz);
+				if (behind == TerrainScan.WALL) return t("wall_back");
+				if (behind == TerrainScan.EDGE) return t("edge_back");
+			}
 		}
-		return at.getY() - max;
+		if (threats >= 2) return t("outnumbered");
+		if (aimed && approach > 1.6 && distance < 8 && foe.isSprinting()) return t("closing");
+		if (approach < -1.6 && now < attackerUntil && distance > 4) return t("opening");
+		return null;
 	}
 
 	private void maybeAskAi(JsonObject state) {
-		if (!ai.get()) return;
+		if (!ai.get() || pending) return;
 		long now = System.currentTimeMillis();
 		boolean urgent = state.has("underAttack") && state.get("underAttack").getAsBoolean();
 		if (urgent ? now - aiAskedAt < 1500 : now - aiAskedAt < AI_GAP_MS) return;
@@ -504,13 +571,21 @@ public class FightHelper extends HudModule {
 		String url = aiUrl(aiPort);
 		if (url == null) return;
 		aiAskedAt = now;
-		aiSent = payload;
+		final long epoch = adviceEpoch;
+		pending = true;
 		HttpRequest request = HttpRequest.newBuilder(URI.create(url))
 			.timeout(Duration.ofSeconds(6))
 			.header("Content-Type", "application/json")
 			.POST(HttpRequest.BodyPublishers.ofString(payload))
 			.build();
-		HTTP.sendAsync(request, HttpResponse.BodyHandlers.ofString()).thenAccept(response -> {
+		AdviceClient.HTTP.sendAsync(request, HttpResponse.BodyHandlers.ofString()).whenCompleteAsync((response, failure) -> {
+			if (epoch != adviceEpoch) return;
+			pending = false;
+			if (failure != null) {
+				aiFailed = true;
+				rotatePort(System.currentTimeMillis());
+				return;
+			}
 			if (response.statusCode() != 200) {
 				aiFailed = true;
 				rotatePort(now);
@@ -528,21 +603,16 @@ public class FightHelper extends HudModule {
 					String level = tip.has("level") ? tip.get("level").getAsString() : "info";
 					aiColor = "danger".equals(level) ? RED : "warn".equals(level) ? AMBER : BLUE;
 				}
+				aiSent = payload;
 				aiReceivedAt = System.currentTimeMillis();
 				aiFailed = false;
 			} catch (RuntimeException e) {
 				aiFailed = true;
 				ZeroVisualClient.LOGGER.warn("FightHelper AI: bad response", e);
 			}
-		}).exceptionally(e -> {
-			aiFailed = true;
-			rotatePort(now);
-			ZeroVisualClient.LOGGER.warn("FightHelper AI: request failed", e);
-			return null;
-		});
+		}, mc::execute);
 	}
 
-	/** The advice URL on the current fallback port. */
 	private static String aiUrl(int index) {
 		String base = EmoteSync.RELAY_URL;
 		if (base == null || base.isEmpty()) return null;
@@ -557,7 +627,6 @@ public class FightHelper extends HudModule {
 		}
 	}
 
-	/** Moves to the next port and lets the next tick retry right away. */
 	private void rotatePort(long now) {
 		if (EmoteSync.RELAY_URL == null || !EmoteSync.RELAY_URL.contains("workers.dev")) return;
 		aiPort = (aiPort + 1) % AI_PORTS.length;
@@ -567,32 +636,6 @@ public class FightHelper extends HudModule {
 	private static float remaining(ItemStack stack) {
 		if (!stack.isDamageableItem() || stack.getMaxDamage() == 0) return 1;
 		return 1f - stack.getDamageValue() / (float) stack.getMaxDamage();
-	}
-
-	private boolean lavaNear(BlockPos feet) {
-		for (int dy = -2; dy <= 0; dy++) {
-			for (Direction side : SIDES) {
-				BlockPos pos = feet.offset(side.getStepX(), dy, side.getStepZ());
-				if (mc.level.getFluidState(pos).is(FluidTags.LAVA)) return true;
-			}
-		}
-		return false;
-	}
-
-	private boolean cliffAhead(Player p, BlockPos feet) {
-		Vec3 velocity = p.getDeltaMovement();
-		for (Direction side : SIDES) {
-			if (velocity.x * side.getStepX() + velocity.z * side.getStepZ() <= 0.01) continue;
-			BlockPos front = feet.relative(side);
-			if (!mc.level.getBlockState(front).getCollisionShape(mc.level, front).isEmpty()) continue;
-			boolean floor = false;
-			for (int dy = 1; dy <= 4; dy++) {
-				BlockPos below = front.below(dy);
-				if (!mc.level.getBlockState(below).getCollisionShape(mc.level, below).isEmpty()) { floor = true; break; }
-			}
-			if (!floor) return true;
-		}
-		return false;
 	}
 
 	private static boolean headingAt(Arrow arrow, Player p) {
@@ -614,9 +657,10 @@ public class FightHelper extends HudModule {
 	public void render(GuiGraphicsExtractor ctx, float tickDelta) {
 		if (mc.player == null) return;
 		String count = I18n.get("zerovisual.hud.fighthelper.count", nearbyPlayers) + (nearbyFriends > 0 ? " · " + I18n.get("zerovisual.hud.fighthelper.friends", nearbyFriends) : "");
-		boolean quick = ai.get() && aiText.isEmpty() && quickAdvice != null;
-		String aiLine = ai.get() ? (aiText.isEmpty() ? (quick ? quickAdvice : aiFailed ? t("unavailable") : t("thinking")) : aiText) : t("off");
-		int aiLineColor = aiText.isEmpty() ? (quick ? AMBER : MUTED) : aiColor;
+		boolean urgent = ai.get() && situational != null;
+		boolean quick = urgent || (ai.get() && aiText.isEmpty() && quickAdvice != null);
+		String aiLine = urgent ? situational : ai.get() ? (aiText.isEmpty() ? (quick ? quickAdvice : aiFailed ? t("unavailable") : t("thinking")) : aiText) : t("off");
+		int aiLineColor = urgent ? AMBER : aiText.isEmpty() ? (quick ? AMBER : MUTED) : aiColor;
 		List<Tip> rows = new ArrayList<>(warnings);
 		if (rows.size() > WARNINGS) rows = rows.subList(0, WARNINGS);
 
@@ -640,7 +684,6 @@ public class FightHelper extends HudModule {
 		Render2D.rect(ctx, x + 1, y + 1, w - 2, h - 2, 9, 0x22000000);
 		gradientBorder(ctx, x, y, w, h, 10, System.currentTimeMillis() / 2200f);
 
-		// left-aligned header: AI Fight helper + the state of the surroundings
 		float headX = x + 17;
 		Render2D.text(ctx, title, headX, y + 5, Theme.TEXT);
 		Render2D.text(ctx, status, headX + Render2D.textWidth(title) + 6, y + 5, statusColor);

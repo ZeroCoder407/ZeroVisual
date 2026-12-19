@@ -2,7 +2,6 @@ package com.zerovisual.emote;
 
 import java.util.List;
 
-/** The emotes of the wheel, in clockwise order from the top. Ids go over the network: never rename them. */
 public final class Emotes {
 	private static final float PI = (float) Math.PI;
 
@@ -27,9 +26,8 @@ public final class Emotes {
 		new Emote("threeo", "3o dance", DanceTracks.THREEO.duration(), true, true, 3, DanceTracks.THREEO)
 	);
 
-	/** Page one of the wheel: single dances and gestures. */
 	public static final List<Emote> SINGLES = ALL.stream().filter(e -> !e.group()).toList();
-	/** Page two (B+2): dances that need company. */
+
 	public static final List<Emote> GROUPS = ALL.stream().filter(Emote::group).toList();
 
 	private Emotes() {
@@ -48,7 +46,6 @@ public final class Emotes {
 		return (float) Math.cos(x);
 	}
 
-	/** 0 before a, 1 after b, smooth in between. */
 	private static float ramp(float t, float a, float b) {
 		float k = Math.max(0, Math.min(1, (t - a) / (b - a)));
 		return k * k * (3 - 2 * k);
@@ -79,13 +76,13 @@ public final class Emotes {
 
 	private static void sit(float t, EmotePose p) {
 		float k = t / 4 * 2 * PI;
-		// on the floor, leaning back on straight arms; hips turned back, so the legs get the same angle to stay flat
+
 		float back = 0.24f;
 		p.hipRx = -back;
 		p.hipY = 10f;
 		p.hipZ = -1f;
 		p.waistRx = -0.04f;
-		// both legs straight along the floor, one knee just off straight (about 4 degrees)
+
 		p.rLegRx = -PI / 2 + back;
 		p.lLegRx = -PI / 2 + back;
 		p.rLegRz = 0.05f;
@@ -109,14 +106,14 @@ public final class Emotes {
 		p.waistRx = -0.06f + sin(k) * 0.015f;
 		p.headRx = 0.5f;
 		p.headRy = sin(k) * 0.08f;
-		// hands behind the head
+
 		p.rArmRx = -2.75f;
 		p.lArmRx = -2.75f;
 		p.rArmRz = 0.42f;
 		p.lArmRz = -0.42f;
 		p.rElbow = -2.1f;
 		p.lElbow = -2.1f;
-		// one knee up, the other leg thrown over it, the foot swings
+
 		p.rLegRx = -1.0f;
 		p.rKnee = 1.95f;
 		p.lLegRx = -1.3f;
@@ -129,7 +126,6 @@ public final class Emotes {
 		return new Keys.Pose();
 	}
 
-	/** Deep on the bent leg, the other one thrown forward. {@code side} 1 kicks the right leg. */
 	private static Keys.Pose kick(int side) {
 		Keys.Pose p = pose().waist(-0.1f, -0.12f * side, 0).head(0.05f, 0.08f * side, 0).hip(0, 0.14f * side, 0);
 		if (side > 0) return p.legR(-1.42f, 0, 0.26f, 0.06f).legL(-1.95f, 0, -0.2f, 2.45f);
@@ -177,7 +173,7 @@ public final class Emotes {
 		float glide = ramp(t, 0.15f, 3.7f);
 		float k = t / 0.9f * 2 * PI;
 		float a = sin(k), r = Math.max(0, a), l = Math.max(0, -a);
-		// the model slides backwards on the spot: nothing really moves, the game position stays the same
+
 		p.hipZ = glide * 40f;
 		p.hipY = 0.5f + Math.abs(a) * 0.4f;
 		p.waistRx = 0.1f;
@@ -185,7 +181,7 @@ public final class Emotes {
 		p.lArmRx = a * 0.42f;
 		p.rElbow = -0.5f;
 		p.lElbow = -0.5f;
-		// the raised heel slips back, the flat foot drags
+
 		p.rLegRx = -0.05f + l * 0.45f - r * 0.2f;
 		p.lLegRx = -0.05f + r * 0.45f - l * 0.2f;
 		p.rKnee = 0.08f + r * 0.95f;

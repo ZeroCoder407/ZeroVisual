@@ -15,7 +15,6 @@ import java.util.Collections;
 import java.util.Map;
 import java.util.WeakHashMap;
 
-/** Chat look: background opacity, slide-in animation, timestamps. Applied in ChatHudMixin. */
 public class ChatTweaks extends Module {
 	private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm");
 	private static final long ANIMATION_MS = 220;
@@ -24,7 +23,6 @@ public class ChatTweaks extends Module {
 	public final BooleanSetting animation = add(new BooleanSetting("Animation", true));
 	public final BooleanSetting timestamps = add(new BooleanSetting("Timestamps", true));
 
-	/** When each chat line was first drawn, for the slide-in animation. */
 	private final Map<Object, Long> firstSeen = Collections.synchronizedMap(new WeakHashMap<>());
 
 	public ChatTweaks() {
@@ -36,7 +34,6 @@ public class ChatTweaks extends Module {
 		return time.appendSibling(message);
 	}
 
-	/** Horizontal offset of a chat line: slides in from the left when it appears. */
 	public float lineOffset(Object line) {
 		if (!animation.get()) return 0;
 		long now = System.currentTimeMillis();

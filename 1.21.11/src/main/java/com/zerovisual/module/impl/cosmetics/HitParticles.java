@@ -23,7 +23,6 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Random;
 
-/** Glowing stars (or circles) bursting out of the entity you hit. */
 public class HitParticles extends Module {
 	private static final int MAX_PARTICLES = 400;
 
@@ -86,7 +85,6 @@ public class HitParticles extends Module {
 		Quaternionf rotation = context.camera().rotation();
 		int accent = Theme.accent();
 		int light = Theme.accentLight();
-
 
 		if (shape.is("Stars")) {
 			for (Particle p : particles) {

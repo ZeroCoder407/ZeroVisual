@@ -17,7 +17,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-/** Save the current settings as a named profile, load or delete profiles. Opened from the ClickGUI. */
 public class ProfilesScreen extends Screen {
 	private static final float W = 280;
 	private static final float ROW_H = 24;
@@ -77,7 +76,7 @@ public class ProfilesScreen extends Screen {
 		Render2D.setAlpha(o);
 		float x = panelX(), y = panelY(), h = panelH();
 		Render2D.shadow(ctx, x, y + 4, W, h, 12, 18, 0xA0000000);
-		Render2D.rect(ctx, x, y, W, h, 12, Theme.BACKGROUND);
+		MenuLayout.secondary(new MenuCanvas(ctx), x, y, W, h);
 		Render2D.outline(ctx, x, y, W, h, 12, 1, 0x18FFFFFF);
 
 		Render2D.gradientV(ctx, x + 14, y + 13, 14, 14, 4, Theme.accentLight(), Theme.accent());

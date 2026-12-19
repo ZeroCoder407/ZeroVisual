@@ -6,10 +6,6 @@ import com.zerovisual.render.Render2D;
 import com.zerovisual.setting.KeySetting;
 import net.minecraft.client.gui.GuiGraphics;
 
-/**
- * Click, then press a key or a mouse button (right, middle, side buttons).
- * Esc / Delete / Backspace removes the key.
- */
 public class KeyComponent extends Component {
 	private final KeySetting setting;
 	private boolean listening;
@@ -31,14 +27,14 @@ public class KeyComponent extends Component {
 	@Override
 	protected void draw(GuiGraphics ctx, double mouseX, double mouseY) {
 		boolean hovered = isHovered(mouseX, mouseY);
-		Render2D.text(ctx, setting.getName(), x, y + 3, hovered ? Theme.TEXT_MUTED : Theme.TEXT_DIM);
+		Render2D.text(ctx, setting.getName(), x, y + 3, hovered ? Theme.menuMuted() : Theme.menuDim());
 
 		String value = listening ? "..." : setting.displayName();
 		float vw = Render2D.textWidth(value);
 		float bx = x + width - vw - 8;
-		Render2D.rect(ctx, bx, y + 1, vw + 8, 12, 4, Theme.TRACK);
-		if (listening) Render2D.outline(ctx, bx, y + 1, vw + 8, 12, 4, 1, Theme.accent());
-		Render2D.text(ctx, value, bx + 4, y + 3, listening ? Theme.accentLight() : Theme.TEXT);
+		Render2D.rect(ctx, bx, y + 1, vw + 8, 12, 4, Theme.menuTrack());
+		if (listening) Render2D.outline(ctx, bx, y + 1, vw + 8, 12, 4, 1, Theme.menuAccent());
+		Render2D.text(ctx, value, bx + 4, y + 3, listening ? Theme.menuValue() : Theme.menuInk());
 	}
 
 	@Override

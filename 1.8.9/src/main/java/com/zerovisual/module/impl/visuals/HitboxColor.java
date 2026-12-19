@@ -13,11 +13,6 @@ import net.minecraft.entity.Entity;
 import com.zerovisual.util.Vec3d;
 import org.joml.Matrix4f;
 
-/**
- * Colors the hitbox of the entity under the crosshair. With F3+B the vanilla box of that entity is recolored
- * (EntityRenderDispatcherMixin); without it the box can be drawn anyway. The crosshair target is only ever an
- * entity you can see and reach, and the box is hidden behind blocks like any other line.
- */
 public class HitboxColor extends Module implements com.zerovisual.ZeroVisualClient.WorldEffect {
 	public final BooleanSetting useAccent = add(new BooleanSetting("Accent color", true));
 	public final ColorSetting color = add(new ColorSetting("Color", 0xFFF43F5E)
@@ -34,12 +29,10 @@ public class HitboxColor extends Module implements com.zerovisual.ZeroVisualClie
 		return (useAccent.get() ? Theme.accent() : color.get()) | 0xFF000000;
 	}
 
-	/** EntityRenderDispatcherMixin: the vanilla hitbox of this entity gets {@link #boxColor()}. */
 	public boolean recolors(Entity entity) {
 		return isEnabled() && entity == mc.pointedEntity;
 	}
 
-	/** Own box when the vanilla hitboxes are off. */
 	@Override
 	public void render(WorldRenderContext context) {
 		if (!withoutF3.get() || mc.getRenderManager().isDebugBoundingBox()) return;

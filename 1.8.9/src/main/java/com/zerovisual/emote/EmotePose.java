@@ -1,10 +1,5 @@
 package com.zerovisual.emote;
 
-/**
- * Pose of a player model for one frame. Angles are radians, offsets are model pixels (16 per block).
- * Model axes: +x to the left of the player, +y down, -z forward. Rotations are local to the parent joint:
- * hips carry everything, the waist carries the chest, head and arms. The elbow and knee bend around x.
- */
 public final class EmotePose {
 	public float hipX, hipY, hipZ, hipRx, hipRy, hipRz;
 	public float waistRx, waistRy, waistRz;
@@ -14,7 +9,6 @@ public final class EmotePose {
 	public float rLegRx, rLegRy, rLegRz, rKnee;
 	public float lLegRx, lLegRy, lLegRz, lKnee;
 
-	/** This pose becomes the mix of two others, {@code k} of the way from a to b. */
 	public void set(EmotePose a, EmotePose b, float k) {
 		hipX = a.hipX + (b.hipX - a.hipX) * k;
 		hipY = a.hipY + (b.hipY - a.hipY) * k;

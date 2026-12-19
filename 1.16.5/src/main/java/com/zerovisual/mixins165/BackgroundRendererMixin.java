@@ -13,7 +13,6 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Applies the selected sky or ambience fog to both the clear color and the fog state. */
 @Mixin(BackgroundRenderer.class)
 public class BackgroundRendererMixin {
 	@Shadow private static float red;

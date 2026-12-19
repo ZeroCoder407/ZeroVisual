@@ -3,6 +3,7 @@ package com.zerovisual.gui;
 import com.zerovisual.ZeroVisualClient;
 import com.zerovisual.module.impl.hud.NowPlaying;
 import com.zerovisual.module.impl.utilities.MusicMenu;
+import com.zerovisual.music.BrowserMusic;
 import com.zerovisual.music.MusicCatalog;
 import com.zerovisual.music.MusicPlayer;
 import com.zerovisual.music.MusicQueue;
@@ -32,19 +33,14 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletionException;
 
-/**
- * The music player screen: search tabs for Audius and Jamendo, the players listening on this server, and the player
- * controls at the bottom. Results stay while the game runs, so reopening shows the same list.
- */
 public class MusicScreen extends Screen {
-	/** The panel: 440 x 300, smaller in a small window. */
+
 	private int W = 440, H = 300;
 	private static final int ROW = 24;
 	private static final int FOOTER = 52;
 
-	private enum Tab { SEARCH, TOGETHER }
+	private enum Tab { SEARCH, TOGETHER, PLAYLIST }
 
-	/** The list of one service. */
 	private static final class Results {
 		List<MusicTrack> tracks = Collections.emptyList();
 		String query = "";
@@ -72,7 +68,7 @@ public class MusicScreen extends Screen {
 		this.parent = parent;
 	}
 
-	private static String t(String key, String fallback) {
+	static String t(String key, String fallback) {
 		return Component.translatableWithFallback("zerovisual.music." + key, fallback).getString();
 	}
 
@@ -92,8 +88,6 @@ public class MusicScreen extends Screen {
 		return (height - H) / 2;
 	}
 
-	// ---- layout ----
-
 	private float listTop() {
 		return py() + 78;
 	}
@@ -110,7 +104,7 @@ public class MusicScreen extends Screen {
 		float x = px() + W - 16;
 		for (int i = Tab.values().length - 1; i >= 0; i--) {
 			Tab each = Tab.values()[i];
-			float w = Render2D.textWidth(tabLabel(each)) + 18;
+			float w = Render2D.textWidth(tabLabel(each)) + (W < 360 ? 9 : 18);
 			x -= w;
 			if (each == t) return new float[]{x, py() + 12, w, 18};
 			x -= 4;
@@ -121,8 +115,34 @@ public class MusicScreen extends Screen {
 	private static String tabLabel(Tab t) {
 		return switch (t) {
 			case SEARCH -> t("search", "Search");
+			case PLAYLIST -> t("playlist", "Playlist");
 			case TOGETHER -> t("together", "Together");
 		};
+	}
+
+	private static final String[] SOURCES = {MusicCatalog.ALL, "HearThis", "Funkwhale", "SomaFM"};
+	private static int sourceIndex;
+	private static List<MusicTrack> browserList;
+
+	private float[] sourceChip() {
+		return new float[]{px() + W - 106, py() + 61, 90, 15};
+	}
+
+	private float[] browserChip() {
+		return new float[]{px() + W - 110, py() + 42, 94, 16};
+	}
+
+	private float[] transport(int i) {
+		float step = (W - 132) / 3f;
+		return new float[]{px() + 16 + step * i, py() + 42, step - 4, 16};
+	}
+
+	private float[] importChip() {
+		return new float[]{px() + 16, py() + 42, W - 190, 16};
+	}
+
+	private float[] clearChip() {
+		return new float[]{px() + W - 170, py() + 42, 56, 16};
 	}
 
 	private float[] shareChip() {
@@ -156,7 +176,6 @@ public class MusicScreen extends Screen {
 		return new float[]{px() + 22, footerTop() + 36, Render2D.textWidth(label), 10};
 	}
 
-	/** What the YouTube tab needs from the player, or null while it plays fine. */
 	private static String youtubeHint(MusicTrack track) {
 		if (!com.zerovisual.music.YouTubeLink.SERVICE.equals(track.svc)) return null;
 		if (!com.zerovisual.music.YouTubeLink.pageOnline()) return t("youtube_open", "YouTube plays in a browser tab: click to open it");
@@ -169,15 +188,13 @@ public class MusicScreen extends Screen {
 	}
 
 	private static String linkLabel(MusicTrack track) {
-		// the system player names the app it plays in; there is no page to open
+
 		return track.page.isEmpty() ? track.label : track.label + " ↗";
 	}
 
-	// ---- dev screenshots (DevScreenshots) ----
-
 	public static void devPlay(int i) {
 		Results r = results(tab);
-		if (i < r.tracks.size()) MusicQueue.play(r.tracks, i);
+		if (tab == Tab.SEARCH && i < r.tracks.size()) MusicQueue.play(r.tracks, i);
 	}
 
 	public static void devSearch(String query) {
@@ -191,32 +208,30 @@ public class MusicScreen extends Screen {
 		if (net.minecraft.client.Minecraft.getInstance().screen instanceof MusicScreen screen) screen.switchTab(Tab.values()[i]);
 	}
 
-	// ---- setup ----
-
 	@Override
 	protected void init() {
 		W = Math.max(300, Math.min(440, width - 16));
 		H = Math.max(200, Math.min(300, height - 16));
-		// drawn by renderBackground as a rounded box with a magnifier, like the other ZeroVisual fields
+
 		searchField = new EditBox(font, px() + 37, py() + 46, W - 32 - 196 - 27, 10, Component.empty());
 		searchField.setBordered(false);
 		searchField.setMaxLength(80);
 		searchField.setTextColor(Theme.TEXT);
 		searchField.setHint(Component.literal(t("search_hint", "Song or artist, Enter to search")).withStyle(net.minecraft.ChatFormatting.DARK_GRAY));
 		searchField.setValue(results(tab).query);
-		searchField.visible = tab != Tab.TOGETHER;
+		searchField.visible = tab == Tab.SEARCH;
 		addRenderableWidget(searchField);
-		if (tab != Tab.TOGETHER) setInitialFocus(searchField);
-		if (tab != Tab.TOGETHER && !results(tab).loaded && !results(tab).loading) search();
+		if (tab == Tab.SEARCH) setInitialFocus(searchField);
+		if (tab == Tab.SEARCH && !results(tab).loaded && !results(tab).loading) search();
 	}
 
 	private void switchTab(Tab next) {
 		if (next == tab) return;
-		if (tab != Tab.TOGETHER) results(tab).query = searchField.getValue();
+		if (tab == Tab.SEARCH) results(tab).query = searchField.getValue();
 		tab = next;
 		scroll = 0;
-		searchField.visible = next != Tab.TOGETHER;
-		if (next != Tab.TOGETHER) {
+		searchField.visible = next == Tab.SEARCH;
+		if (next == Tab.SEARCH) {
 			searchField.setValue(results(next).query);
 			setFocused(searchField);
 			if (!results(next).loaded && !results(next).loading) search();
@@ -226,6 +241,7 @@ public class MusicScreen extends Screen {
 	}
 
 	private void search() {
+		if (tab != Tab.SEARCH) return;
 		Tab target = tab;
 		Results r = results(target);
 		r.query = searchField.getValue();
@@ -233,12 +249,12 @@ public class MusicScreen extends Screen {
 		r.loading = true;
 		r.status = "";
 		int request = ++r.request;
-		MusicCatalog.search(MusicCatalog.ALL, query).whenComplete((list, error) -> minecraft.execute(() -> {
+		MusicCatalog.search(SOURCES[sourceIndex], query).whenComplete((list, error) -> minecraft.execute(() -> {
 			if (request != r.request) return;
 			r.loading = false;
 			r.shownQuery = query;
 			if (error != null) {
-				// not loaded: opening the screen again retries the search
+
 				r.loaded = false;
 				r.tracks = Collections.emptyList();
 				r.status = reason(error);
@@ -261,16 +277,14 @@ public class MusicScreen extends Screen {
 		};
 	}
 
-	// ---- rendering ----
-
 	@Override
 	public void renderBackground(GuiGraphics ctx, int mouseX, int mouseY, float delta) {
 		super.renderBackground(ctx, mouseX, mouseY, delta);
 		int x = px(), y = py();
 		Render2D.shadow(ctx, x, y + 4, W, H, 12, 18, 0xA0000000);
-		Render2D.rect(ctx, x, y, W, H, 12, Theme.BACKGROUND);
+		MenuLayout.secondary(new MenuCanvas(ctx), x, y, W, H);
 		Render2D.outline(ctx, x, y, W, H, 12, 1, 0x14FFFFFF);
-		if (tab != Tab.TOGETHER) {
+		if (tab == Tab.SEARCH) {
 			float fw = W - 32 - 196;
 			boolean focused = searchField.isFocused();
 			Render2D.rect(ctx, x + 16, y + 41, fw, 18, 6, Theme.SURFACE);
@@ -287,7 +301,7 @@ public class MusicScreen extends Screen {
 		int x = px(), y = py();
 		int accent = Theme.accent();
 		Render2D.text(ctx, title.getString(), x + 16, y + 13, Theme.TEXT);
-		Render2D.text(ctx, t("subtitle", "Full tracks, free and legal"), x + 16, y + 24, Theme.TEXT_DIM);
+		Render2D.text(ctx, NowPlaying.fit(t("subtitle", "Full tracks, free and legal"), Math.max(1, tabBounds(Tab.SEARCH)[0] - x - 22)), x + 16, y + 24, Theme.TEXT_DIM);
 
 		for (Tab each : Tab.values()) {
 			float[] b = tabBounds(each);
@@ -298,8 +312,20 @@ public class MusicScreen extends Screen {
 		}
 
 		MusicMenu m = module();
-		chip(ctx, shareChip(), t("share", "Together") + ": " + onOff(m.share.get()), m.share.get(), mouseX, mouseY);
-		chip(ctx, gameMusicChip(), t("game_music", "Game music") + ": " + onOff(!m.muteGameMusic.get()), !m.muteGameMusic.get(), mouseX, mouseY);
+		if (tab == Tab.PLAYLIST) {
+			chip(ctx, browserChip(), BrowserMusic.active() ? t("unlink", "Disconnect") : t("browser", "Browser"), BrowserMusic.active(), mouseX, mouseY);
+			if (BrowserMusic.active()) {
+				chip(ctx, transport(0), "<<", false, mouseX, mouseY);
+				chip(ctx, transport(1), "Play / II", true, mouseX, mouseY);
+				chip(ctx, transport(2), ">>", false, mouseX, mouseY);
+			} else {
+				chip(ctx, importChip(), t("paste_list", "Paste playlist"), true, mouseX, mouseY);
+				chip(ctx, clearChip(), t("clear_list", "Clear"), false, mouseX, mouseY);
+			}
+		} else {
+			chip(ctx, shareChip(), t("share", "Together") + ": " + onOff(m.share.get()), m.share.get(), mouseX, mouseY);
+			chip(ctx, gameMusicChip(), t("game_music", "Game music") + ": " + onOff(!m.muteGameMusic.get()), !m.muteGameMusic.get(), mouseX, mouseY);
+		}
 
 		if (tab == Tab.TOGETHER) renderTogether(ctx, mouseX, mouseY);
 		else renderTracks(ctx, mouseX, mouseY);
@@ -322,27 +348,66 @@ public class MusicScreen extends Screen {
 		int x = px();
 		String heading = r.loading ? t("loading", "Searching...")
 			: r.shownQuery.isEmpty() ? t("popular", "Popular now") : t("results", "Results") + ": " + r.shownQuery;
-		Render2D.text(ctx, NowPlaying.fit(heading, W - 40), x + 16, py() + 65, Theme.TEXT_MUTED);
-		if (!r.status.isEmpty()) {
+		MusicTrack playing = MusicPlayer.current();
+		boolean external = tab == Tab.PLAYLIST;
+		MusicTrack next = MusicQueue.upcoming();
+		if (!r.loading && next != null && playing != null && !MusicPlayer.isSystem())
+			heading = t("next_track", "Play next") + " (" + MusicQueue.remaining() + ")  ·  " + next.title;
+		int hovered = (int)((mouseY - listTop() + scroll) / ROW);
+		if (mouseY >= listTop() && mouseY < listBottom() && hovered >= 0 && hovered < r.tracks.size()
+				&& playing != null && !MusicPlayer.isSystem() && !playing.same(r.tracks.get(hovered).svc, r.tracks.get(hovered).id)) {
+			MusicTrack candidate = r.tracks.get(hovered);
+			if (Math.abs(mouseX - (x + W - 94)) <= 10)
+				heading = MusicQueue.position(candidate) > 0 ? t("remove_queue", "Remove from queue") : t("append_queue", "Add to end of queue");
+			else if (Math.abs(mouseX - (x + W - 70)) <= 9)
+				heading = t("next_track", "Play next") + "  ·  " + candidate.title;
+		}
+		if (external) {
+			List<MusicTrack> live = BrowserMusic.tracks;
+			if (live != null && live != browserList) {
+				browserList = live;
+				r.tracks = live;
+				scroll = 0;
+			}
+			if (BrowserMusic.active()) {
+				heading = live == null ? t("pair", "Code copied. Paste in ZeroVisual Playlist")
+					: !BrowserMusic.status.isEmpty() ? t("no_control", "Control unavailable. Show the song in the tab")
+					: live.isEmpty() ? t("empty_web", "Connected. Open a playlist in the tab")
+					: live.get(0).label + "  ·  " + live.size() + "  ·  " + t("play_web", "Click to play in browser");
+			} else {
+			heading = !r.status.isEmpty() ? r.status : r.tracks.isEmpty() ? t("list_hint", "Paste artist - title, one per line")
+				: r.tracks.get(0).label + "  ·  " + r.tracks.size() + "  ·  " + t("list_copy", "Click a song to copy");
+			}
+		} else {
+			chip(ctx, sourceChip(), (sourceIndex == 0 ? t("catalog", "Catalog") : SOURCES[sourceIndex]) + " >", true, mouseX, mouseY);
+		}
+		Render2D.text(ctx, NowPlaying.fit(heading, W - (external ? 40 : 128)), x + 16, py() + 65, Theme.TEXT_MUTED);
+		if (!external && !r.status.isEmpty()) {
 			Render2D.centeredText(ctx, r.status, x + W / 2f, listTop() + 30, r.tracks.isEmpty() && r.loaded && !r.status.equals(t("nothing", "Nothing found")) ? 0xFFF43F5E : Theme.TEXT_DIM);
 		}
 		clampScroll(r.tracks.size());
 		float top = listTop(), bottom = listBottom();
 		ctx.enableScissor(x + 8, (int) top, x + W - 8, (int) bottom);
-		MusicTrack playing = MusicPlayer.current();
 		for (int i = 0; i < r.tracks.size(); i++) {
 			float ry = top + i * ROW - scroll;
 			if (ry + ROW < top || ry > bottom) continue;
 			MusicTrack track = r.tracks.get(i);
-			boolean current = playing != null && playing.same(track.svc, track.id);
+			boolean current = playing != null && (external ? playing.title.equalsIgnoreCase(track.title)
+				&& (track.artist.isEmpty() || playing.artist.equalsIgnoreCase(track.artist)) : playing.same(track.svc, track.id));
 			boolean hover = mouseY >= top && mouseY < bottom && mouseX >= x + 12 && mouseX < x + W - 12 && mouseY >= ry && mouseY < ry + ROW;
 			if (current || hover) Render2D.rect(ctx, x + 12, ry + 1, W - 24, ROW - 2, 6, current ? ColorUtil.withAlpha(Theme.accent(), 0.18f) : 0x10FFFFFF);
 			String number = current ? (MusicPlayer.isPaused() ? "❚❚" : "♪") : String.valueOf(i + 1);
 			Render2D.centeredText(ctx, number, x + 26, ry + 8, current ? Theme.accentLight() : Theme.TEXT_DIM);
-			String duration = MusicTrack.time(track.duration * 1000L);
-			float textW = W - 24 - 30 - Render2D.textWidth(duration) - 16;
+			String duration = external ? "" : "somafm".equals(track.svc) ? "LIVE" : MusicTrack.time(track.duration * 1000L);
+			if (!external && !current && playing != null && !MusicPlayer.isSystem()) {
+				int place = MusicQueue.position(track);
+				String badge = place == 0 ? ">>" : place > 99 ? "99+" : Integer.toString(place);
+				Render2D.centeredText(ctx, badge, x + W - 94, ry + 8, place > 0 || hover ? Theme.accentLight() : Theme.TEXT_DIM);
+				Render2D.centeredText(ctx, "+", x + W - 70, ry + 8, hover ? Theme.accentLight() : Theme.TEXT_MUTED);
+			}
+			float textW = external ? W - 62 : W - 150;
 			Render2D.text(ctx, NowPlaying.fit(track.title, textW), x + 40, ry + 3, current ? Theme.accentLight() : Theme.TEXT);
-			// where it comes from, after the artist: every service has its own catalog and license
+
 			Render2D.text(ctx, NowPlaying.fit(track.artist.isEmpty() ? track.label : track.artist + "  ·  " + track.label, textW), x + 40, ry + 13, Theme.TEXT_DIM);
 			Render2D.text(ctx, duration, x + W - 22 - Render2D.textWidth(duration), ry + 8, Theme.TEXT_DIM);
 		}
@@ -376,7 +441,7 @@ public class MusicScreen extends Screen {
 			Render2D.text(ctx, NowPlaying.fit((l.paused ? "❚❚ " : "♪ ") + what, b[0] - x - 30), x + 22, ry + 13, Theme.TEXT_DIM);
 			boolean hover = inside(b, mouseX, mouseY) && mouseY >= top && mouseY < bottom;
 			Render2D.rect(ctx, b[0], b[1], b[2], b[3], 5, followed ? ColorUtil.withAlpha(Theme.accent(), 0.85f) : hover ? 0x30FFFFFF : 0x18FFFFFF);
-			// an app of somebody else cannot be played here: the name goes to the clipboard, to find it in one's own
+
 			String button = !system ? (followed ? t("leave", "Stop") : t("join", "Listen"))
 				: l.player.equals(copied) && System.currentTimeMillis() - copiedAt < 2000 ? t("copied", "Copied") : t("copy", "Copy");
 			Render2D.centeredText(ctx, button, b[0] + b[2] / 2, b[1] + 4, Theme.TEXT);
@@ -400,7 +465,6 @@ public class MusicScreen extends Screen {
 		return entry != null ? entry.getProfile().name() : player.toString().substring(0, 8);
 	}
 
-	/** The track another player listens to, fetched once when it is not known yet. */
 	private static MusicTrack trackOf(MusicRoom.Listening l) {
 		if (SystemMedia.SERVICE.equals(l.svc)) return new MusicTrack(l.svc, l.id, l.app, l.title, l.artist, 0, "", "");
 		MusicTrack known = MusicCatalog.known(l.svc, l.id);
@@ -418,7 +482,7 @@ public class MusicScreen extends Screen {
 		} else {
 			long length = track.duration * 1000L;
 			long position = Math.min(length, MusicPlayer.position());
-			String time = MusicPlayer.isLoading() ? t("buffering", "loading...") : MusicTrack.time(position) + " / " + MusicTrack.time(length);
+			String time = MusicPlayer.isLoading() ? t("buffering", "loading...") : "somafm".equals(track.svc) ? "LIVE" : MusicTrack.time(position) + " / " + MusicTrack.time(length);
 			float textW = w - 30 - Render2D.textWidth(time);
 			Render2D.text(ctx, NowPlaying.fit(track.title, textW), x + 10, y + 7, Theme.TEXT);
 			String tabHint = youtubeHint(track);
@@ -429,24 +493,38 @@ public class MusicScreen extends Screen {
 			float p = length > 0 ? position / (float) length : 0;
 			Render2D.rect(ctx, bar[0], bar[1], bar[2], bar[3], 1.5f, Theme.TRACK);
 			if (p > 0) Render2D.gradientH(ctx, bar[0], bar[1], bar[2] * p, bar[3], 1.5f, accent, Theme.accentLight());
-			if (MusicPlayer.canSeek() && inside(new float[]{bar[0], bar[1] - 4, bar[2], bar[3] + 8}, mouseX, mouseY)) {
+			if (!"somafm".equals(track.svc) && MusicPlayer.canSeek() && inside(new float[]{bar[0], bar[1] - 4, bar[2], bar[3] + 8}, mouseX, mouseY)) {
 				Render2D.circle(ctx, bar[0] + bar[2] * p, bar[1] + 1.5f, 3.5f, Theme.accentLight());
 			}
 			float[] link = linkBounds();
 			Render2D.text(ctx, linkLabel(track), link[0], link[1], !track.page.isEmpty() && inside(link, mouseX, mouseY) ? Theme.accentLight() : Theme.TEXT_DIM);
 		}
 
-		String[] icons = {"◀◀", MusicPlayer.isPaused() || track == null ? "▶" : "❚❚", "▶▶"};
 		for (int i = 0; i < 3; i++) {
 			float[] b = controlBounds(i);
 			boolean hover = inside(b, mouseX, mouseY);
 			if (i == 1) Render2D.rect(ctx, b[0], b[1], b[2], b[3], 7, hover ? Theme.accentLight() : accent);
 			else if (hover) Render2D.rect(ctx, b[0], b[1], b[2], b[3], 7, 0x22FFFFFF);
-			Render2D.centeredText(ctx, icons[i], b[0] + b[2] / 2, b[1] + 3, i == 1 ? 0xFFFFFFFF : Theme.TEXT_MUTED);
+
+			float cx = b[0] + b[2] / 2, cy = b[1] + b[3] / 2;
+			int ink = i == 1 ? 0xFFFFFFFF : Theme.TEXT_MUTED;
+			if (i == 1 && track != null && !MusicPlayer.isPaused()) {
+				Render2D.rect(ctx, cx - 3, cy - 4, 2, 8, 0, ink);
+				Render2D.rect(ctx, cx + 1, cy - 4, 2, 8, 0, ink);
+			} else {
+				int direction = i == 0 ? -1 : 1;
+				for (int row = 0; row < 4; row++) {
+					float span = 7 - row * 2;
+					float left = cx + (i == 1 ? -3 : direction > 0 ? -5 : 5 - span);
+					Render2D.rect(ctx, left, cy - 1 - row, span, 1, 0, ink);
+					Render2D.rect(ctx, left, cy + row, span, 1, 0, ink);
+				}
+				if (i != 1) Render2D.rect(ctx, cx + (i == 0 ? -5 : 3), cy - 4, 2, 8, 0, ink);
+			}
 		}
 
 		MusicMenu m = module();
-		// the volume of the system player is the app's own
+
 		float alpha = Render2D.getAlpha();
 		if (MusicPlayer.isSystem()) Render2D.setAlpha(alpha * 0.35f);
 		float[] mute = muteBounds();
@@ -469,8 +547,6 @@ public class MusicScreen extends Screen {
 		return mx >= b[0] && mx < b[0] + b[2] && my >= b[1] && my < b[1] + b[3];
 	}
 
-	// ---- input ----
-
 	@Override
 	public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
 		if (super.mouseClicked(event, doubleClick)) return true;
@@ -484,12 +560,49 @@ public class MusicScreen extends Screen {
 				return true;
 			}
 		}
-		if (inside(shareChip(), mx, my)) {
+		if (tab == Tab.SEARCH && inside(sourceChip(), mx, my)) {
+			sourceIndex = (sourceIndex + 1) % SOURCES.length;
+			results(tab).tracks = Collections.emptyList();
+			scroll = 0;
+			search();
+			return true;
+		}
+		if (tab == Tab.PLAYLIST && inside(browserChip(), mx, my)) {
+			Results list = results(tab);
+			list.status = "";
+			if (BrowserMusic.active()) BrowserMusic.stop();
+			else {
+				String code = BrowserMusic.pair();
+				if (code.isEmpty()) list.status = t("bad_pair", "Could not start local connection");
+				else minecraft.keyboardHandler.setClipboard(code);
+			}
+			return true;
+		}
+		if (tab == Tab.PLAYLIST && BrowserMusic.active()) {
+			for (int k = 0; k < 3; k++) {
+				if (inside(transport(k), mx, my)) {
+					BrowserMusic.command(k == 0 ? "prev" : k == 1 ? "toggle" : "next");
+					return true;
+				}
+			}
+		}
+		if (tab == Tab.PLAYLIST && !BrowserMusic.active() && (inside(importChip(), mx, my) || inside(clearChip(), mx, my))) {
+			Results list = results(tab);
+			boolean clear = inside(clearChip(), mx, my);
+			List<MusicTrack> items = clear ? Collections.emptyList() : com.zerovisual.music.ExternalPlaylist.parse(minecraft.keyboardHandler.getClipboard());
+			if (clear || !items.isEmpty()) {
+				list.tracks = items;
+				list.status = "";
+				scroll = 0;
+			} else list.status = t("bad_list", "Copy song names, not a link");
+			return true;
+		}
+		if (tab != Tab.PLAYLIST && inside(shareChip(), mx, my)) {
 			m.share.toggle();
 			if (!m.share.get()) MusicRoom.unfollow();
 			return true;
 		}
-		if (inside(gameMusicChip(), mx, my)) {
+		if (tab != Tab.PLAYLIST && inside(gameMusicChip(), mx, my)) {
 			m.muteGameMusic.toggle();
 			return true;
 		}
@@ -497,7 +610,7 @@ public class MusicScreen extends Screen {
 
 		MusicTrack track = MusicPlayer.current();
 		float[] bar = seekBar();
-		if (track != null && MusicPlayer.canSeek() && inside(new float[]{bar[0], bar[1] - 4, bar[2], bar[3] + 8}, mx, my)) {
+		if (track != null && !"somafm".equals(track.svc) && MusicPlayer.canSeek() && inside(new float[]{bar[0], bar[1] - 4, bar[2], bar[3] + 8}, mx, my)) {
 			MusicRoom.unfollow();
 			MusicPlayer.seek((long) ((mx - bar[0]) / bar[2] * track.duration * 1000L));
 			return true;
@@ -551,9 +664,25 @@ public class MusicScreen extends Screen {
 		}
 		Results r = results(tab);
 		if (i < 0 || i >= r.tracks.size() || mx < px() + 12 || mx >= px() + W - 12) return false;
-		MusicRoom.unfollow();
 		MusicTrack picked = r.tracks.get(i);
+		if (tab == Tab.PLAYLIST && BrowserMusic.active()) {
+			if (r.tracks == BrowserMusic.tracks)
+				BrowserMusic.command("song:" + (picked.artist.isEmpty() ? picked.title : picked.artist + "\t" + picked.title));
+			return true;
+		}
+		if (tab == Tab.PLAYLIST) {
+			minecraft.keyboardHandler.setClipboard(picked.artist.isEmpty() ? picked.title : picked.artist + " — " + picked.title);
+			r.status = t("list_copied", "Copied") + "  ·  " + picked.title;
+			return true;
+		}
 		MusicTrack playing = MusicPlayer.current();
+		if (playing != null && !MusicPlayer.isSystem() && !playing.same(picked.svc, picked.id)
+				&& (Math.abs(mx - (px() + W - 70)) <= 9 || Math.abs(mx - (px() + W - 94)) <= 10)) {
+			MusicRoom.unfollow();
+			MusicQueue.queue(picked, Math.abs(mx - (px() + W - 70)) <= 9);
+			return true;
+		}
+		MusicRoom.unfollow();
 		if (playing != null && playing.same(picked.svc, picked.id)) MusicPlayer.togglePause();
 		else MusicQueue.play(r.tracks, i);
 		return true;
@@ -621,7 +750,7 @@ public class MusicScreen extends Screen {
 
 	@Override
 	public void onClose() {
-		if (tab != Tab.TOGETHER) results(tab).query = searchField.getValue();
+		if (tab == Tab.SEARCH) results(tab).query = searchField.getValue();
 		ZeroVisualClient.get().config().save();
 		minecraft.setScreen(parent);
 	}

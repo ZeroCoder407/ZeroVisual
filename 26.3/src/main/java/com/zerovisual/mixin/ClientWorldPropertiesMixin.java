@@ -7,7 +7,6 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-/** TimeChanger: the client-side world clocks show the chosen time (sun, moon, sky colors and stars follow them). */
 @Mixin(targets = "net.minecraft.client.ClientClockManager$ClientClockInstance")
 public class ClientWorldPropertiesMixin {
 	@Inject(method = "totalTicks", at = @At("HEAD"), cancellable = true)

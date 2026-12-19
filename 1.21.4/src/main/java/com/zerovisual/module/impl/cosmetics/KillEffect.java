@@ -6,6 +6,7 @@ import com.zerovisual.module.Module;
 import com.zerovisual.render.ColorUtil;
 import com.zerovisual.render.Render2D;
 import com.zerovisual.render.WorldRender;
+import com.zerovisual.killfx.LightningStrike;
 import com.zerovisual.setting.BooleanSetting;
 import com.zerovisual.setting.ModeSetting;
 import com.zerovisual.util.TargetTracker;
@@ -16,10 +17,7 @@ import net.minecraft.client.render.entity.state.EntityRenderState;
 import net.minecraft.client.render.entity.state.LivingEntityRenderState;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.entity.Entity;
-import net.minecraft.entity.EntityType;
-import net.minecraft.entity.LightningEntity;
 import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.SpawnReason;
 import net.minecraft.sound.SoundEvents;
 import net.minecraft.util.math.RotationAxis;
 import net.minecraft.util.math.Vec3d;
@@ -33,33 +31,25 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Set;
 
-/**
- * Effect when the entity you were fighting dies. Client-side only: nobody else sees it,
- * the lightning is cosmetic and does no damage.
- * Black hole: the body stays standing and looks down, a black hole slowly comes down from the sky,
- * pulls the body in, shrinks and collapses with a shockwave.
- */
 public class KillEffect extends Module {
 	private static final long DURATION = 1200;
 	private static final float SOUL_MILLIS = 1900;
 	private static final int SOUL_SPARKS = 16;
-	private static int nextClientId = -1_000_000;
 
-	// black hole timeline, seconds
 	private static final float DESCEND_END = 1.4f;
 	private static final float ABSORB_END = 2.3f;
 	private static final float COLLAPSE_END = 2.85f;
 	private static final float HOLE_END = 3.45f;
 
-	public final ModeSetting style = add(new ModeSetting("Style", "Black hole", "Black hole", "Shockwave", "Lightning", "Soul", "Hell", "ArmsLegs"));
+	public final ModeSetting style = add(new ModeSetting("Style", "Black hole", "Black hole", "Shockwave", "Lightning", "Soul", "Hell", "ArmsLegs", "Sakura"));
 	public final BooleanSetting sound = add(new BooleanSetting("Sound", true));
 
 	private final List<Wave> waves = new ArrayList<>();
 	private final List<Wave> souls = new ArrayList<>();
 	private final List<Hole> holes = new ArrayList<>();
-	/** Dying entities hidden while their copy is pulled into a black hole (EntityRenderDispatcherMixin). */
+
 	private final Set<Integer> hidden = Collections.synchronizedSet(new HashSet<>());
-	private LivingEntity watched;
+	private LivingEntity playedFor;
 	private final com.zerovisual.killfx.HellGates hell = new com.zerovisual.killfx.HellGates(this);
 	private final com.zerovisual.killfx.TentacleTear tear = new com.zerovisual.killfx.TentacleTear(this);
 
@@ -71,14 +61,16 @@ public class KillEffect extends Module {
 	protected void onDisable() {
 		waves.clear();
 		souls.clear();
+		for (Blossom b : blossoms) b.clear();
+		storms.clear();
+		blossoms.clear();
 		holes.clear();
 		hell.clear();
 		tear.clear();
 		hidden.clear();
-		watched = null;
+		playedFor = null;
 	}
 
-	/** Effects hide the real dying body (they draw their own copy) until they are done with it. */
 	public void hide(int entityId) {
 		hidden.add(entityId);
 	}
@@ -92,32 +84,56 @@ public class KillEffect extends Module {
 	}
 
 	public boolean isHidden(Entity entity) {
+		for (Storm b : storms) if (b.body == entity && b.world == mc.world && (System.nanoTime() - b.start) * 1e-9f < LightningStrike.END) return true;
+		for (Blossom b : blossoms) if (b.body == entity && System.nanoTime() - b.start < 3300000000L) return true;
 		return !hidden.isEmpty() && hidden.contains(entity.getId());
 	}
 
 	@Override
 	public void onTick() {
-		if (mc.world == null || mc.player == null) return;
+		if (!storms.isEmpty()) {
+			long now = System.nanoTime();
+			storms.removeIf(b -> {
+				float time = (now - b.start) * 1e-9f;
+				if (b.world != mc.world || time >= LightningStrike.END) return true;
+				if (!b.sounded && time >= LightningStrike.IMPACT) {
+					b.sounded = true;
+					if (sound.get() && mc.player != null) mc.player.playSound(SoundEvents.ENTITY_LIGHTNING_BOLT_THUNDER, 0.65f, 1.1f);
+				}
+				return false;
+			});
+		}
+		if (!blossoms.isEmpty()) {
+			long now = System.nanoTime();
+			blossoms.removeIf(b -> {
+				if (b.world != mc.world || now - b.start >= 3300000000L) {
+					b.clear();
+					return true;
+				}
+				b.rain((now - b.start) * 1e-9f);
+				return false;
+			});
+		}
 		LivingEntity recent = TargetTracker.lastAttacked(5000);
-		if (recent != null && recent != watched && recent.isAlive()) watched = recent;
-		if (watched != null && (watched.isDead() || watched.getHealth() <= 0)) {
-			trigger(watched);
-			watched = null;
+		if (recent == null || recent.getHealth() > 0) {
+			playedFor = null;
+		} else if (recent != playedFor) {
+
+			playedFor = recent;
+			trigger(recent);
 		}
 	}
 
-	/** Starts the effect for a dying entity (also used by the dev screenshots). */
 	public void trigger(LivingEntity entity) {
 		Vec3d pos = entity.getPos();
-		if (style.is("Lightning")) {
-			LightningEntity bolt = EntityType.LIGHTNING_BOLT.create(mc.world, SpawnReason.TRIGGERED);
-			if (bolt != null) {
-				// a negative id can never collide with a real (server) entity, addEntity removes duplicates by id
-				bolt.setId(nextClientId--);
-				bolt.refreshPositionAfterTeleport(pos);
-				bolt.setCosmetic(true);
-				mc.world.addEntity(bolt);
-			}
+		if (style.is("Sakura")) {
+			if (blossoms.size() >= 12) blossoms.remove(0).clear();
+			blossoms.add(new Blossom(entity, pos, entity.getHeight()));
+			if (sound.get()) mc.player.playSound(SoundEvents.ENTITY_EXPERIENCE_ORB_PICKUP, 0.45f, 1.6f);
+		} else if (style.is("Lightning")) {
+			if (!(entity instanceof net.minecraft.entity.player.PlayerEntity)) return;
+			if (storms.size() >= 8) storms.remove(0);
+			storms.add(new Storm(entity, pos, entity.getHeight()));
 		} else if (style.is("Black hole")) {
 			startHole(entity);
 		} else if (style.is("Soul")) {
@@ -135,13 +151,13 @@ public class KillEffect extends Module {
 	@SuppressWarnings({"unchecked", "rawtypes"})
 	private void startHole(LivingEntity entity) {
 		EntityRenderer renderer = mc.getEntityRenderDispatcher().getRenderer(entity);
-		// an own copy of the render state: the renderer reuses its cached one for every entity
+
 		EntityRenderState state = renderer.createRenderState();
 		renderer.updateRenderState(entity, state, 1f);
 		state.displayName = null;
 		state.onFire = false;
 		if (state instanceof LivingEntityRenderState living) {
-			// standing up again and looking down at the ground
+
 			living.deathTime = 0;
 			living.hurt = false;
 			living.pitch = 45f;
@@ -156,6 +172,8 @@ public class KillEffect extends Module {
 	public void render(WorldRenderContext context) {
 		hell.render(context);
 		tear.render(context);
+		if (!storms.isEmpty()) renderLightning(context);
+		if (!blossoms.isEmpty()) renderSakura(context);
 		if (!souls.isEmpty()) renderSouls(context);
 		if (!holes.isEmpty()) renderHoles(context);
 		if (waves.isEmpty()) return;
@@ -173,7 +191,7 @@ public class KillEffect extends Module {
 				it.remove();
 				continue;
 			}
-			// three rings expanding one after another, plus a vertical flash
+
 			for (int i = 0; i < 3; i++) {
 				float local = Math.max(0, Math.min(1, t * 1.4f - i * 0.18f));
 				if (local <= 0 || local >= 1) continue;
@@ -192,8 +210,6 @@ public class KillEffect extends Module {
 		}
 		WorldRender.end();
 	}
-
-	// ---- Black hole ----
 
 	private void renderHoles(WorldRenderContext context) {
 		Vec3d cam = context.camera().getPos();
@@ -215,7 +231,6 @@ public class KillEffect extends Module {
 				if (sound.get()) mc.player.playSound(SoundEvents.BLOCK_RESPAWN_ANCHOR_DEPLETE.value(), 0.6f, 0.7f);
 			}
 
-			// where the hole ends up: just above the head
 			Vec3d rest = hole.pos.add(0, hole.height + 0.9, 0);
 			float descend = easeOut(Math.min(1f, s / DESCEND_END));
 			Vec3d center = rest.add(0, 7 * (1 - descend), 0);
@@ -224,7 +239,6 @@ public class KillEffect extends Module {
 			if (s > ABSORB_END) holeSize *= 1f - easeIn(Math.min(1f, (s - ABSORB_END) / (COLLAPSE_END - ABSORB_END)));
 			float appear = Math.min(1f, s / 0.35f);
 
-			// the body: stays until the hole arrives, then is pulled up into it, shrinking and spinning
 			if (s < ABSORB_END) {
 				float pull = s < DESCEND_END ? 0 : easeIn((s - DESCEND_END) / (ABSORB_END - DESCEND_END));
 				renderBody(hole, cam, center, pull, consumers);
@@ -244,7 +258,7 @@ public class KillEffect extends Module {
 	private void renderBody(Hole hole, Vec3d cam, Vec3d center, float pull, VertexConsumerProvider.Immediate consumers) {
 		float scale = 1f - pull;
 		if (scale <= 0.02f) return;
-		// the feet travel up to the hole while the body shrinks around its middle
+
 		Vec3d feet = hole.pos.lerp(center.subtract(0, hole.height * 0.5 * scale, 0), pull);
 		MatrixStack matrices = new MatrixStack();
 		matrices.translate(feet.x - cam.x, feet.y - cam.y, feet.z - cam.z);
@@ -258,7 +272,6 @@ public class KillEffect extends Module {
 		consumers.draw();
 	}
 
-	/** Black core with a glowing accretion ring and particles circling around it, facing the camera. */
 	private static void drawHole(Vec3d center, Vec3d cam, Quaternionf rotation, float r, float seconds, float appear) {
 		int blue = 0xFF388CFF, purple = 0xFFB050F5;
 		Matrix4f m = WorldRender.billboard(center, cam, rotation);
@@ -272,7 +285,6 @@ public class KillEffect extends Module {
 		int core = ColorUtil.withAlpha(0xFF000000, appear);
 		Render2D.shape(m, -r, -r, r * 2, r * 2, r, 0, r * 0.06f, core, core, core, core);
 
-		// matter spiralling in
 		for (int i = 0; i < 8; i++) {
 			double a = Math.toRadians(spin * 1.6f + i * 45);
 			float orbit = r * (1.5f + 0.5f * (float) Math.sin(seconds * 3 + i));
@@ -300,7 +312,6 @@ public class KillEffect extends Module {
 		return t * t * t;
 	}
 
-	/** The soul leaves: a beam of light from the body, sparks spiralling up along it and a ring at the feet. */
 	private void renderSouls(WorldRenderContext context) {
 		Vec3d cam = context.camera().getPos();
 		long now = System.currentTimeMillis();
@@ -315,7 +326,7 @@ public class KillEffect extends Module {
 			}
 			float fade = t < 0.65f ? 1f : 1f - (t - 0.65f) / 0.35f;
 			float x = (float) (soul.pos.x - cam.x), y = (float) (soul.pos.y - cam.y), z = (float) (soul.pos.z - cam.z);
-			// the beam always turns its wide side to the camera
+
 			float yaw = (float) Math.atan2(x, z);
 			float width = 0.8f * (1f - t * 0.6f), height = 3f + t * 7f;
 			Matrix4f beam = new Matrix4f().translate(x, y, z).rotateY(yaw);
@@ -367,6 +378,139 @@ public class KillEffect extends Module {
 			this.height = height;
 			this.light = light;
 			this.start = start;
+		}
+	}
+
+	private final List<Blossom> blossoms = new ArrayList<>();
+
+	private static final class Blossom {
+		final Object world = mc.world;
+		final Entity body;
+		final com.zerovisual.killfx.CapturedBody model;
+		final float radius;
+		final Vec3d pos;
+		final float height;
+		final long start = System.nanoTime();
+
+		Blossom(LivingEntity body, Vec3d pos, float height) {
+			this.body = body;
+			model = com.zerovisual.killfx.CapturedBody.of(body);
+			radius = Math.max(0.24f, body.getWidth() * 0.62f);
+			this.pos = pos;
+			this.height = Math.max(0.4f, height);
+		}
+
+		float front(float seconds) {
+			float t = Math.max(0, Math.min(1, (seconds - 0.78f) / 1.45f));
+			return (height + 0.16f) * (1 - t * t * (3 - 2 * t));
+		}
+
+		int emitted;
+		final List<net.minecraft.client.particle.Particle> petals = new ArrayList<>();
+
+		void rain(float seconds) {
+			if (seconds < 0.25f || seconds > 2.24f) return;
+			for (int i = 0; i < 14; i++) {
+				int n = emitted++;
+				double angle = n * 2.399963 + seconds;
+				double r = radius * (0.25 + (n * 37 % 97) / 97.0);
+				boolean contact = seconds > 0.78f && i < 8;
+				double y = contact ? front(seconds) + 0.10 : height + 0.85 + (n % 7) * 0.095;
+				double x = Math.cos(angle), z = Math.sin(angle);
+				net.minecraft.client.particle.Particle petal = mc.particleManager.addParticle(net.minecraft.particle.ParticleTypes.CHERRY_LEAVES,
+					pos.x + x * r, pos.y + y, pos.z + z * r, 0, 0, 0);
+				if (petal != null) {
+					double drift = contact ? 0.034 : -0.009;
+					petal.setVelocity(x * drift, contact ? -0.027 : -0.097 - (n % 5) * 0.006, z * drift);
+					petals.add(petal);
+				}
+			}
+		}
+
+		void clear() {
+			for (net.minecraft.client.particle.Particle petal : petals) petal.markDead();
+			petals.clear();
+		}
+	}
+
+	private void renderSakura(WorldRenderContext context) {
+		Vec3d cam = context.camera().getPos();
+		long now = System.nanoTime();
+		for (Blossom b : blossoms) {
+			if (b.world != mc.world) continue;
+			float seconds = (now - b.start) * 1e-9f;
+			float cut = b.front(seconds);
+			if (cut <= 0) continue;
+			double x = b.pos.x - cam.x, y = b.pos.y - cam.y, z = b.pos.z - cam.z;
+			MatrixStack pose = new MatrixStack();
+			pose.push();
+			try {
+				pose.translate(x, y, z);
+				b.model.petals(pose, mc.getBufferBuilders().getEntityVertexConsumers(), (float)y + cut);
+			} finally {
+				pose.pop();
+			}
+		}
+	}
+
+	private final List<Storm> storms = new ArrayList<>();
+
+	private static final class Storm {
+		final Object world = mc.world;
+		final Entity body;
+		final com.zerovisual.killfx.CapturedBody model, skeleton;
+		final Vec3d pos;
+		final float height;
+		final long start = System.nanoTime();
+
+		Storm(LivingEntity body, Vec3d pos, float height) {
+			this.body = body;
+			model = com.zerovisual.killfx.CapturedBody.of(body);
+			net.minecraft.entity.mob.SkeletonEntity dummy = new net.minecraft.entity.mob.SkeletonEntity(net.minecraft.entity.EntityType.SKELETON, mc.world);
+			dummy.setPosition(pos.x, pos.y, pos.z);
+			dummy.prevBodyYaw = dummy.bodyYaw = body.bodyYaw;
+			dummy.prevHeadYaw = dummy.headYaw = body.headYaw;
+			skeleton = com.zerovisual.killfx.CapturedBody.of(dummy);
+			this.pos = pos;
+			this.height = Math.max(1.8f, height);
+		}
+
+		boolean sounded;
+	}
+
+	private void renderLightning(WorldRenderContext context) {
+		Vec3d cam = context.camera().getPos();
+		long now = System.nanoTime();
+		for (Storm b : storms) {
+			if (b.world != mc.world) continue;
+			float seconds = (now - b.start) * 1e-9f;
+			float cut = LightningStrike.cut(seconds, b.height + 0.12f);
+			if (seconds >= LightningStrike.END) continue;
+			double x = b.pos.x - cam.x, y = b.pos.y - cam.y, z = b.pos.z - cam.z;
+			WorldRender.begin();
+			try {
+				LightningStrike.draw((float)x, (float)y, (float)z, b.height + 0.12f, seconds, b.start);
+			} finally {
+				WorldRender.end();
+			}
+			if (cut <= 0) continue;
+			boolean struck = seconds >= LightningStrike.SWAP && seconds < LightningStrike.RETURN;
+			com.zerovisual.killfx.CapturedBody visible = struck ? b.skeleton : b.model;
+			y += LightningStrike.lift(seconds);
+			if (seconds < LightningStrike.RETURN) cut = 3;
+			MatrixStack pose = new MatrixStack();
+			pose.push();
+			try {
+				pose.translate(x, y, z);
+				visible.poseStrike(LightningStrike.spread(seconds));
+				try {
+					visible.petals(pose, mc.getBufferBuilders().getEntityVertexConsumers(), (float)y + cut);
+				} finally {
+					visible.poseStrike(0);
+				}
+			} finally {
+				pose.pop();
+			}
 		}
 	}
 }

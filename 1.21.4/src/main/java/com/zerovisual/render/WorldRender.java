@@ -5,36 +5,28 @@ import net.minecraft.util.math.Vec3d;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 
-/**
- * Helpers for effects drawn in the world from WorldRenderEvents.
- * Positions are camera-relative: the camera rotation is already on the model-view stack.
- */
 public final class WorldRender {
 	private WorldRender() {
 	}
 
-	/** Matrix at a world position, facing the camera. */
 	public static Matrix4f billboard(Vec3d pos, Vec3d cam, Quaternionf cameraRotation) {
 		return new Matrix4f()
 			.translate((float) (pos.x - cam.x), (float) (pos.y - cam.y), (float) (pos.z - cam.z))
 			.rotate(cameraRotation);
 	}
 
-	/** Matrix lying flat (XZ plane) at a world position. */
 	public static Matrix4f flat(Vec3d pos, Vec3d cam) {
 		return new Matrix4f()
 			.translate((float) (pos.x - cam.x), (float) (pos.y - cam.y), (float) (pos.z - cam.z))
 			.rotateX((float) Math.toRadians(90));
 	}
 
-	/** Soft glowing dot: a blurred halo plus a solid core. */
 	public static void glowDot(Matrix4f m, float radius, int color) {
 		int halo = ColorUtil.fade(color, 0.45f);
 		Render2D.shape(m, -radius * 3, -radius * 3, radius * 6, radius * 6, radius * 3, 0, radius * 2.5f, halo, halo, halo, halo);
 		Render2D.shape(m, -radius, -radius, radius * 2, radius * 2, radius, 0, 0, color, color, color, color);
 	}
 
-	/** Ring with a gradient and a soft glow. */
 	public static void ring(Matrix4f m, float radius, float thickness, int colorA, int colorB, float glow) {
 		if (glow > 0) {
 			int ga = ColorUtil.fade(colorA, 0.35f), gb = ColorUtil.fade(colorB, 0.35f);
@@ -43,14 +35,12 @@ public final class WorldRender {
 		Render2D.shape(m, -radius, -radius, radius * 2, radius * 2, radius, thickness, 0, colorA, colorB, colorB, colorA);
 	}
 
-	/** Colored quads with normal blending. */
 	public static void quads(java.util.function.Consumer<com.zerovisual.fx.Quads> body) {
 		com.mojang.blaze3d.systems.RenderSystem.enableBlend();
 		com.mojang.blaze3d.systems.RenderSystem.defaultBlendFunc();
 		draw(body);
 	}
 
-	/** Colored quads that add light. */
 	public static void quadsAdditive(java.util.function.Consumer<com.zerovisual.fx.Quads> body) {
 		com.mojang.blaze3d.systems.RenderSystem.enableBlend();
 		com.mojang.blaze3d.systems.RenderSystem.blendFunc(com.mojang.blaze3d.platform.GlStateManager.SrcFactor.SRC_ALPHA, com.mojang.blaze3d.platform.GlStateManager.DstFactor.ONE);
@@ -67,10 +57,6 @@ public final class WorldRender {
 		if (built != null) net.minecraft.client.render.BufferRenderer.drawWithGlobalProgram(built);
 	}
 
-	/**
-	 * The top of a block bent by a height field, with strips of its side texture along the {@code open} edges
-	 * (see WaveSheet for their order). {@code x, y, z} is the camera-relative corner of the top. Call {@link #flush} after the last one.
-	 */
 	public static void bentTop(net.minecraft.block.BlockState state, net.minecraft.util.math.BlockPos pos, float x, float y, float z,
 							   boolean[] open, com.zerovisual.fx.WaveSheet.Heights heights) {
 		net.minecraft.client.MinecraftClient mc = net.minecraft.client.MinecraftClient.getInstance();
@@ -99,12 +85,10 @@ public final class WorldRender {
 		return quad.hasTint() ? 0xFF000000 | mc.getBlockColors().getColor(state, mc.world, pos, quad.getTintIndex()) : 0xFFFFFFFF;
 	}
 
-	/** Draws what {@link #bentTop} and {@link #text} queued. */
 	public static void flush() {
 		net.minecraft.client.MinecraftClient.getInstance().getBufferBuilders().getEntityVertexConsumers().draw();
 	}
 
-	/** Text facing whatever {@code m} faces, at full brightness. Call {@link #flush} after the last one. */
 	public static void text(Matrix4f m, net.minecraft.text.Text text, float x, float y, int color, int background, boolean seeThrough, boolean shadow) {
 		net.minecraft.client.MinecraftClient mc = net.minecraft.client.MinecraftClient.getInstance();
 		mc.textRenderer.draw(text, x, y, color, shadow, m, mc.getBufferBuilders().getEntityVertexConsumers(),

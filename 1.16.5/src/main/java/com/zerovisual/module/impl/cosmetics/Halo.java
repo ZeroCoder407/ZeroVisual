@@ -16,7 +16,6 @@ import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 import org.joml.Matrix4f;
 
-/** A glowing halo floating above the head (third person). */
 public class Halo extends Module {
 	public final NumberSetting radius = add(new NumberSetting("Radius", 0.3, 0.15, 0.6, 0.01));
 	public final BooleanSetting others = add(new BooleanSetting("Other players", true));

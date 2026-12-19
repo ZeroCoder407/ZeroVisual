@@ -9,7 +9,6 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-/** Animations: the swing speed of your own hand (the attack itself is unchanged). */
 @Mixin(EntityLivingBase.class)
 public class EntityLivingBaseMixin {
 	@Inject(method = "getArmSwingAnimationEnd", at = @At("RETURN"), cancellable = true)

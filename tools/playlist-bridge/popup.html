@@ -1,0 +1,16 @@
+<!doctype html><html lang="ru"><meta charset="utf-8">
+<style>
+body{width:284px;padding:14px;background:#12111b;color:#faf7ff;font:14px/1.5 system-ui}
+b{color:#c4a1ff}p{color:#cdc7dc}button{display:block;width:100%;margin-top:8px;padding:10px;background:#9d76ff;color:#110f18;border:none;border-radius:8px;cursor:pointer;font-weight:bold}
+#start{background:#34294a;color:white}button:hover{filter:brightness(1.15)}
+</style>
+<b>ZeroVisual</b> / MusicMenu
+<p>Плейлист собирается автоматически, до 1000 треков. Оставь вкладку открытой. Ручная прокрутка остановит автопрокрутку.</p>
+<div id="status" role="status"></div>
+<button id="start">Собрать заново</button>
+<button id="copy">Скопировать список</button>
+<p>MusicMenu → Плейлист → Браузер. Вставь код для управления этой вкладкой из игры. Передаются названия и исполнители.</p>
+<input id="code" type="password" placeholder="Код из Minecraft" autocomplete="off" style="width:95%;padding:6px">
+<button id="connect">Подключить вкладку</button>
+<button id="disconnect">Отключить</button>
+<script src="popup.js"></script></html>

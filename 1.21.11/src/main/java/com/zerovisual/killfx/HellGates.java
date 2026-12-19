@@ -18,12 +18,6 @@ import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
 
-/**
- * KillEffect "Hell": a medieval wooden door, one and a half player heights tall, rises behind the
- * victim. Its twin doors swing open, fire pours out of the dark, charred hands reach through the
- * flames, grab the body and drag it inside; the doors slam shut, the seam flashes and the door sinks
- * back into the earth. Client-side only, no gore.
- */
 public final class HellGates {
 	private static final float OPEN_START = 0.5f, OPEN_END = 1.0f;
 	private static final float DRAG_START = 0.95f, DRAG_END = 2.1f;
@@ -81,7 +75,6 @@ public final class HellGates {
 				if (module.soundEnabled() && mc().player != null) mc().player.playSound(SoundEvents.WOODEN_DOOR_CLOSE, 1.0f, 0.45f);
 			}
 
-			// door rise and sink
 			float rise = easeOut(Mth.clamp(s / 0.5f, 0, 1));
 			float sink = s > SINK_START ? easeIn((s - SINK_START) / (END - SINK_START)) : 0;
 			float y = (float) (g.base.y - 2.9f * (1 - rise) - sink * 1.2f);
@@ -105,13 +98,12 @@ public final class HellGates {
 			drawDoor(door, open, s);
 			drawShutSeam(door, s);
 
-			// the body dragged backwards through the open doors
 			float drag = easeInOut(Mth.clamp((s - DRAG_START) / (DRAG_END - DRAG_START), 0, 1));
 			Vec3 inside = new Vec3(g.base.x, g.base.y + g.body.height * 0.32f, g.base.z);
 			Vec3 bodyPos = g.body.pos.add(inside.subtract(g.body.pos).multiply(drag, drag, drag));
 			if (s < DRAG_END) {
 				drawBody(g, cam, bodyPos, drag, context);
-				// a dark smear on the ground where it was dragged
+
 				WorldRender.quads(q -> {
 					Vec3 from = g.body.pos, to = bodyPos;
 					for (int i = 0; i < 3; i++) {
@@ -133,7 +125,6 @@ public final class HellGates {
 		}
 	}
 
-	/** When the doors shut: a hot seam of light and smoke curling out of it. */
 	private void drawSlamSmoke(Matrix4f door, float s) {
 		float t = (s - SHUT_START) / 0.9f;
 		if (t < 0 || t >= 1) return;
@@ -175,21 +166,20 @@ public final class HellGates {
 		return System.currentTimeMillis() - start;
 	}
 
-	/** Frame plus two plank doors that swing on their hinges; charring and irons for the medieval look. */
 	private void drawDoor(Matrix4f door, float open, float s) {
 		WorldRender.geometry(ZvPipelines.WORLD_COLOR_SOLID_TYPE, b -> {
-			// thick posts, lintel, pointed arch and finial
+
 			BoxKit.box(b, door, -0.92f, 0, -0.13f, -0.74f, 2.55f, 0.13f, WOOD_DARK);
 			BoxKit.box(b, door, 0.74f, 0, -0.13f, 0.92f, 2.55f, 0.13f, WOOD_DARK);
 			BoxKit.box(b, door, -0.98f, 2.55f, -0.15f, 0.98f, 2.7f, 0.15f, WOOD);
-			// the gable: two sloped roof planes with a ridge beam and end caps
+
 			BoxKit.quad(b, door, -0.55f, 2.7f, 0.16f, 0f, 3.0f, 0.16f, 0f, 3.0f, -0.16f, -0.55f, 2.7f, -0.16f, -0.7f, 1f, 0f, WOOD_DARK);
 			BoxKit.quad(b, door, 0.55f, 2.7f, -0.16f, 0f, 3.0f, -0.16f, 0f, 3.0f, 0.16f, 0.55f, 2.7f, 0.16f, 0.7f, 1f, 0f, WOOD_DARK);
 			BoxKit.box(b, door, -0.06f, 2.97f, -0.18f, 0.06f, 3.03f, 0.18f, 0xFF241812);
 			BoxKit.tri(b, door, -0.6f, 2.66f, 0.18f, 0.6f, 2.66f, 0.18f, 0f, 3.03f, 0.18f, WOOD);
 			BoxKit.tri(b, door, 0.6f, 2.66f, -0.18f, -0.6f, 2.66f, -0.18f, 0f, 3.03f, -0.18f, WOOD);
 			BoxKit.box(b, door, -0.06f, 3.02f, -0.06f, 0.06f, 3.14f, 0.06f, IRON);
-			// a ram skull sits on the keystone: cranium, hollow eyes, jaw and curling horns
+
 			BoxKit.box(b, door, -0.13f, 3.03f, -0.1f, 0.13f, 3.2f, 0.1f, 0xFFCFC6B4);
 			BoxKit.box(b, door, -0.09f, 2.98f, -0.06f, 0.09f, 3.04f, 0.06f, 0xFFB9AE9A);
 			BoxKit.box(b, door, -0.095f, 3.1f, 0.1f, -0.035f, 3.15f, 0.11f, 0xFF1A1410);
@@ -201,9 +191,9 @@ public final class HellGates {
 				horn.translate(0, 0.19f, 0).rotateZ(side * 0.9f);
 				BoxKit.taper(b, horn, -0.026f, 0, -0.026f, 0.026f, 0.17f, 0.026f, 0.35f, 0xFFA79C88);
 			}
-			// stone threshold
+
 			BoxKit.box(b, door, -0.98f, 0, -0.24f, 0.98f, 0.12f, 0.24f, 0xFF3A3A40);
-			// stone arch bricks with mortar gaps and a keystone
+
 			for (int row = 0; row < 2; row++) {
 				for (int bx = -2; bx <= 2; bx++) {
 					float x0 = bx * 0.4f - 0.18f, x1 = x0 + 0.34f;
@@ -212,7 +202,7 @@ public final class HellGates {
 				}
 			}
 			BoxKit.box(b, door, -0.09f, 2.7f, -0.19f, 0.09f, 3.02f, 0.19f, 0xFF585862);
-			// chains hanging beside the posts
+
 			for (int side = -1; side <= 1; side += 2) {
 				for (int link = 0; link < 6; link++) {
 					float y = 1.9f - link * 0.17f;
@@ -220,7 +210,7 @@ public final class HellGates {
 						link % 2 == 0 ? 0xFF34343C : 0xFF26262E);
 				}
 			}
-			// torch sconces and lantern cages on top of the posts
+
 			for (int side = -1; side <= 1; side += 2) {
 				BoxKit.box(b, door, side * 1.06f - 0.04f, 1.55f, -0.04f, side * 1.06f + 0.04f, 1.75f, 0.04f, 0xFF2E2015);
 				BoxKit.box(b, door, side * 1.06f - 0.06f, 1.75f, -0.06f, side * 1.06f + 0.06f, 1.82f, 0.06f, 0xFF17100B);
@@ -229,7 +219,7 @@ public final class HellGates {
 				BoxKit.box(b, door, side * 0.86f - 0.08f, 2.74f, -0.08f, side * 0.86f + 0.08f, 2.78f, 0.08f, IRON);
 			}
 		});
-		// lantern glows and torch flames
+
 		WorldRender.quadsAdditive(q -> {
 			for (int side = -1; side <= 1; side += 2) {
 				int lc = ColorUtil.withAlpha(FIRE, 0.5f + 0.25f * Mth.sin(s * 6f + side * 2f));
@@ -246,38 +236,38 @@ public final class HellGates {
 				q.vertex(door, x, 1.82f + 0.22f * flick + 0.08f, 0, ColorUtil.withAlpha(FIRE, 0f));
 			}
 		});
-		// the two panels: hinge at the posts, planks, iron bands and ring handles
+
 		for (int side = -1; side <= 1; side += 2) {
 			final int sd = side;
 			Matrix4f hinge = new Matrix4f(door).translate(sd * 0.74f, 0.12f, 0);
 			hinge.rotateY((float) Math.toRadians(-sd * open * 112f));
 			WorldRender.geometry(ZvPipelines.WORLD_COLOR_SOLID_TYPE, b -> {
 				float x0 = sd > 0 ? -0.72f : 0, x1 = sd > 0 ? 0 : 0.72f;
-				// three planks per door, alternating tone, with grooves between
+
 				for (int p = 0; p < 3; p++) {
 					float px0 = x0 + (x1 - x0) * p / 3f, px1 = x0 + (x1 - x0) * (p + 1) / 3f;
 					BoxKit.box(b, hinge, px0 + 0.008f, 0, -0.045f, px1 - 0.008f, 2.43f, 0.045f, p % 2 == 0 ? WOOD : 0xFF553B28);
 					BoxKit.box(b, hinge, px0 - 0.008f, 0.05f, -0.05f, px0 + 0.008f, 2.38f, 0.05f, WOOD_DARK);
 				}
-				// a light bevel along the outer edges
+
 				BoxKit.box(b, hinge, x0, 2.4f, -0.052f, x1, 2.43f, 0.052f, 0xFF5F4530);
 				BoxKit.box(b, hinge, x0, 0, 0.046f, x1, 0.02f, 0.052f, 0xFF5F4530);
-				// iron bands with studs
+
 				for (int band = 0; band < 3; band++) {
 					float by = 0.35f + band * 0.85f;
 					BoxKit.box(b, hinge, x0, by, -0.055f, x1, by + 0.09f, 0.055f, IRON);
 					BoxKit.box(b, hinge, x0 + 0.12f, by + 0.02f, 0.056f, x0 + 0.2f, by + 0.07f, 0.075f, 0xFF43434E);
 					BoxKit.box(b, hinge, x1 - 0.2f, by + 0.02f, 0.056f, x1 - 0.12f, by + 0.07f, 0.075f, 0xFF43434E);
 				}
-				// charred lower edges
+
 				BoxKit.box(b, hinge, x0, 0, -0.047f, x1, 0.28f, 0.047f, WOOD_BURNT);
-				// ring handle built from four segments, with a back plate
+
 				float hx0 = sd > 0 ? -0.16f : 0.1f, hx1 = sd > 0 ? -0.12f : 0.14f;
 				BoxKit.box(b, hinge, hx0 - 0.01f, 1.13f, 0.055f, hx1 + 0.01f, 1.17f, 0.075f, IRON);
 				BoxKit.box(b, hinge, hx0, 1.02f, 0.07f, hx0 + 0.015f, 1.14f, 0.085f, IRON);
 				BoxKit.box(b, hinge, hx1 - 0.015f, 1.02f, 0.07f, hx1, 1.14f, 0.085f, IRON);
 				BoxKit.box(b, hinge, hx0, 0.985f, 0.07f, hx1, 1.02f, 0.085f, 0xFF3A3A44);
-				// hinge plates on the outer edge and nails along the planks
+
 				for (int hp = 0; hp < 2; hp++) {
 					float hy = 0.5f + hp * 1.15f;
 					BoxKit.box(b, hinge, sd > 0 ? -0.12f : 0, hy, 0.05f, sd > 0 ? 0 : 0.12f, hy + 0.16f, 0.07f, IRON);
@@ -286,23 +276,23 @@ public final class HellGates {
 					float nx = x0 + 0.1f + (n % 3) * 0.26f, ny = 0.5f + (n / 3) * 1.5f;
 					BoxKit.box(b, hinge, nx - 0.015f, ny, 0.05f, nx + 0.015f, ny + 0.03f, 0.065f, 0xFF3E3E48);
 				}
-				// recessed panel with a raised trim, and diagonal braces like on old cellars
+
 				float px0 = x0 + (sd > 0 ? 0.09f : 0.11f), px1 = x1 - (sd > 0 ? 0.11f : 0.09f);
 				BoxKit.box(b, hinge, px0, 0.35f, -0.058f, px1, 1.35f, 0.058f, WOOD_DARK);
 				BoxKit.box(b, hinge, px0 + 0.02f, 0.37f, -0.052f, px1 - 0.02f, 1.33f, 0.052f, 0xFF3C2A1C);
 				BoxKit.box(b, hinge, px0, 1.45f, -0.058f, px1, 2.25f, 0.058f, WOOD_DARK);
 				BoxKit.box(b, hinge, px0 + 0.02f, 1.47f, -0.052f, px1 - 0.02f, 2.23f, 0.052f, 0xFF3C2A1C);
 				BoxKit.box(b, hinge, x0 + 0.05f, 0.3f, 0.055f, x0 + 0.14f, 0.9f, 0.07f, WOOD_DARK);
-				// half of a carved grim face: brow, sunken eye, cheek groove
+
 				float fx0 = sd > 0 ? -0.62f : 0.3f, fx1 = sd > 0 ? -0.28f : 0.62f;
 				BoxKit.box(b, hinge, fx0, 1.42f, 0.05f, fx1, 1.48f, 0.065f, WOOD_DARK);
 				BoxKit.box(b, hinge, sd > 0 ? fx0 + 0.04f : fx0, 1.3f, 0.05f, sd > 0 ? fx1 - 0.04f : fx1, 1.42f, 0.06f, WOOD_BURNT);
 				BoxKit.box(b, hinge, sd > 0 ? -0.5f : 0.38f, 1.2f, 0.05f, sd > 0 ? -0.3f : 0.58f, 1.28f, 0.062f, 0xFF3A281A);
 				BoxKit.box(b, hinge, sd > 0 ? -0.44f : 0.32f, 1.1f, 0.05f, sd > 0 ? -0.4f : 0.5f, 1.22f, 0.06f, WOOD_DARK);
-				// a vertical crack filled with ember light
+
 				BoxKit.box(b, hinge, x0 + 0.3f, 0.25f, 0.048f, x0 + 0.32f, 1.3f, 0.056f, WOOD_BURNT);
 			});
-			// ember glow on the charred part
+
 			WorldRender.quadsAdditive(q -> {
 				float x0 = sd > 0 ? -0.72f : 0, x1 = sd > 0 ? 0 : 0.72f;
 				int c = ColorUtil.withAlpha(FIRE_DEEP, 0.5f + 0.3f * Mth.sin(s * 9f + sd));
@@ -314,7 +304,6 @@ public final class HellGates {
 		}
 	}
 
-	/** While the doors are shut, light and smoke seep out of the seam between them. */
 	private void drawShutSeam(Matrix4f door, float s) {
 		if (s < 0.12f) return;
 		float heat = Mth.clamp((s - 0.12f) / 0.35f, 0, 1) * (s < OPEN_START ? 1 : 0);
@@ -328,7 +317,7 @@ public final class HellGates {
 			q.vertex(door, 0.012f, 2.45f, 0.062f, c);
 			q.vertex(door, -0.012f, 2.45f, 0.062f, c);
 		});
-		// smoke curling from the top of the seam
+
 		if (heat > 0.1f) {
 			WorldRender.quads(q -> {
 				for (int i = 0; i < 4; i++) {
@@ -345,10 +334,9 @@ public final class HellGates {
 		}
 	}
 
-	/** The darkness inside the open doorway and fire pouring out of it. */
 	private void drawFire(Matrix4f door, Vec3 cam, Vec3 base, float open, float s) {
 		if (open <= 0.03f) return;
-		// black inside (normal blending: additive would add nothing for black)
+
 		WorldRender.quads(q -> {
 			int c = ColorUtil.withAlpha(0xFF050303, 0.92f * open);
 			q.vertex(door, -0.72f * open, 0.12f, -0.01f, c);
@@ -356,7 +344,7 @@ public final class HellGates {
 			q.vertex(door, 0.72f * open, 2.5f, -0.01f, c);
 			q.vertex(door, -0.72f * open, 2.5f, -0.01f, c);
 		});
-		// layered flames: a deep red body, an orange heart and a yellow core, each tongue swaying
+
 		WorldRender.quadsAdditive(q -> {
 			int[] layers = {FIRE_DEEP, FIRE, 0xFFFFD66A};
 			float[] layerScale = {1f, 0.68f, 0.38f};
@@ -372,7 +360,7 @@ public final class HellGates {
 					float y0 = 0.1f + (i % 2) * 0.14f + layer * 0.03f;
 					int c0 = ColorUtil.withAlpha(layers[layer], layerAlpha[layer] * open);
 					int c1 = ColorUtil.withAlpha(layers[layer], 0f);
-					// lobed tongue: wide base, waist, rounded tip
+
 					q.vertex(door, x - width + sway, y0, 0.055f + layer * 0.004f, c0);
 					q.vertex(door, x + width + sway, y0, 0.055f + layer * 0.004f, c0);
 					q.vertex(door, x + width * 0.55f + sway, y0 + height * 0.55f, 0.055f + layer * 0.004f, ColorUtil.withAlpha(layers[layer], layerAlpha[layer] * 0.6f * open));
@@ -383,14 +371,14 @@ public final class HellGates {
 					q.vertex(door, x - width * 0.22f + sway * 1.4f, y0 + height, 0.055f + layer * 0.004f, c1);
 				}
 			}
-			// a bright glow across the whole doorway
+
 			int glow = ColorUtil.withAlpha(FIRE_DEEP, 0.16f * open * (0.8f + 0.2f * Mth.sin(s * 10f)));
 			q.vertex(door, -0.72f * open, 0.12f, -0.005f, glow);
 			q.vertex(door, 0.72f * open, 0.12f, -0.005f, glow);
 			q.vertex(door, 0.72f * open, 2.5f, -0.005f, glow);
 			q.vertex(door, -0.72f * open, 2.5f, -0.005f, glow);
 		});
-		// a soft furnace glow filling the whole opening
+
 		WorldRender.quadsAdditive(q -> {
 			int c = ColorUtil.withAlpha(FIRE_DEEP, 0.3f * open * (0.85f + 0.15f * Mth.sin(s * 6f)));
 			float w = 0.9f * open + 0.1f;
@@ -403,7 +391,7 @@ public final class HellGates {
 			q.vertex(door, 0.75f * open, 2.5f, -0.015f, c);
 			q.vertex(door, -0.75f * open, 2.5f, -0.015f, c);
 		});
-		// fire licking out over the threshold, in front of the doors
+
 		WorldRender.quadsAdditive(q -> {
 			for (int i = 0; i < 5; i++) {
 				float flick = Mth.sin(s * 9f + i * 1.9f) * 0.5f + 0.5f;
@@ -416,7 +404,7 @@ public final class HellGates {
 				q.vertex(door, x - 0.04f, 0.12f + reach, 0.16f + reach * 0.5f, ColorUtil.withAlpha(FIRE, 0f));
 			}
 		});
-		// the fire paints warm light on the inner faces of the opened doors
+
 		WorldRender.quadsAdditive(q -> {
 			for (int side = -1; side <= 1; side += 2) {
 				int c = ColorUtil.withAlpha(FIRE_DEEP, 0.18f * open * (0.8f + 0.2f * Mth.sin(s * 8f + side)));
@@ -426,7 +414,7 @@ public final class HellGates {
 				q.vertex(door, side * 0.74f, 2.2f, 0.05f, c);
 			}
 		});
-		// glowing rim all around the opening
+
 		WorldRender.quadsAdditive(q -> {
 			int c = ColorUtil.withAlpha(FIRE, 0.35f * open * (0.8f + 0.2f * Mth.sin(s * 7f)));
 			float w = 0.74f * open, hgt = 2.5f;
@@ -439,7 +427,7 @@ public final class HellGates {
 			q.vertex(door, w + 0.03f, hgt, 0.07f, ColorUtil.withAlpha(FIRE_DEEP, 0f));
 			q.vertex(door, w, hgt, 0.07f, c);
 		});
-		// ember sparks rising out of the fire
+
 		WorldRender.quadsAdditive(q -> {
 			for (int i = 0; i < 10; i++) {
 				float seed = i * 0.7f;
@@ -453,7 +441,7 @@ public final class HellGates {
 				q.vertex(door, x - 0.012f, y + 0.035f, 0.05f, c);
 			}
 		});
-		// firelight circle on the ground
+
 		WorldRender.quadsAdditive(q -> {
 			Matrix4f m = WorldRender.flat(base.add(0, 0.04, 0), cam);
 			int c = ColorUtil.withAlpha(FIRE, 0.3f * open);
@@ -464,7 +452,6 @@ public final class HellGates {
 		});
 	}
 
-	/** Dust and small stones kicked up while the gate tears out of the ground. */
 	private void drawRiseDust(Matrix4f door, float s) {
 		float t = s / 0.75f;
 		if (t >= 1) return;
@@ -481,7 +468,6 @@ public final class HellGates {
 		});
 	}
 
-	/** Burnt ground and a few embers still glowing after the gate has sunk. */
 	private void drawAftermath(Vec3 base, Vec3 cam, float s) {
 		float t = (s - SINK_START) / (END - SINK_START);
 		if (t < 0 || t >= 1) return;
@@ -524,14 +510,13 @@ public final class HellGates {
 		float scale = drag > 0.8f ? 1f - (drag - 0.8f) / 0.2f * 0.9f : 1f;
 		PoseStack matrices = new PoseStack();
 		matrices.translate(bodyPos.x - cam.x, bodyPos.y - cam.y, bodyPos.z - cam.z);
-		// dragged backwards: the body tips over towards the door
+
 		matrices.mulPose(new Quaternionf().rotateX((float) Math.toRadians(-drag * 24f))
 			.rotateY((float) Math.toRadians(drag * 140f)));
 		matrices.scale(scale, scale, scale);
 		g.body.submit(matrices, context.raw().commandQueue(), context.cameraState());
 	}
 
-	/** Hands with palms and curling fingers reach out of the fire and grab. */
 	private void drawHands(Gate g, Vec3 base, Vec3 cam, Vec3 bodyPos, float s) {
 		for (int i = 0; i < HANDS; i++) {
 			float startAt = 0.85f + i * 0.12f;
@@ -554,10 +539,10 @@ public final class HellGates {
 				segment(b, mid, end, 0.038f, 0.03f, cam);
 				float curl = Mth.clamp((reach - 0.55f) / 0.45f, 0, 1) * (1 - retract);
 				Vec3 toBody = grab.subtract(end).normalize();
-				// palm
+
 				Matrix4f palm = aim(end, end.add(toBody), cam);
 				BoxKit.box(b, palm, -0.045f, -0.05f, 0, 0.045f, 0.05f, 0.075f, HAND);
-				// four fingers in two segments and a thumb, all curling shut
+
 				for (int f = -2; f <= 2; f++) {
 					if (f == 0) continue;
 					Matrix4f proximal = new Matrix4f(palm).translate(f * 0.018f, (f > 0 ? 0.033f : -0.033f), 0.07f)
@@ -618,7 +603,7 @@ public final class HellGates {
 			this.body = body;
 			this.yaw = yaw;
 			this.start = start;
-			// the door stands right behind the victim's back
+
 			this.base = body.pos.add(rotateYaw(new Vec3(0, 0, -1.1), yaw));
 		}
 	}

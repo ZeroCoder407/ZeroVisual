@@ -14,7 +14,6 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Moves and scales the first-person item (ViewModel). */
 @Mixin(HeldItemRenderer.class)
 public class HeldItemRendererMixin {
 	@Inject(method = "renderFirstPersonItem", at = @At("HEAD"))

@@ -20,7 +20,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.joml.Matrix4f;
 
-/** Colored outline and translucent fill of the targeted block, replacing the vanilla black lines. */
 public class BlockOutline extends Module {
 	public final BooleanSetting useAccent = add(new BooleanSetting("Accent color", true));
 	public final ColorSetting color = add(new ColorSetting("Color", 0xFF8B5CF6)
@@ -34,7 +33,6 @@ public class BlockOutline extends Module {
 		super("BlockOutline", "Colored outline and fill of the targeted block", Category.VISUALS);
 	}
 
-	/** @return false to cancel the vanilla outline */
 	public boolean render(WorldRenderContext context, BlockOutlineRenderState outline) {
 		if (mc.level == null) return true;
 		VoxelShape shape = outline.shape();
@@ -66,13 +64,13 @@ public class BlockOutline extends Module {
 	}
 
 	private static void box(VertexConsumer b, Matrix4f m, float x1, float y1, float z1, float x2, float y2, float z2, int c) {
-		// bottom, top
+
 		b.addVertex(m, x1, y1, z1).setColor(c); b.addVertex(m, x2, y1, z1).setColor(c); b.addVertex(m, x2, y1, z2).setColor(c); b.addVertex(m, x1, y1, z2).setColor(c);
 		b.addVertex(m, x1, y2, z1).setColor(c); b.addVertex(m, x1, y2, z2).setColor(c); b.addVertex(m, x2, y2, z2).setColor(c); b.addVertex(m, x2, y2, z1).setColor(c);
-		// north, south
+
 		b.addVertex(m, x1, y1, z1).setColor(c); b.addVertex(m, x1, y2, z1).setColor(c); b.addVertex(m, x2, y2, z1).setColor(c); b.addVertex(m, x2, y1, z1).setColor(c);
 		b.addVertex(m, x1, y1, z2).setColor(c); b.addVertex(m, x2, y1, z2).setColor(c); b.addVertex(m, x2, y2, z2).setColor(c); b.addVertex(m, x1, y2, z2).setColor(c);
-		// west, east
+
 		b.addVertex(m, x1, y1, z1).setColor(c); b.addVertex(m, x1, y1, z2).setColor(c); b.addVertex(m, x1, y2, z2).setColor(c); b.addVertex(m, x1, y2, z1).setColor(c);
 		b.addVertex(m, x2, y1, z1).setColor(c); b.addVertex(m, x2, y2, z1).setColor(c); b.addVertex(m, x2, y2, z2).setColor(c); b.addVertex(m, x2, y1, z2).setColor(c);
 	}

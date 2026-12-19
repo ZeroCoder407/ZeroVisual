@@ -6,7 +6,6 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.Constant;
 import org.spongepowered.asm.mixin.injection.ModifyConstant;
 
-/** GlintColor on items: the purple tint constant of the two glint passes. */
 @Mixin(RenderItem.class)
 public class RenderItemMixin {
 	@ModifyConstant(method = "renderEffect", constant = @Constant(intValue = -8372020))

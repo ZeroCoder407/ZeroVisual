@@ -1,5 +1,6 @@
 package com.zerovisual.mixins165;
 
+import com.zerovisual.module.impl.minigames.LootCompare;
 import com.zerovisual.ZeroVisualClient;
 import com.zerovisual.module.impl.visuals.ItemZoom;
 import com.zerovisual.module.impl.visuals.SmoothSwap;
@@ -14,7 +15,6 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Scales the focused inventory item around its slot center. */
 @Mixin(HandledScreen.class)
 public abstract class HandledScreenMixin {
 	@Shadow protected Slot focusedSlot;
@@ -51,6 +51,9 @@ public abstract class HandledScreenMixin {
 				ci.cancel();
 				return;
 			}
+			if (client.modules().get(LootCompare.class).highlight(slot)) {
+				net.minecraft.client.gui.DrawableHelper.fill(matrices, slot.x, slot.y, slot.x + 16, slot.y + 16, 0x8534DC78);
+			}
 		}
 	}
 
@@ -68,7 +71,7 @@ public abstract class HandledScreenMixin {
 			renderer.renderInGuiWithOverrides(entity, stack, itemX, itemY);
 			return;
 		}
-		// The legacy GUI item renderer uses the OpenGL model-view matrix.
+
 		com.mojang.blaze3d.systems.RenderSystem.pushMatrix();
 		try {
 			com.mojang.blaze3d.systems.RenderSystem.translatef(itemX + 8, itemY + 8, 0);

@@ -24,10 +24,6 @@ import org.lwjgl.input.Keyboard;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 
-/**
- * Your own waypoints, drawn in the world with name and distance (also through walls, like a minimap).
- * J opens the waypoint list. A waypoint is created where you die.
- */
 public class Waypoints extends Module implements ZeroVisualClient.WorldEffect {
 	private static KeyBinding openKey;
 
@@ -65,7 +61,6 @@ public class Waypoints extends Module implements ZeroVisualClient.WorldEffect {
 		wasDead = dead;
 	}
 
-	/** Drawn last in the world without the depth test, so markers and labels show through walls. */
 	@Override
 	public void render(WorldRenderContext context) {
 		if (mc.thePlayer == null) return;
@@ -79,20 +74,19 @@ public class Waypoints extends Module implements ZeroVisualClient.WorldEffect {
 				GlStateManager.disableDepth();
 				any = true;
 			}
-			// the camera sits at the eyes, the origin of the world drawing at the feet
+
 			Vec3d eye = cam.add(0, mc.getRenderViewEntity().getEyeHeight(), 0);
 			Vec3d target = new Vec3d(w.x + 0.5, w.y + 1.2, w.z + 0.5);
 			Vec3d dir = target.subtract(eye);
 			double distance = dir.length();
 			if (distance < 0.5) continue;
-			// far waypoints are drawn closer along the same direction so they stay inside the view distance
+
 			double drawDistance = Math.min(distance, 48);
 			Vec3d drawPos = eye.add(dir.multiply(drawDistance / distance));
 			float s = (float) (0.0035 * Math.max(drawDistance, 4) * scale.get());
 
 			Matrix4f m = WorldRender.billboard(drawPos, cam, context.camera().getRotation()).scale(s, -s, s);
 
-			// diamond marker
 			Matrix4f icon = new Matrix4f(m).translate(0, -10, 0).rotateZ((float) Math.toRadians(45));
 			WorldRender.shape(icon, -4.5f, -4.5f, 9, 9, 2, 0, 4, ColorUtil.fade(w.color, 0.5f), ColorUtil.fade(w.color, 0.5f),
 				ColorUtil.fade(w.color, 0.5f), ColorUtil.fade(w.color, 0.5f));

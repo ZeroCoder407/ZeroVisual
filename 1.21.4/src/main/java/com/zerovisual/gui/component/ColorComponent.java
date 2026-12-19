@@ -7,7 +7,6 @@ import net.minecraft.client.gui.DrawContext;
 
 import java.awt.Color;
 
-/** Name, color preview and a draggable hue bar. */
 public class ColorComponent extends Component {
 	private static final int SEGMENTS = 6;
 
@@ -32,7 +31,7 @@ public class ColorComponent extends Component {
 	protected void draw(DrawContext ctx, double mouseX, double mouseY) {
 		if (dragging) applyHue(mouseX);
 
-		Render2D.text(ctx, setting.getName(), x, y + 2, isHovered(mouseX, mouseY) ? Theme.TEXT_MUTED : Theme.TEXT_DIM);
+		Render2D.text(ctx, setting.getName(), x, y + 2, isHovered(mouseX, mouseY) ? Theme.menuMuted() : Theme.menuDim());
 		Render2D.circle(ctx, x + width - 5, y + 5.5f, 4.5f, 0xFFFFFFFF);
 		Render2D.circle(ctx, x + width - 5, y + 5.5f, 3.5f, setting.get() | 0xFF000000);
 
@@ -42,7 +41,7 @@ public class ColorComponent extends Component {
 		for (int i = 0; i < SEGMENTS; i++) {
 			int from = Color.HSBtoRGB(i / (float) SEGMENTS, 0.85f, 1f);
 			int to = Color.HSBtoRGB((i + 1) / (float) SEGMENTS, 0.85f, 1f);
-			// +0.5 overlap hides seams between segments
+
 			Render2D.gradientH(ctx, x + segW * i, by, segW + 0.5f, bh, 0, from | 0xFF000000, to | 0xFF000000);
 		}
 

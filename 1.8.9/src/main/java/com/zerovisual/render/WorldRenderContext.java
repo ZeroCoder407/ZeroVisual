@@ -13,11 +13,6 @@ import org.lwjgl.opengl.GL11;
 
 import java.nio.FloatBuffer;
 
-/**
- * What the newer versions' Fabric WorldRenderContext gives the world effects, built from RenderWorldLastEvent.
- * The GL model-view matrix there holds the camera rotation with the origin at the render position of the
- * viewing entity, so effects draw relative to {@link Camera#getPos()}.
- */
 public final class WorldRenderContext {
 	private static final FloatBuffer MATRIX = BufferUtils.createFloatBuffer(16);
 
@@ -37,7 +32,6 @@ public final class WorldRenderContext {
 		return tickCounter;
 	}
 
-	/** The current model-view matrix. */
 	public Matrix4f positionMatrix() {
 		MATRIX.clear();
 		GL11.glGetFloat(GL11.GL_MODELVIEW_MATRIX, MATRIX);
@@ -81,11 +75,10 @@ public final class WorldRenderContext {
 			yaw = y;
 			pitch = p;
 			thirdPerson = mc.gameSettings.thirdPersonView != 0;
-			// as the newer versions build Camera#rotation: local XY faces the viewer
+
 			rotation = new Quaternionf().rotationYXZ((float) Math.PI - (float) Math.toRadians(y), (float) -Math.toRadians(p), 0);
 		}
 
-		/** The interpolated position of the viewing entity: the origin of the world drawing. */
 		public Vec3d getPos() {
 			return pos;
 		}
@@ -107,7 +100,6 @@ public final class WorldRenderContext {
 		}
 	}
 
-	/** Puts the GL state the world effects expect (depth test on, no depth writes, no culling). */
 	public static void begin() {
 		GlStateManager.enableDepth();
 		GlStateManager.depthMask(false);
@@ -120,7 +112,6 @@ public final class WorldRenderContext {
 		GlStateManager.color(1, 1, 1, 1);
 	}
 
-	/** Back to what the game has after drawing the world. */
 	public static void end() {
 		GlStateManager.enableAlpha();
 		GlStateManager.enableTexture2D();

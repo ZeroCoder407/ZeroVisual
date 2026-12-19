@@ -42,7 +42,6 @@ public class GameRendererMixin {
 		if (motionBlur.isEnabled()) motionBlur.apply();
 	}
 
-	/** TotemPop draws its own animation instead of the floating totem. */
 	@Inject(method = "showFloatingItem", at = @At("HEAD"), cancellable = true)
 	private void zerovisual$totemPop(ItemStack stack, CallbackInfo ci) {
 		if (stack.contains(DataComponentTypes.DEATH_PROTECTION) && ZeroVisualClient.get().modules().get(TotemPop.class).replacesFloatingItem()) ci.cancel();

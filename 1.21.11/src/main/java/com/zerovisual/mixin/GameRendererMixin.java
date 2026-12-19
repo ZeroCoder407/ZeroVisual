@@ -15,7 +15,6 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Zoom and AspectRatio live in CameraMixin, TotemPop in LocalPlayerMixin. */
 @Mixin(GameRenderer.class)
 public class GameRendererMixin {
 	@ModifyReturnValue(method = "getFov", at = @At("RETURN"))
@@ -23,7 +22,6 @@ public class GameRendererMixin {
 		return fov / ZeroVisualClient.get().modules().get(Zoom.class).getDivisor();
 	}
 
-	/** AspectRatio: the world (and the culling frustum) is drawn with the wanted ratio. */
 	@ModifyArg(method = "getProjectionMatrix", at = @At(value = "INVOKE", target = "Lorg/joml/Matrix4f;perspective(FFFF)Lorg/joml/Matrix4f;", remap = false), index = 1)
 	private float zerovisual$aspect(float aspect) {
 		AspectRatio aspectRatio = ZeroVisualClient.get().modules().get(AspectRatio.class);
@@ -39,5 +37,7 @@ public class GameRendererMixin {
 	private void zerovisual$motionBlur(CallbackInfo ci) {
 		MotionBlur motionBlur = ZeroVisualClient.get().modules().get(MotionBlur.class);
 		if (motionBlur.isEnabled()) motionBlur.apply();
+		com.zerovisual.render.Render2D.captureGlass(net.minecraft.client.Minecraft.getInstance().screen instanceof com.zerovisual.gui.ClickGuiScreen
+			&& ZeroVisualClient.get().modules().get(com.zerovisual.module.impl.hud.HudStyle.class).appearance.is("Liquid Glass"));
 	}
 }

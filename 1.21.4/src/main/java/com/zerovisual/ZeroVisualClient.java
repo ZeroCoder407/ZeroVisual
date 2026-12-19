@@ -106,13 +106,13 @@ public class ZeroVisualClient implements ClientModInitializer {
 		});
 
 		ClientTickEvents.END_CLIENT_TICK.register(client -> modules.onTick());
-		// leaving the world disconnects the invited friends
+
 		net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> com.zerovisual.pwf.PwfManager.closeHosted());
 
 		HudRenderCallback.EVENT.register((ctx, tickCounter) -> {
 			MinecraftClient mc = MinecraftClient.getInstance();
 			if (mc.options.hudHidden || mc.inGameHud.getDebugHud().shouldShowDebugHud()) return;
-			// above the chat: it draws its text at z=50 with depth testing, which would hide our text where they overlap
+
 			ctx.getMatrices().push();
 			ctx.getMatrices().translate(0, 0, 200);
 			modules.renderHud(ctx, tickCounter.getTickDelta(false));
@@ -153,6 +153,8 @@ public class ZeroVisualClient implements ClientModInitializer {
 			if (killEffect.isEnabled()) killEffect.render(context);
 			DamageNumbers damageNumbers = modules.get(DamageNumbers.class);
 			if (damageNumbers.isEnabled()) damageNumbers.render(context);
+			com.zerovisual.module.impl.minigames.TNTTime tntTime = modules.get(com.zerovisual.module.impl.minigames.TNTTime.class);
+			if (tntTime.isEnabled()) tntTime.render(context);
 			Wings wings = modules.get(Wings.class);
 			if (wings.isEnabled() || com.zerovisual.module.impl.cosmetics.Social.showsOthers()) wings.render(context);
 		});

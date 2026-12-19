@@ -16,10 +16,6 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-/**
- * TimeChanger, NoWeather and the sky of Ambience. World is shared with the integrated server, so only the
- * world of the client is changed.
- */
 @Mixin(World.class)
 public abstract class WorldMixin {
 	@Shadow

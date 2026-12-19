@@ -13,7 +13,6 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
 
-/** Selects the shield tint row for items held by living entities. */
 @Mixin(ItemRenderer.class)
 public class ItemRendererMixin {
 	@ModifyVariable(

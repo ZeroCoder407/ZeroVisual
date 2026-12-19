@@ -16,7 +16,6 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 
-/** A translucent gradient cone above the head (visible in third person and on other players). */
 public class ChinaHat extends Module {
 	private static final int SEGMENTS = 48;
 
@@ -69,7 +68,7 @@ public class ChinaHat extends Module {
 		WorldRender.geometry(ZvPipelines.WORLD_COLOR_TYPE, buffer -> {
 			for (int i = 0; i < SEGMENTS; i++) {
 				double a0 = Math.PI * 2 * i / SEGMENTS, a1 = Math.PI * 2 * (i + 1) / SEGMENTS;
-				// two-tone gradient around the rim
+
 				int c0 = ColorUtil.withAlpha(ColorUtil.lerp(accent, light, (float) (0.5 + 0.5 * Math.sin(a0))), 0.35f);
 				int c1 = ColorUtil.withAlpha(ColorUtil.lerp(accent, light, (float) (0.5 + 0.5 * Math.sin(a1))), 0.35f);
 				buffer.addVertex(m, 0, h, 0).setColor(tip);
@@ -78,7 +77,7 @@ public class ChinaHat extends Module {
 				buffer.addVertex(m, (float) (Math.cos(a1) * r), 0, (float) (Math.sin(a1) * r)).setColor(c1);
 			}
 		});
-		// the rim: a thin bright ring in the plane of the brim
+
 		Matrix4f brim = new Matrix4f(m).rotateX((float) Math.toRadians(90));
 		WorldRender.ring(brim, r, 0.02f, ColorUtil.withAlpha(accent, 0.9f), ColorUtil.withAlpha(light, 0.9f), 0);
 	}

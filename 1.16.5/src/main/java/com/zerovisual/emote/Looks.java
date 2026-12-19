@@ -12,14 +12,9 @@ import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
-/**
- * Which cosmetics a player with ZeroVisual wears. They travel through the same relay room as the emotes, so everybody
- * in the room sees the halo, the wings and the hat of the others as soon as they are turned on.
- */
 public final class Looks {
 	private static final long SEND_GAP_MS = 400;
 
-	/** The shared part of a player's look; colours are ARGB. */
 	public record Look(boolean halo, int haloColor, boolean wings, int wingStyle, boolean hat, int accent) {
 	}
 
@@ -32,7 +27,6 @@ public final class Looks {
 	private Looks() {
 	}
 
-	/** A "look" message from the relay (relay thread). No cos: the player takes the cosmetics off or leaves. */
 	public static void receive(UUID player, JsonObject message) {
 		if (!message.has("cos") || !message.get("cos").isJsonObject()) {
 			OTHERS.remove(player);
@@ -56,17 +50,14 @@ public final class Looks {
 		return OTHERS.get(player);
 	}
 
-	/** True for everybody in the room with ZeroVisual: the name tag gets the small badge. */
 	public static boolean known(UUID player) {
 		return OTHERS.containsKey(player);
 	}
 
-	/** A new connection: the room tells again what the others wear. */
 	public static void clearOthers() {
 		OTHERS.clear();
 	}
 
-	/** Left the world: forget everything and send the look again after the next connection. */
 	public static void clear() {
 		OTHERS.clear();
 		sent = null;
@@ -74,12 +65,6 @@ public final class Looks {
 		sentClear = false;
 	}
 
-	/**
-	 * Every game tick: tells the room about the own cosmetics when they change (and once after every reconnect).
-	 *
-	 * @param room  the relay room is open
-	 * @param share the player allows others to see the cosmetics
-	 */
 	public static void tick(boolean room, boolean share) {
 		if (!room) {
 			sent = null;
@@ -88,7 +73,7 @@ public final class Looks {
 		}
 		long now = System.currentTimeMillis();
 		if (!share) {
-			// not sharing: tell the room once that there is nothing to show, the badge goes with it
+
 			if (!sentClear || EmoteSync.generation() != sentGeneration) {
 				JsonObject clear = new JsonObject();
 				clear.addProperty("t", "look");

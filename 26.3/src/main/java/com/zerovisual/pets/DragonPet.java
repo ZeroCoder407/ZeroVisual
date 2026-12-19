@@ -14,19 +14,13 @@ import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
 import net.minecraft.world.entity.boss.enderdragon.DragonFlightHistory;
 import net.minecraft.world.phys.Vec3;
 
-/**
- * The mini dragon pet: the vanilla ender dragon model, scaled down and flown like a companion.
- * Wings, neck, jaw and tail animate from the dragon's own flap time; the body sway comes from a
- * flight history we feed by hand, so it floats along a soft S-curve, banks and bobs. It hovers above
- * the ground, beats its wings faster while chasing you and hovers with slow lazy flaps when idle.
- */
 public final class DragonPet {
 	private EnderDragon dummy;
 	private EntityRenderer<EnderDragon, EnderDragonRenderState> renderer;
 	private EnderDragonRenderState state;
 	private boolean ready, failed;
 	private long lastSample;
-	/** the model's own heading is the opposite of the pet's movement yaw */
+
 	private static final float YAW_FIX = 180f;
 
 	@SuppressWarnings({"unchecked", "rawtypes"})
@@ -55,12 +49,11 @@ public final class DragonPet {
 		long now = System.currentTimeMillis();
 		float time = (now % 100_000L) / 1000f;
 
-		// feed the flight history ~20 times a second: a slow S-curve sway and a gentle bob
 		if (now - lastSample > 50) {
 			lastSample = now;
 			float sway = Mth.sin(time * 0.62f) * 8f + Mth.sin(time * 0.31f + 1.7f) * 4f;
 			float lift = Mth.sin(time * 0.8f) * 0.12f;
-			// the history sway is local: world orientation is done once, outside
+
 			state.flightHistory.record(lift, sway);
 		}
 
@@ -88,7 +81,7 @@ public final class DragonPet {
 		PoseStack matrices = new PoseStack();
 		matrices.translate(p.x - cam.x, p.y - cam.y + hover, p.z - cam.z);
 		matrices.rotate(new org.joml.Quaternionf().rotateY((float) Math.toRadians(-yawNow + YAW_FIX)));
-		// bank into turns a little
+
 		matrices.rotate(new org.joml.Quaternionf().rotateZ((float) Math.toRadians(-Mth.clamp(Mth.wrapDegrees(state.getHistoricalPos(5).yRot() - state.getHistoricalPos(10).yRot()), -18, 18) * 0.3f)));
 		matrices.scale(s, s, s);
 		SubmitNodeCollector collector = WorldRender.collector();

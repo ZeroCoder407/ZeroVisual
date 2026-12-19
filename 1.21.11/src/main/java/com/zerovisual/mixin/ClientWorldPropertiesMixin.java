@@ -8,7 +8,6 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-/** TimeChanger: the client-side time of day is the chosen one (sun, moon, sky colors and stars follow it). */
 @Mixin(ClientLevel.ClientLevelData.class)
 public class ClientWorldPropertiesMixin {
 	@Inject(method = "getDayTime", at = @At("HEAD"), cancellable = true)

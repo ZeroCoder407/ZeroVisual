@@ -15,7 +15,6 @@ import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 import org.joml.Matrix4f;
 
-/** A translucent gradient cone above the head (visible in third person and on other players). */
 public class ChinaHat extends Module {
 	private static final int SEGMENTS = 48;
 
@@ -70,7 +69,7 @@ public class ChinaHat extends Module {
 					int c1 = ColorUtil.withAlpha(ColorUtil.lerp(accent0, light0, mix1), 0.35f);
 					q.triangle(m, 0, h, 0, x0, 0, z0, x1, 0, z1, apex, c0, c1);
 				}
-				// a thin rim so the foot of the cone reads as a circle
+
 				float inner = r, outer = r + 0.02f;
 				for (int i = 0; i < SEGMENTS; i++) {
 					double a0 = Math.PI * 2 * i / SEGMENTS, a1 = Math.PI * 2 * (i + 1) / SEGMENTS;

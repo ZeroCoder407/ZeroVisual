@@ -15,10 +15,6 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
 
-/**
- * What the newer versions get from the game's DrawContext, on 1.16.5: a wrapper around the GUI MatrixStack with the
- * same method names, so the HUD and screen code keeps its shape.
- */
 public final class DrawContext {
 	private final MatrixStack matrices;
 	private final MinecraftClient mc = MinecraftClient.getInstance();
@@ -43,7 +39,6 @@ public final class DrawContext {
 		return mc.getWindow().getScaledHeight();
 	}
 
-	/** Nothing is batched separately on 1.16.5. */
 	public void draw() {
 	}
 

@@ -11,10 +11,6 @@ import net.minecraft.entity.passive.EntityPig;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Development only (ZV_DEVSHOTS=modules): after the test world is up, turns on one module at a time in its own
- * scene and saves a screenshot of each, zv_mod_&lt;name&gt;.png. Used to check the world effects in a real launch.
- */
 final class DevModuleShots {
 	private final Minecraft mc = Minecraft.getMinecraft();
 	private final List<Scene> scenes = new ArrayList<Scene>();
@@ -157,14 +153,13 @@ final class DevModuleShots {
 		scenes.add(new Scene(name, ticks, setup, everyTick));
 	}
 
-	/** One step per tick; returns the screenshot to take, or null; finished when it returns "". */
 	String tick() {
 		if (index >= 0 && index < scenes.size()) {
 			Scene s = scenes.get(index);
 			if (s.everyTick != null) s.everyTick.run();
 			tick++;
 			if (tick == s.ticks) return "zv_mod_" + s.name;
-			// the next scene only after the frame with the screenshot was drawn
+
 			if (tick < s.ticks + 2) return null;
 			index++;
 			if (index < scenes.size()) start();
@@ -216,7 +211,6 @@ final class DevModuleShots {
 		ZeroVisualClient.get().modules().get(com.zerovisual.module.impl.cosmetics.KillEffect.class).trigger(pig);
 	}
 
-	/** Turns a module on with settings given as name, value pairs. */
 	@SuppressWarnings({"unchecked", "rawtypes"})
 	private void on(String module, Object... settings) {
 		for (Module m : ZeroVisualClient.get().modules().getModules()) {

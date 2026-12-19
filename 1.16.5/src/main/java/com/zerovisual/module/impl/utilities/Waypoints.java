@@ -29,10 +29,6 @@ import org.lwjgl.glfw.GLFW;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 
-/**
- * Your own waypoints, drawn in the world with name and distance (also through walls, like a minimap).
- * J opens the waypoint list. A waypoint is created where you die.
- */
 public class Waypoints extends Module {
 	private static KeyBinding openKey;
 
@@ -70,14 +66,13 @@ public class Waypoints extends Module {
 		wasDead = dead;
 	}
 
-	/** Late world overlay: show markers through walls without destroying scene depth. */
 	public void render(WorldRenderContext context) {
 		if (mc.player == null) return;
 		String dimension = WaypointManager.currentDimension();
 		if (ZeroVisualClient.get().waypoints().current().stream().noneMatch(w -> w.visible && w.dimension.equals(dimension))) return;
 		RenderSystem.disableDepthTest();
 		RenderSystem.depthMask(false);
-		// at END the camera rotation is no longer on the model-view stack, so it goes into our matrices
+
 		Matrix4f view = com.zerovisual.render.Render2D.toMatrix(context.matrixStack().peek().getModel());
 		Vec3d cam = context.camera().getPos();
 		VertexConsumerProvider.Immediate consumers = mc.getBufferBuilders().getEntityVertexConsumers();
@@ -89,7 +84,7 @@ public class Waypoints extends Module {
 			Vec3d dir = target.subtract(cam);
 			double distance = dir.length();
 			if (distance < 0.5) continue;
-			// far waypoints are drawn closer along the same direction so they stay inside the view distance
+
 			double drawDistance = Math.min(distance, 48);
 			Vec3d drawPos = cam.add(dir.multiply(drawDistance / distance));
 			float s = (float) (0.0035 * Math.max(drawDistance, 4) * scale.get());
@@ -99,7 +94,6 @@ public class Waypoints extends Module {
 				.rotate(rot(context))
 				.scale(-s, -s, s);
 
-			// diamond marker
 			Matrix4f icon = new Matrix4f(m).translate(0, -10, 0).rotateZ((float) Math.toRadians(45));
 			Render2D.shapeRaw(icon, -4.5f, -4.5f, 9, 9, 2, 0, 4, ColorUtil.fade(w.color, 0.5f), ColorUtil.fade(w.color, 0.5f),
 				ColorUtil.fade(w.color, 0.5f), ColorUtil.fade(w.color, 0.5f));
@@ -110,7 +104,7 @@ public class Waypoints extends Module {
 			net.minecraft.util.math.Matrix4f mm = new net.minecraft.util.math.Matrix4f(context.matrixStack().peek().getModel());
 			mm.multiply(net.minecraft.util.math.Matrix4f.translate((float) (drawPos.x - cam.x), (float) (drawPos.y - cam.y), (float) (drawPos.z - cam.z)));
 			mm.multiply(new net.minecraft.util.math.Matrix4f(q));
-			// Match the vanilla nameplate orientation in the camera plane.
+
 			mm.multiply(net.minecraft.util.math.Matrix4f.scale(-s, -s, s));
 			font.draw(label, -font.getWidth(label) / 2f, 0, 0xFFFFFFFF, false, mm, consumers, true,
 				0x90000000, 0xF000F0);

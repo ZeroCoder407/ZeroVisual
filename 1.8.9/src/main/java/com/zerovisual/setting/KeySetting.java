@@ -6,12 +6,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.settings.GameSettings;
 import net.minecraft.client.settings.KeyBinding;
 
-/**
- * A hold key (keyboard or mouse button) that is a view of a vanilla KeyBinding:
- * changing it here also changes it in Options → Controls and the other way round.
- * The binding is saved by Minecraft in options.txt, so nothing is stored in our config.
- * The value is the 1.8.9 key code: LWJGL keyboard codes, mouse buttons as button - 100.
- */
 public class KeySetting extends Setting<Integer> {
 	public interface Binding {
 		KeyBinding get();
@@ -61,6 +55,6 @@ public class KeySetting extends Setting<Integer> {
 
 	@Override
 	public void fromJson(JsonElement json) {
-		// options.txt is the source of truth for vanilla key bindings
+
 	}
 }

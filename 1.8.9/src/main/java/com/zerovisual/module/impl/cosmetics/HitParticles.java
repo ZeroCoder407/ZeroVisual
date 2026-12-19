@@ -23,7 +23,6 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Random;
 
-/** Glowing stars (or circles) bursting out of the entity you hit. */
 public class HitParticles extends Module implements com.zerovisual.ZeroVisualClient.WorldEffect {
 	private static final ResourceLocation STAR = new ResourceLocation(ZeroVisualClient.MOD_ID, "textures/gui/star_white.png");
 	private static final int MAX_PARTICLES = 400;
@@ -96,7 +95,7 @@ public class HitParticles extends Module implements com.zerovisual.ZeroVisualCli
 
 		if (shape.is("Stars")) {
 			GlStateManager.enableBlend();
-			// additive blending makes overlapping stars glow
+
 			Mesh.additiveBlendFunc();
 			mc.getTextureManager().bindTexture(STAR);
 			Mesh buffer = Mesh.beginTextured(Mesh.QUADS);

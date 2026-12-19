@@ -18,12 +18,6 @@ import net.minecraft.world.phys.Vec3;
 import java.util.Arrays;
 import java.util.List;
 
-/**
- * Development helper, does nothing in normal play.
- * {@code --zvDevShot}: menu with every font, accounts and title screen.
- * {@code --zvDevShotWorld} (with quick play): HUD, cape in third person, hit particles, HUD editor.
- * Screenshots go to {@code screenshots/}, then the client quits.
- */
 public final class DevScreenshots {
 	private static final List<String> FONTS = List.of("Minecraft", "Inter", "Montserrat", "Rubik", "Nunito", "Comfortaa");
 	private static int ticks;
@@ -33,7 +27,7 @@ public final class DevScreenshots {
 	private static int splashTicks;
 	private static int movingTicks;
 	private static int spinTicks;
-	/** Screenshots taken at a given tick, for effects that need several frames. */
+
 	private static final java.util.Map<Integer, String> timedShots = new java.util.HashMap<>();
 	private static String pendingShot;
 	private static int pendingShotTicks;
@@ -47,7 +41,7 @@ public final class DevScreenshots {
 			ZeroVisualClient.LOGGER.info("Dev screenshots: menus");
 			ClientTickEvents.END_CLIENT_TICK.register(DevScreenshots::menus);
 		} else if (args.contains("--zvDevShotWorld")) {
-			// --zvDevShotFrom N: after the setup step, jump straight to step N
+
 			int from = args.indexOf("--zvDevShotFrom");
 			if (from >= 0 && from + 1 < args.size()) startFrom = Integer.parseInt(args.get(from + 1));
 			ZeroVisualClient.LOGGER.info("Dev screenshots: world");
@@ -56,7 +50,7 @@ public final class DevScreenshots {
 	}
 
 	private static void menus(Minecraft mc) {
-		// one shot of the loading screen while resources load
+
 		if (!splashShot && mc.getOverlay() != null) {
 			splashTicks++;
 			if (splashTicks == 20) shot(mc, "zv_splash1");
@@ -94,10 +88,8 @@ public final class DevScreenshots {
 		step++;
 	}
 
-	// each season gets 15 seconds, so that a carpet has time to settle
 	private static final int SEASONS_STEP = 218;
 
-	/** --zvDevShotFrom 400: the halo alone, close up, in front and from above. */
 	private static final int HALO_STEP = 400;
 
 	private static void halo(Minecraft mc) {
@@ -149,7 +141,6 @@ public final class DevScreenshots {
 		step++;
 	}
 
-	/** --zvDevShotFrom 410: the two new pets and the two new kill effects. */
 	private static final int NEWFX_STEP = 410;
 
 	private static void newfx(Minecraft mc) {
@@ -172,7 +163,7 @@ public final class DevScreenshots {
 				mc.options.fov().set(35);
 			}
 			case 1 -> {
-				// LOL dance, from the front
+
 				hideGui(mc, true);
 				mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT);
 				mc.player.setXRot(0);
@@ -180,13 +171,13 @@ public final class DevScreenshots {
 				timedShots.put(ticks + 45, "zv_emote_lol");
 			}
 			case 2 -> {
-				// 3o dance on its own
+
 				com.zerovisual.emote.EmoteManager.clear();
 				com.zerovisual.emote.EmoteManager.play(mc.player.getUUID(), com.zerovisual.emote.Emotes.byId("threeo"));
 				timedShots.put(ticks + 40, "zv_emote_threeo");
 			}
 			case 3 -> {
-				// the group page of the wheel (what B+2 opens)
+
 				com.zerovisual.emote.EmoteManager.clear();
 				com.zerovisual.gui.EmoteWheelScreen.forcedPage = 1;
 				com.zerovisual.gui.EmoteWheelScreen.keepOpen = true;
@@ -215,7 +206,7 @@ public final class DevScreenshots {
 				timedShots.put(ticks + 66, "zv_fx_hell_close");
 			}
 			case 6, 7 -> {
-				// the gates finish closing before the next effect
+
 			}
 			case 8 -> {
 				runCommand(mc, "kill @e[type=!player]");
@@ -232,11 +223,11 @@ public final class DevScreenshots {
 				timedShots.put(ticks + 55, "zv_fx_tentacle_gone");
 			}
 			case 10, 11 -> {
-				// the tentacles sink back into the ground
+
 			}
 			case 12 -> {
 				runCommand(mc, "kill @e[type=!player]");
-				// the mini dragon, from above
+
 				var pet = modules.get(com.zerovisual.module.impl.cosmetics.Pet.class);
 				pet.setEnabled(true);
 				pet.type.set("Dragon");
@@ -249,7 +240,7 @@ public final class DevScreenshots {
 				timedShots.put(ticks + 80, "zv_pet_dragon_hi");
 			}
 			case 13, 14 -> {
-				// waiting for the sit shot
+
 			}
 			case 15 -> mc.stop();
 			default -> mc.stop();
@@ -257,7 +248,6 @@ public final class DevScreenshots {
 		step++;
 	}
 
-	// promo shot for the 0.5.0 banner: the group dance in falling leaves at sunset
 	private static void seasonsPromo(Minecraft mc, com.zerovisual.module.impl.visuals.Seasons module, int n) {
 		switch (n) {
 			case 0 -> {
@@ -294,7 +284,6 @@ public final class DevScreenshots {
 		}
 	}
 
-	/** The music player (--zvDevShotFrom 500; needs a relay with /music: -Dzerovisual.relay=ws://127.0.0.1:8799). */
 	private static final int MUSIC_STEP = 500;
 
 	private static void music(Minecraft mc) {
@@ -307,7 +296,7 @@ public final class DevScreenshots {
 				com.zerovisual.music.MusicPlayer.current() == null ? "nothing" : com.zerovisual.music.MusicPlayer.current().title,
 				com.zerovisual.music.MusicPlayer.position(), com.zerovisual.music.MusicPlayer.isLoading());
 			case 8 -> shot(mc, "zv_music_playing");
-			case 9 -> com.zerovisual.gui.MusicScreen.devSearch("макс корж");
+			case 9 -> com.zerovisual.gui.MusicScreen.devSearch("РјР°РєСЃ РєРѕСЂР¶");
 			case 12 -> shot(mc, "zv_music_search");
 			case 13 -> com.zerovisual.gui.MusicScreen.devTab(1);
 			case 14 -> shot(mc, "zv_music_together");
@@ -328,11 +317,11 @@ public final class DevScreenshots {
 
 	private static void world(Minecraft mc) {
 		if (mc.level == null || mc.player == null) return;
-		// unattended runs: never let a pause menu spoil the shots
+
 		if (mc.screen instanceof net.minecraft.client.gui.screens.PauseScreen) mc.setScreen(null);
 		ticks++;
 		if (movingTicks > 0) {
-			// walk forward to draw a trail
+
 			Vec3 look = mc.player.getLookAngle().multiply(1, 0, 1).normalize().scale(0.25);
 			mc.player.setDeltaMovement(look.x, mc.player.getDeltaMovement().y, look.z);
 			movingTicks--;
@@ -345,8 +334,36 @@ public final class DevScreenshots {
 			shot(mc, pendingShot);
 			pendingShot = null;
 		}
+		if (step >= 251 && step <= 254) { mc.player.setYRot(0); mc.player.setXRot(0); }
 		if (timedShots.containsKey(ticks)) shot(mc, timedShots.remove(ticks));
 		if (ticks < 100 || ticks % 30 != 0) return;
+		if (step >= 250 && step <= 254) {
+
+			switch (step++) {
+				case 250 -> {
+					hideGui(mc, true);
+					ZeroVisualClient.get().modules().get(com.zerovisual.module.impl.cosmetics.Pet.class).setEnabled(false);
+					ZeroVisualClient.get().modules().get(com.zerovisual.module.impl.visuals.MotionBlur.class).setEnabled(false);
+					runCommand(mc, "fill ~-3 ~-1 ~ ~3 ~-1 ~6 minecraft:grass_block");
+					mc.options.setCameraType(CameraType.FIRST_PERSON);
+					mc.player.setYRot(0);
+					mc.player.setXRot(0);
+									}
+				case 251 -> {
+					var fx = ZeroVisualClient.get().modules().get(com.zerovisual.module.impl.cosmetics.KillEffect.class);
+					fx.setEnabled(true);
+					fx.style.set("Sakura");
+					var victim = new net.minecraft.world.entity.monster.zombie.Husk(net.minecraft.world.entity.EntityType.HUSK, mc.level);
+					victim.setId(123456);
+					victim.setPos(mc.player.getX(), mc.player.getY(), mc.player.getZ() + 4);
+					victim.yBodyRot = victim.yBodyRotO = 180;
+					fx.trigger(victim);
+					for (int n : new int[]{8, 22, 30, 39, 54, 72}) timedShots.put(ticks + n, "zv_sakura_" + n);
+				}
+				case 254 -> { hideGui(mc, false); mc.stop(); }
+			}
+			return;
+		}
 		if (step >= MUSIC_STEP) {
 			music(mc);
 			return;
@@ -366,7 +383,7 @@ public final class DevScreenshots {
 
 		switch (step) {
 			case 0 -> {
-				ZeroVisualClient.get().modules().get(NoHurtCam.class).toggle(); // shows a notification
+				ZeroVisualClient.get().modules().get(NoHurtCam.class).toggle();
 				var modules = ZeroVisualClient.get().modules();
 				modules.get(com.zerovisual.module.impl.visuals.Nametags.class).setEnabled(true);
 				modules.get(com.zerovisual.module.impl.visuals.Nametags.class).self.set(true);
@@ -375,17 +392,17 @@ public final class DevScreenshots {
 				var waypoints = ZeroVisualClient.get().waypoints();
 				if (waypoints.current().isEmpty()) {
 					Vec3 ahead = mc.player.position().add(mc.player.getLookAngle().multiply(1, 0, 1).normalize().scale(12));
-					waypoints.add("База", (int) ahead.x, (int) ahead.y, (int) ahead.z);
-					waypoints.add("Шахта", mc.player.getBlockX() + 400, 40, mc.player.getBlockZ() - 250);
+					waypoints.add("Р‘Р°Р·Р°", (int) ahead.x, (int) ahead.y, (int) ahead.z);
+					waypoints.add("РЁР°С…С‚Р°", mc.player.getBlockX() + 400, 40, mc.player.getBlockZ() - 250);
 				}
 			}
 			case 1 -> {
-				// pretend the summoned pig was hit, for TargetESP / TargetHUD
+
 				mc.level.getEntitiesOfClass(Pig.class, mc.player.getBoundingBox().inflate(8), e -> true)
 					.stream().findFirst().ifPresent(TargetTracker::onAttack);
 			}
 			case 2 -> {
-				// hurt the pig (DamageNumbers), screenshot while the number is visible
+
 				runCommand(mc, "damage @e[type=pig,limit=1,sort=nearest] 3");
 				pendingShot = "zv_world_hud";
 				pendingShotTicks = 10;
@@ -398,22 +415,22 @@ public final class DevScreenshots {
 			case 5 -> {
 				mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT);
 				HitParticles particles = ZeroVisualClient.get().modules().get(HitParticles.class);
-				// long enough to survive until the next screenshot step
+
 				particles.lifetime.set(3.0);
 				particles.gravity.set(false);
 				particles.spawn(mc.player);
 			}
 			case 6 -> {
-				// kill the pig (KillEffect)
+
 				runCommand(mc, "kill @e[type=pig]");
 				pendingShot = "zv_world_particles";
 				pendingShotTicks = 8;
 			}
 			case 7 -> {
 				mc.options.setCameraType(CameraType.FIRST_PERSON);
-				// ChatHeads: a short message and one long enough to wrap
-				mc.player.connection.sendChat("Привет! Это ChatHeads");
-				mc.player.connection.sendChat("Длинное сообщение, чтобы проверить перенос строк: голова только у первой строки, а текст всех строк выровнен");
+
+				mc.player.connection.sendChat("РџСЂРёРІРµС‚! Р­С‚Рѕ ChatHeads");
+				mc.player.connection.sendChat("Р”Р»РёРЅРЅРѕРµ СЃРѕРѕР±С‰РµРЅРёРµ, С‡С‚РѕР±С‹ РїСЂРѕРІРµСЂРёС‚СЊ РїРµСЂРµРЅРѕСЃ СЃС‚СЂРѕРє: РіРѕР»РѕРІР° С‚РѕР»СЊРєРѕ Сѓ РїРµСЂРІРѕР№ СЃС‚СЂРѕРєРё, Р° С‚РµРєСЃС‚ РІСЃРµС… СЃС‚СЂРѕРє РІС‹СЂРѕРІРЅРµРЅ");
 				mc.setScreen(new ChatScreen("", false));
 			}
 			case 8 -> shot(mc, "zv_world_chat");
@@ -427,13 +444,13 @@ public final class DevScreenshots {
 			}
 			case 12 -> shot(mc, "zv_world_motionblur");
 			case 13 -> {
-				// an open platform high above the terrain, so walls do not hide the effect
+
 				String name = mc.player.getName().getString();
 				runCommand(mc, "execute at " + name + " run fill ~-5 ~30 ~-5 ~5 ~30 ~5 minecraft:smooth_stone");
 				runCommand(mc, "execute at " + name + " run tp " + name + " ~ ~31 ~");
 			}
 			case 14 -> {
-				// JumpCircles star modes, looking down at the feet
+
 				ZeroVisualClient.get().modules().get(com.zerovisual.module.impl.visuals.MotionBlur.class).setEnabled(false);
 				spinTicks = 0;
 				mc.player.setXRot(75);
@@ -449,12 +466,12 @@ public final class DevScreenshots {
 				jump.mode.set("Shatter");
 				jump.breakAfter.set(0.3);
 				jump.spawn(mc.player.position());
-				// 0.25 s appear + 0.3 s whole, then a quarter of the shatter
+
 				pendingShot = "zv_world_shatter";
 				pendingShotTicks = 14;
 			}
 			case 16 -> {
-				// KillEffect black hole: a pig on the platform in front of the camera
+
 				mc.player.setXRot(10);
 				Vec3 front = mc.player.position().add(mc.player.getLookAngle().multiply(1, 0, 1).normalize().scale(4));
 				runCommand(mc, String.format(java.util.Locale.ROOT, "summon pig %.2f %.2f %.2f {NoAI:1b}", front.x, front.y, front.z));
@@ -466,16 +483,16 @@ public final class DevScreenshots {
 				mc.level.getEntitiesOfClass(Pig.class, mc.player.getBoundingBox().inflate(8), e -> true)
 					.stream().findFirst().ifPresent(TargetTracker::onAttack);
 				runCommand(mc, "kill @e[type=pig]");
-				// descending, pulling the body in, collapsing with the shockwave
+
 				timedShots.put(ticks + 18, "zv_world_hole1");
 				timedShots.put(ticks + 40, "zv_world_hole2");
 				timedShots.put(ticks + 60, "zv_world_hole3");
 			}
 			case 18, 19 -> {
-				// wait for the timed screenshots
+
 			}
 			case 20 -> {
-				// CustomSky: galaxy at night, looking up
+
 				var sky = ZeroVisualClient.get().modules().get(com.zerovisual.module.impl.visuals.CustomSky.class);
 				sky.setEnabled(true);
 				sky.mode.set("Galaxy");
@@ -495,7 +512,7 @@ public final class DevScreenshots {
 				var sky = ZeroVisualClient.get().modules().get(com.zerovisual.module.impl.visuals.CustomSky.class);
 				sky.setEnabled(true);
 				sky.mode.set("Black hole");
-				// clean shot for banners: no HUD, no hand, high above the trees, nothing else in view
+
 				hideGui(mc, true);
 				var m = ZeroVisualClient.get().modules();
 				m.get(com.zerovisual.module.impl.utilities.Waypoints.class).setEnabled(false);
@@ -526,7 +543,7 @@ public final class DevScreenshots {
 				mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
 				mc.player.setYRot(30);
 				mc.player.setXRot(15);
-				// walk so the pet runs after the player
+
 				movingTicks = 40;
 			}
 			case 27 -> shot(mc, "zv_pet");
@@ -538,10 +555,10 @@ public final class DevScreenshots {
 				timedShots.put(ticks + 22, "zv_totem2");
 			}
 			case 31, 32 -> {
-				// wait for the timed screenshots
+
 			}
 			case 33 -> {
-				// Pet (Mini me) close-up without the HUD, on open ground
+
 				String who = mc.player.getName().getString();
 				runCommand(mc, "kill @e[type=!player]");
 				runCommand(mc, "execute at " + who + " run fill ~-4 150 ~-4 ~4 150 ~4 minecraft:barrier");
@@ -555,7 +572,7 @@ public final class DevScreenshots {
 				pet.armor.set("Diamond");
 			}
 			case 34 -> {
-				// put the pet beside the player and a bit towards the camera, so it is in the frame
+
 				double yaw = Math.toRadians(mc.player.getYRot());
 				Vec3 side = new Vec3(-Math.cos(yaw), 0, -Math.sin(yaw)).scale(1.3);
 				Vec3 back = new Vec3(Math.sin(yaw), 0, -Math.cos(yaw)).scale(0.6);
@@ -564,17 +581,17 @@ public final class DevScreenshots {
 			}
 			case 35 -> shot(mc, "zv_pet_stand");
 			case 36 -> {
-				// turn around: the pet runs to the player
+
 				mc.player.setYRot(mc.player.getYRot() + 150);
 				mc.player.setYBodyRot(mc.player.getYRot());
 				timedShots.put(ticks + 6, "zv_pet_run");
 			}
 			case 37, 38, 39 -> {
-				// stand still so Mini me sits down
+
 			}
 			case 40 -> shot(mc, "zv_pet_sit");
 			case 41 -> {
-				// ItemPhysics: throw the held stack and catch it in the air
+
 				ZeroVisualClient.get().modules().get(com.zerovisual.module.impl.visuals.ItemPhysics.class).setEnabled(true);
 				hideGui(mc, true);
 				mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
@@ -590,7 +607,7 @@ public final class DevScreenshots {
 			}
 			case 43 -> hideGui(mc, false);
 			case 44 -> {
-				// Mini me close-up for banners: on a platform in the sky, right in front of the camera
+
 				String who = mc.player.getName().getString();
 				runCommand(mc, "kill @e[type=!player]");
 				runCommand(mc, "execute at " + who + " run fill ~-4 150 ~-4 ~4 150 ~4 minecraft:barrier");
@@ -606,18 +623,18 @@ public final class DevScreenshots {
 				mc.player.setYRot(0);
 				mc.player.setXRot(40);
 				var pet = ZeroVisualClient.get().modules().get(com.zerovisual.module.impl.cosmetics.Pet.class);
-				// 2 blocks south (in front, yaw 0), facing back north at the player
+
 				pet.placeAt(mc.player.position().add(0, 0, 2), 180);
 				timedShots.put(ticks + 70, "zv_mini_arms");
 				timedShots.put(ticks + 210, "zv_mini_tap");
 				timedShots.put(ticks + 330, "zv_mini_sit");
 			}
 			case 46, 47, 48, 49, 50, 51, 52, 53, 54, 55 -> {
-				// wait for the idle animations
+
 			}
 			case 56 -> hideGui(mc, false);
 			case 57 -> {
-				// TotemPop: the HUD animation on its own, then a real totem pop
+
 				mc.options.setCameraType(CameraType.FIRST_PERSON);
 				var totem = ZeroVisualClient.get().modules().get(com.zerovisual.module.impl.cosmetics.TotemPop.class);
 				totem.setEnabled(true);
@@ -635,20 +652,20 @@ public final class DevScreenshots {
 				timedShots.put(ticks + 16, "zv_totem_pop2");
 			}
 			case 59 -> {
-				// HitboxColor: a pig right under the crosshair
+
 				hideGui(mc, false);
 				mc.options.setCameraType(CameraType.FIRST_PERSON);
 				ZeroVisualClient.get().modules().get(com.zerovisual.module.impl.visuals.HitboxColor.class).setEnabled(true);
 				String who = mc.player.getName().getString();
 				runCommand(mc, "kill @e[type=!player]");
 				mc.player.setXRot(35);
-				// exactly on the line of sight, 2.5 blocks ahead (the pig is 0.9 high)
+
 				var spot = mc.player.getEyePosition().add(mc.player.getLookAngle().multiply(2.5, 2.5, 2.5)).add(0, -0.45, 0);
 				runCommand(mc, String.format(java.util.Locale.ROOT, "summon minecraft:pig %.2f %.2f %.2f {NoAI:1b}", spot.x, spot.y, spot.z));
 				timedShots.put(ticks + 15, "zv_hitbox");
 			}
 			case 60 -> {
-				// SmoothSwap and ItemZoom: shift click a stack in the inventory (slow flight so a screenshot catches it)
+
 				var modules = ZeroVisualClient.get().modules();
 				modules.get(com.zerovisual.module.impl.visuals.SmoothSwap.class).setEnabled(true);
 				modules.get(com.zerovisual.module.impl.visuals.SmoothSwap.class).duration.set(400.0);
@@ -667,23 +684,23 @@ public final class DevScreenshots {
 				mc.setScreen(null);
 			}
 			case 63 -> {
-				// Play With Friends: open the world to friends, a pretend friend joins through the tunnel and pings the world
+
 				hideGui(mc, false);
 				mc.setScreen(com.zerovisual.gui.PwfScreen.host(null));
 			}
 			case 64 -> {
-				// the Without license option, as the user would switch it on
+
 				ZeroVisualClient.get().modules().get(com.zerovisual.module.impl.utilities.PlayWithFriends.class).noLicense.set(true);
 				mc.getSingleplayerServer().setUsesAuthentication(false);
 				com.zerovisual.pwf.PwfSelfTest.run(com.zerovisual.pwf.PwfManager.currentHost(mc.getSingleplayerServer().getPort()), mc.getSingleplayerServer().getPort(), ZeroVisualClient.LOGGER::info);
 				timedShots.put(ticks + 4, "zv_pwf_invite");
 			}
 			case 65, 66 -> {
-				// waiting for the connection
+
 			}
 			case 67 -> shot(mc, "zv_pwf_connected");
 			case 68 -> {
-				// ShieldColor: own shield in the off hand, a husk with a shield in front (it does not burn in the sun)
+
 				mc.setScreen(null);
 				mc.options.setCameraType(CameraType.FIRST_PERSON);
 				ZeroVisualClient.get().modules().get(com.zerovisual.module.impl.visuals.ShieldColor.class).setEnabled(true);
@@ -697,10 +714,10 @@ public final class DevScreenshots {
 				timedShots.put(ticks + 230, "zv_shield_ready");
 			}
 			case 69, 70, 71, 72, 73, 74, 75, 76 -> {
-				// the chat fades out
+
 			}
 			case 77 -> {
-				// an axe hit: own shield on cooldown, the husk's marked as broken
+
 				mc.player.getCooldowns().addCooldown(mc.player.getOffhandItem(), 100);
 				var shield = ZeroVisualClient.get().modules().get(com.zerovisual.module.impl.visuals.ShieldColor.class);
 				mc.level.getEntitiesOfClass(net.minecraft.world.entity.monster.zombie.Husk.class, mc.player.getBoundingBox().inflate(8)).forEach(shield::onShieldBreak);
@@ -711,7 +728,7 @@ public final class DevScreenshots {
 				timedShots.put(ticks + 10, "zv_shield_f5");
 			}
 			case 79, 80 -> {
-				// the 5 second cooldown runs out
+
 			}
 			case 81 -> {
 				mc.options.setCameraType(CameraType.FIRST_PERSON);
@@ -720,7 +737,7 @@ public final class DevScreenshots {
 			case 82 -> {
 			}
 			case 83 -> {
-				// promo shot for the banner: two husks, one shield ready, one broken, no HUD
+
 				mc.setScreen(null);
 				mc.options.setCameraType(CameraType.FIRST_PERSON);
 				hideGui(mc, true);
@@ -731,7 +748,7 @@ public final class DevScreenshots {
 				mc.player.setXRot(8);
 			}
 			case 84 -> {
-				// summoned a step later: the poof of the killed mobs is gone by the time of the shot
+
 				Vec3 look = mc.player.getLookAngle().multiply(1, 0, 1).normalize();
 				Vec3 right = new Vec3(-look.z, 0, look.x);
 				for (int side = -1; side <= 1; side += 2) {
@@ -753,7 +770,7 @@ public final class DevScreenshots {
 			}
 			case 88 -> hideGui(mc, false);
 			case 89 -> {
-				// emotes: every emote from the front, on open ground without the HUD
+
 				mc.setScreen(null);
 				hideGui(mc, true);
 				String who = mc.player.getName().getString();
@@ -769,7 +786,7 @@ public final class DevScreenshots {
 				}
 			}
 			case 90, 91 -> {
-				// the poof of the killed mobs fades
+
 			}
 			case 92, 93, 94, 95, 96, 97, 98, 99, 100, 101 -> {
 				var emote = com.zerovisual.emote.Emotes.ALL.get(step - 92);
@@ -791,7 +808,7 @@ public final class DevScreenshots {
 				mc.setScreen(null);
 			}
 			case 105 -> {
-				// new effects of 0.4.0: a clean platform, the sky on, the HUD only where it matters
+
 				mc.setScreen(null);
 				String who = mc.player.getName().getString();
 				var m = ZeroVisualClient.get().modules();
@@ -891,7 +908,7 @@ public final class DevScreenshots {
 				timedShots.put(ticks + 6, "zv_fx_rifts_b");
 			}
 			case 126 -> {
-				// the dances against their reference videos: eight moments of each, from the front
+
 				mc.setScreen(null);
 				hideGui(mc, true);
 				String who = mc.player.getName().getString();
@@ -922,7 +939,7 @@ public final class DevScreenshots {
 				timedShots.put(ticks + 8, "zv_dance_" + id + "_" + k);
 			}
 			case 161 -> {
-				// the sit pose from the side and the cape from behind
+
 				mc.player.yBodyRot = mc.player.yBodyRotO = mc.player.getYRot() + 90;
 				mc.player.setYRot(mc.player.getYRot() + 90);
 				var sit = com.zerovisual.emote.Emotes.byId("sit");
@@ -944,7 +961,7 @@ public final class DevScreenshots {
 				hideGui(mc, false);
 			}
 			case 164 -> {
-				// the block wave up close, slowed down
+
 				mc.setScreen(null);
 				hideGui(mc, true);
 				String who = mc.player.getName().getString();
@@ -974,7 +991,7 @@ public final class DevScreenshots {
 			case 168, 169 -> {
 			}
 			case 170 -> {
-				// Mini me idles from the front, and rift colors
+
 				var pet = ZeroVisualClient.get().modules().get(com.zerovisual.module.impl.cosmetics.Pet.class);
 				pet.setEnabled(true);
 				pet.type.set("Mini me");
@@ -1002,7 +1019,7 @@ public final class DevScreenshots {
 				timedShots.put(ticks + 8, "zv_rift_custom");
 			}
 			case 180 -> {
-				// Mini me during a long emote: the moment it used to sit down, and its idles after the emote
+
 				var modules = ZeroVisualClient.get().modules();
 				modules.get(com.zerovisual.module.impl.visuals.CustomSky.class).setEnabled(false);
 				modules.get(com.zerovisual.module.impl.cosmetics.Wings.class).setEnabled(false);
@@ -1027,7 +1044,7 @@ public final class DevScreenshots {
 			case 192, 193, 194, 195 -> {
 			}
 			case 196 -> {
-				// hat and halo on the head during emotes
+
 				hideGui(mc, true);
 				for (var m : ZeroVisualClient.get().modules().getModules()) if (m.getName().equals("Nametags")) m.setEnabled(false);
 				var modules = ZeroVisualClient.get().modules();
@@ -1056,7 +1073,7 @@ public final class DevScreenshots {
 				timedShots.put(ticks + 8, "zv_hat_rest");
 			}
 			case 200 -> {
-				// wings on the back during emotes, seen from behind
+
 				hideGui(mc, true);
 				var wings = ZeroVisualClient.get().modules().get(com.zerovisual.module.impl.cosmetics.Wings.class);
 				wings.setEnabled(true);
@@ -1086,7 +1103,7 @@ public final class DevScreenshots {
 				timedShots.put(ticks + 8, "zv_wings_rest");
 			}
 			case 204 -> {
-				// promo shot for the 0.4.0 banner: a dance under the rifts
+
 				hideGui(mc, true);
 				var modules = ZeroVisualClient.get().modules();
 				for (var m : modules.getModules()) {
@@ -1112,7 +1129,7 @@ public final class DevScreenshots {
 				com.zerovisual.emote.EmoteManager.play(mc.player.getUUID(), com.zerovisual.emote.Emotes.byId("rampage"));
 			}
 			case 205, 206 -> {
-				// the poof of the removed mobs fades; a narrow view brings the dancer close
+
 				mc.options.fov().set(52);
 				mc.player.setXRot(16);
 			}
@@ -1128,7 +1145,7 @@ public final class DevScreenshots {
 				hideGui(mc, false);
 			}
 			case 211 -> {
-				// HudStyle and the effect icons of Potions
+
 				mc.setScreen(null);
 				hideGui(mc, false);
 				String who = mc.player.getName().getString();
@@ -1155,7 +1172,7 @@ public final class DevScreenshots {
 				style.opacity.set(0.88);
 				style.background.set(0xFF0D0D12);
 			}
-			// the group dance over its loop
+
 			case 214 -> {
 				hideGui(mc, true);
 				mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT);
@@ -1194,7 +1211,6 @@ public final class DevScreenshots {
 		server.execute(() -> server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), command));
 	}
 
-	/** Drops a few items in front of the player via the integrated server (to see ItemPhysics). */
 	private static void summonItems(Minecraft mc) {
 		var server = mc.getSingleplayerServer();
 		if (server == null) return;
@@ -1206,7 +1222,7 @@ public final class DevScreenshots {
 			server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), "give " + player + " minecraft:diamond_pickaxe 1");
 			server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), "item replace entity " + player + " armor.chest with minecraft:diamond_chestplate");
 			server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), "item replace entity " + player + " armor.head with minecraft:iron_helmet");
-			// survival shows the hunger bar (Saturation)
+
 			server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), "gamemode survival " + player);
 			server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), String.format(java.util.Locale.ROOT,
 				"summon pig %.2f %.2f %.2f {NoAI:1b}", front.x + 1.5, front.y + 0.5, front.z));

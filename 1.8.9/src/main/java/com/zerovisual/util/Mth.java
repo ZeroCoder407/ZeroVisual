@@ -1,6 +1,5 @@
 package com.zerovisual.util;
 
-/** Math helpers of the newer versions' MathHelper that 1.8.9 lacks. */
 public final class Mth {
 	private Mth() {
 	}
@@ -25,7 +24,6 @@ public final class Mth {
 		return value < min ? min : value > max ? max : value;
 	}
 
-	/** Between two angles in degrees along the shorter way. */
 	public static float lerpAngle(float t, float from, float to) {
 		float d = ((to - from) % 360 + 540) % 360 - 180;
 		return from + t * d;

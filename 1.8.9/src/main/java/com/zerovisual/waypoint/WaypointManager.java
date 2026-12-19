@@ -19,7 +19,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-/** Waypoints per world (singleplayer save or server address), stored in config/zerovisual/waypoints.json. */
 public class WaypointManager {
 	public static final int[] PALETTE = {0xFF8B5CF6, 0xFF3B82F6, 0xFF22D3EE, 0xFF34D399, 0xFFFACC15, 0xFFFB923C, 0xFFF43F5E, 0xFFF0F0F5};
 	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
@@ -70,7 +69,6 @@ public class WaypointManager {
 		}
 	}
 
-	/** Key of the current world: the singleplayer save name or the server address. */
 	public static String worldKey() {
 		Minecraft mc = Minecraft.getMinecraft();
 		if (mc.getIntegratedServer() != null) return "sp:" + mc.getIntegratedServer().getWorldName();
@@ -81,12 +79,11 @@ public class WaypointManager {
 	public static String currentDimension() {
 		Minecraft mc = Minecraft.getMinecraft();
 		if (mc.theWorld == null) return "";
-		// the names of the newer versions, so the files look the same
+
 		int id = mc.theWorld.provider.getDimensionId();
 		return id == -1 ? "minecraft:the_nether" : id == 1 ? "minecraft:the_end" : id == 0 ? "minecraft:overworld" : "dimension:" + id;
 	}
 
-	/** Waypoints of the current world (all dimensions). The list is live: changes need save(). */
 	public List<Waypoint> current() {
 		return byWorld.computeIfAbsent(worldKey(), k -> new ArrayList<>());
 	}

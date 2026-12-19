@@ -15,7 +15,6 @@ import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.Iterator;
 
-/** A glowing ribbon following your player, fading out along its length. */
 public class Trails extends Module {
 	public final NumberSetting length = add(new NumberSetting("Length", 1.2, 0.3, 3, 0.1));
 	public final NumberSetting height = add(new NumberSetting("Height", 0.5, 0.1, 1.5, 0.05));
@@ -37,7 +36,6 @@ public class Trails extends Module {
 		float tickDelta = context.tickCounter().getGameTimeDeltaPartialTick(true);
 		Vec3 pos = mc.player.getPosition(tickDelta);
 
-		// sample at most every 15 ms and only when moving
 		Point last = points.peekLast();
 		if (last == null || (now - last.time > 15 && last.pos.distanceToSqr(pos) > 0.0004)) {
 			points.addLast(new Point(pos, now));
@@ -54,11 +52,10 @@ public class Trails extends Module {
 		int light = Theme.accentLight();
 		Matrix4f m = new Matrix4f();
 
-		// samples as (x, y, z, bottom color, top color); consecutive samples become one quad
 		java.util.List<float[]> samples = new java.util.ArrayList<>();
 		for (Point p : points) {
 			float age = (now - p.time) / (float) life;
-			// in first person the newest part would be inside the camera
+
 			if (firstPerson && now - p.time < 200) continue;
 			float alpha = (1f - age) * 0.6f;
 			int color = ColorUtil.lerp(light, accent, age);

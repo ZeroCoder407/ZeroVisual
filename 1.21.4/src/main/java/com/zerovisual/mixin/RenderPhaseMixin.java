@@ -10,7 +10,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(RenderPhase.class)
 public class RenderPhaseMixin {
-	/** Used by both glint texturing phases (items and armor/entities). */
+
 	@Inject(method = "setupGlintTexturing", at = @At("TAIL"))
 	private static void zerovisual$glintColor(float scale, CallbackInfo ci) {
 		ZeroVisualClient client = ZeroVisualClient.get();

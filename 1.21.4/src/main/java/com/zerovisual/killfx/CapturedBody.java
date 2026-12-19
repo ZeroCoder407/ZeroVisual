@@ -9,11 +9,15 @@ import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.util.math.Vec3d;
 
-/**
- * A snapshot of a dying entity's render state, so an effect can keep drawing the body itself
- * (the real entity is hidden by KillEffect while the effect runs).
- */
 public final class CapturedBody {
+	public static Object strikeTarget;
+	public static float strikeSpread;
+
+	public void poseStrike(float spread) {
+		strikeTarget = spread > 0 ? state : null;
+		strikeSpread = spread;
+	}
+
 	public final EntityRenderState state;
 	@SuppressWarnings("rawtypes")
 	public final EntityRenderer renderer;
@@ -55,5 +59,14 @@ public final class CapturedBody {
 		matrices.translate(offset.x, offset.y, offset.z);
 		renderer.render(state, matrices, consumers, light);
 		consumers.draw();
+	}
+
+	@SuppressWarnings("unchecked")
+	public void petals(MatrixStack matrices, VertexConsumerProvider.Immediate buffers, float cut) {
+		VertexConsumerProvider clipped = layer -> new PetalClip(buffers.getBuffer(layer), 0, 1, 0, cut);
+		Vec3d offset = renderer.getPositionOffset(state);
+		matrices.translate(offset.x, offset.y, offset.z);
+		renderer.render(state, matrices, clipped, light);
+		buffers.draw();
 	}
 }

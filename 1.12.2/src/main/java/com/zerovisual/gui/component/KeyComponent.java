@@ -1,0 +1,76 @@
+package com.zerovisual.gui.component;
+
+import com.zerovisual.gui.Theme;
+import com.zerovisual.render.Render2D;
+import com.zerovisual.setting.KeySetting;
+import com.zerovisual.render.DrawContext;
+import org.lwjgl.input.Keyboard;
+
+public class KeyComponent extends Component {
+	private final KeySetting setting;
+	private boolean listening;
+
+	public KeyComponent(KeySetting setting) {
+		this.setting = setting;
+	}
+
+	@Override
+	public float getHeight() {
+		return 14;
+	}
+
+	@Override
+	public boolean isVisible() {
+		return setting.isVisible();
+	}
+
+	@Override
+	protected void draw(DrawContext ctx, double mouseX, double mouseY) {
+		boolean hovered = isHovered(mouseX, mouseY);
+		Render2D.text(ctx, setting.getName(), x, y + 3, hovered ? Theme.menuMuted() : Theme.menuDim());
+
+		String value = listening ? "..." : setting.displayName();
+		float vw = Render2D.textWidth(value);
+		float bx = x + width - vw - 8;
+		Render2D.rect(ctx, bx, y + 1, vw + 8, 12, 4, Theme.menuTrack());
+		if (listening) Render2D.outline(ctx, bx, y + 1, vw + 8, 12, 4, 1, Theme.menuAccent());
+		Render2D.text(ctx, value, bx + 4, y + 3, listening ? Theme.menuValue() : Theme.menuInk());
+	}
+
+	@Override
+	public boolean isListening() {
+		return listening;
+	}
+
+	@Override
+	public boolean mouseClicked(double mouseX, double mouseY, int button) {
+		if (listening && button != 0) {
+			setting.setKey(button - 100);
+			listening = false;
+			return true;
+		}
+		if (isHovered(mouseX, mouseY) && button == 0) {
+			listening = !listening;
+			return true;
+		}
+		listening = false;
+		return false;
+	}
+
+	@Override
+	public boolean captureMouse(int button) {
+		return listening && mouseClicked(x, y, button);
+	}
+
+	@Override
+	public boolean keyPressed(int key) {
+		if (!listening) return false;
+		if (key == Keyboard.KEY_ESCAPE || key == Keyboard.KEY_DELETE || key == Keyboard.KEY_BACK) {
+			setting.setKey(Keyboard.KEY_NONE);
+		} else {
+			setting.setKey(key);
+		}
+		listening = false;
+		return true;
+	}
+}

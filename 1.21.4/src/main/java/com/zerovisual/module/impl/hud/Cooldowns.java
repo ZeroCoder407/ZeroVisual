@@ -15,12 +15,10 @@ import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
 
-/** Items on cooldown (ender pearl, chorus fruit, wind charge...) with the remaining time. */
 public class Cooldowns extends HudModule {
 	private static final float W = 110;
 	private static final float ROW = 18;
 
-	/** First observed progress and time per cooldown group, to estimate the remaining seconds. */
 	private final Map<Identifier, double[]> tracking = new HashMap<>();
 
 	public Cooldowns() {
@@ -93,7 +91,7 @@ public class Cooldowns extends HudModule {
 
 	private String remaining(Identifier group, float progress, long now) {
 		double[] first = tracking.get(group);
-		// new cooldown, or the same item used again (progress went back up)
+
 		if (first == null || progress > first[0] + 0.01) {
 			first = new double[]{progress, now};
 			tracking.put(group, first);

@@ -12,11 +12,6 @@ import java.nio.charset.StandardCharsets;
 import java.security.SecureRandom;
 import java.util.Base64;
 
-/**
- * A minimal WebSocket client for text messages (RFC 6455), because Java 8 has none. Enough for the emote relay:
- * one connection, small text frames, ping answered, everything else closes it. Blocking: {@link #open} and
- * {@link #read} run on the thread of the caller.
- */
 public final class WsClient {
 	private static final SecureRandom RANDOM = new SecureRandom();
 
@@ -30,7 +25,6 @@ public final class WsClient {
 		this.out = socket.getOutputStream();
 	}
 
-	/** Connects and upgrades; a {@code wss} URI goes over TLS. */
 	public static WsClient open(URI uri) throws IOException {
 		boolean tls = "wss".equalsIgnoreCase(uri.getScheme());
 		int port = uri.getPort() > 0 ? uri.getPort() : tls ? 443 : 80;
@@ -64,9 +58,9 @@ public final class WsClient {
 		out.flush();
 		String status = readLine();
 		if (!status.startsWith("HTTP/1.1 101")) throw new IOException("relay answered " + status);
-		// the rest of the headers
+
 		while (!readLine().isEmpty()) {
-			// nothing to check: the relay is ours
+
 		}
 	}
 
@@ -82,7 +76,6 @@ public final class WsClient {
 		return line.toString();
 	}
 
-	/** The next text message, null when the connection closes. */
 	public String read() throws IOException {
 		ByteArrayOutputStream message = new ByteArrayOutputStream();
 		while (true) {
@@ -118,7 +111,6 @@ public final class WsClient {
 		send(0x1, text.getBytes(StandardCharsets.UTF_8));
 	}
 
-	/** Frames from a client are always masked. */
 	private synchronized void send(int opcode, byte[] payload) throws IOException {
 		ByteArrayOutputStream frame = new ByteArrayOutputStream();
 		frame.write(0x80 | opcode);
@@ -144,7 +136,7 @@ public final class WsClient {
 		try {
 			socket.close();
 		} catch (IOException ignored) {
-			// already gone
+
 		}
 	}
 }

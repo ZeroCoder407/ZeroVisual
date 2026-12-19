@@ -5,7 +5,6 @@ import net.minecraft.client.gui.Gui;
 import net.minecraft.client.renderer.GlStateManager;
 import net.minecraft.util.ResourceLocation;
 
-/** The head of a skin, face and hat layer, as the newer versions' PlayerSkinDrawer draws it; tinted by the current GL color. */
 public final class Skins {
 	private Skins() {
 	}

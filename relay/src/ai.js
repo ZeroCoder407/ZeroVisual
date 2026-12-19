@@ -1,7 +1,3 @@
-// AI fight advice for ZeroVisual. The main path is Workers AI (@cf/openai/gpt-oss-20b): the model runs on
-// Cloudflare, so no provider key leaves the worker. Groq stays as a fallback for deployments where the AI binding
-// is missing. The game only sees the short tips; the relay sends a small, anonymous snapshot of the situation and
-// asks for advice only - it never performs an action, and the prompt says so.
 const GROQ = "https://api.groq.com/openai/v1";
 const MODEL = "openai/gpt-oss-20b";
 const MAX_BODY = 8000;
@@ -24,10 +20,10 @@ export async function handleAi(request, env, ctx) {
 	const lang = state.lang === "ru" ? "ru" : "en";
 	delete state.lang;
 
-	// the same kind of situation within half a minute is answered from the cache: many ticks, one model call
+	const debug = new URL(request.url).searchParams.get("debug") === "1";
 	const hash = await digest(signature(state, lang));
 	const key = new Request(`https://cache.zerovisual/ai/v1/${hash}`);
-	const cached = await caches.default.match(key);
+	const cached = !debug && await caches.default.match(key);
 	if (cached) return cached;
 
 	let result;
@@ -36,13 +32,12 @@ export async function handleAi(request, env, ctx) {
 	} catch (e) {
 		return json({ error: e.message === "not_configured" ? "not_configured" : "upstream" }, 502);
 	}
-	const debug = new URL(request.url).searchParams.get("debug") === "1";
-	const response = json(debug ? { tips: result.tips, raw: result.raw } : { tips: result.tips }, 200, TTL);
+	if (debug) return json({ tips: result.tips, raw: result.raw });
+	const response = json({ tips: result.tips }, 200, TTL);
 	ctx.waitUntil(caches.default.put(key, response.clone()));
 	return response;
 }
 
-/** Only the known fields, numbers clamped and strings cut: nothing from the game can change the instructions. */
 function clean(s) {
 	const num = (v, lo, hi) => (typeof v === "number" && Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : 0);
 	const words = (v, n) => (Array.isArray(v) ? v.filter((w) => typeof w === "string" && /^[a-z_]{1,24}$/.test(w)).slice(0, n) : []);
@@ -103,7 +98,6 @@ function clean(s) {
 	};
 }
 
-
 async function ask(env, state, lang) {
 	const system = `You are a Minecraft survival coach. The player's client sends a JSON snapshot of the situation. ` +
 		`Reply with JSON only, exactly {"tips":[{"text":"...","level":"danger|warn|info"}]}. ` +
@@ -119,7 +113,7 @@ async function ask(env, state, lang) {
 		`Each text is imperative and under 60 characters. If the situation is safe, return {"tips":[]} - the client shows "calm" itself. ` +
 		`Write in ${lang === "ru" ? "Russian" : "English"}.`;
 	if (env.AI) {
-		// the same open-weight model on Cloudflare's own GPUs: Groq answers Cloudflare's egress with 403
+
 		const messages = [{ role: "user", content: system + "\n\nSituation: " + JSON.stringify(state) }];
 		let answer;
 		try {
@@ -150,7 +144,7 @@ async function ask(env, state, lang) {
 function call(env, system, state, jsonMode) {
 	const body = {
 		model: MODEL,
-		// gpt-oss works best with the instructions in the user message, without a system prompt
+
 		messages: [{ role: "user", content: system + "\n\nSituation: " + JSON.stringify(state) }],
 		temperature: 0.5,
 		max_completion_tokens: 300,
@@ -159,12 +153,12 @@ function call(env, system, state, jsonMode) {
 	};
 	if (jsonMode) {
 		body.response_format = { type: "json_object" };
-		// without this JSON mode answers 400: the raw reasoning would break the JSON
+
 		body.reasoning_format = "hidden";
 	}
 	const base = env.AI_BASE || GROQ;
 	const headers = { Authorization: `Bearer ${env.GROQ_API_KEY}`, "Content-Type": "application/json" };
-	// a gateway made after the authenticated-gateway change wants its own token as well
+
 	if (env.AI_GATEWAY_TOKEN) headers["cf-aig-authorization"] = `Bearer ${env.AI_GATEWAY_TOKEN}`;
 	return fetch(base + "/chat/completions", {
 		method: "POST",
@@ -196,7 +190,6 @@ function parse(content) {
 	return out;
 }
 
-/** A coarse description for the cache: distances and exact numbers change every tick, the advice does not. */
 function signature(state, lang) {
 	const level = (v, a, b) => (v < a ? 0 : v < b ? 1 : 2);
 	const mobs = state.mobs
@@ -211,7 +204,11 @@ function signature(state, lang) {
 		mobs,
 		players: Math.min(2, state.players),
 		friends: Math.min(2, state.friends),
-		near: state.near.map((p) => `${p.friend ? 1 : 0}:${p.d <= 5 ? 0 : p.d <= 12 ? 1 : 2}:${p.danger ? 1 : 0}`).sort(),
+		underAttack: state.underAttack,
+		hit: state.hit,
+		hits: Math.min(3, state.hits),
+		attacker: state.attacker && [state.attacker.dir, state.attacker.wp, level(state.attacker.hp, 6, 14), level(state.attacker.ar, 5, 12)],
+		near: state.near.map((p) => [p.friend, level(p.d, 6, 13), p.danger, p.wp, p.sp, p.lk, level(p.ar, 5, 12)].join(":")).sort(),
 		items: state.inventory.map((i) => i.n).sort().slice(0, 40),
 		arrows: Math.min(1, state.arrows),
 		fall: state.fall > 3,

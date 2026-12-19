@@ -27,6 +27,7 @@
 		"LightmapTextureManagerMixin",
 		"LivingEntityMixin",
 		"LogoDrawerMixin",
+		"TitleSplashMixin",
 		"MinecraftClientAccessor",
 		"ModelPartAccessor",
 		"MouseMixin",

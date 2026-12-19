@@ -19,7 +19,6 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.network.chat.Component;
 
-/** Save the current settings as a named profile, load or delete profiles. Opened from the ClickGUI. */
 public class ProfilesScreen extends Screen {
 	private static final float W = 280;
 	private static final float ROW_H = 24;
@@ -65,12 +64,12 @@ public class ProfilesScreen extends Screen {
 		nameField = new EditBox(font, (int) x + 22, (int) y + 50, 150, 10, Component.literal("Profile"));
 		nameField.setBordered(false);
 		nameField.setMaxLength(24);
-		// drop a character that would make the name invalid
+
 		nameField.setResponder(s -> {
 			if (!s.isEmpty() && !ConfigManager.isValidProfileName(s)) nameField.setValue(s.substring(0, s.length() - 1));
 		});
 		nameField.setHint(Component.translatable("zerovisual.profiles.placeholder").withStyle(ChatFormatting.DARK_GRAY));
-		// ARGB since 1.21.6: without the alpha the text would be invisible
+
 		nameField.setTextColor(Theme.TEXT);
 		addRenderableWidget(nameField);
 		setInitialFocus(nameField);
@@ -83,7 +82,7 @@ public class ProfilesScreen extends Screen {
 		Render2D.setAlpha(o);
 		float x = panelX(), y = panelY(), h = panelH();
 		Render2D.shadow(ctx, x, y + 4, W, h, 12, 18, 0xA0000000);
-		Render2D.rect(ctx, x, y, W, h, 12, Theme.BACKGROUND);
+		MenuLayout.secondary(new MenuCanvas(ctx), x, y, W, h);
 		Render2D.outline(ctx, x, y, W, h, 12, 1, 0x18FFFFFF);
 
 		Render2D.gradientV(ctx, x + 14, y + 13, 14, 14, 4, Theme.accentLight(), Theme.accent());

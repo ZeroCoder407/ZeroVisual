@@ -10,7 +10,6 @@ import net.minecraft.entity.player.EntityPlayer;
 
 import java.util.Locale;
 
-/** Golden outlines on the hunger bar showing saturation. Drawn from InGameHudMixin after the food icons. */
 public class Saturation extends Module {
 	private static final int GOLD = 0xFFFFC83C;
 
@@ -20,7 +19,6 @@ public class Saturation extends Module {
 		super("Saturation", "Saturation on the hunger bar", Category.HUD);
 	}
 
-	/** Same layout as InGameHud#renderFood: 10 icons from right to left, 8 px apart. */
 	public void draw(DrawContext ctx, EntityPlayer player, int top, int right) {
 		float saturation = player.getFoodStats().getSaturationLevel();
 		for (int i = 0; i < 10; i++) {

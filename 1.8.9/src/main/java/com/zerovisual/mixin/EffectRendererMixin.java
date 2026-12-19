@@ -12,7 +12,6 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-/** ParticleLimit and the explosion clouds of CrystalOptimizer. */
 @Mixin(EffectRenderer.class)
 public class EffectRendererMixin {
 	@Inject(method = "addEffect", at = @At("HEAD"), cancellable = true)

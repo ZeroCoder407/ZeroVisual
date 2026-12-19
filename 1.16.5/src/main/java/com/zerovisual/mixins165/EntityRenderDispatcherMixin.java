@@ -15,7 +15,7 @@ import org.spongepowered.asm.mixin.injection.invoke.arg.Args;
 
 @Mixin(EntityRenderDispatcher.class)
 public class EntityRenderDispatcherMixin {
-	/** EntityCulling skips entities beyond its distance. */
+
 	@Inject(method = "shouldRender", at = @At("HEAD"), cancellable = true)
 	private <E extends Entity> void zerovisual$culling(E entity, Frustum frustum, double x, double y, double z, CallbackInfoReturnable<Boolean> cir) {
 		ZeroVisualClient client = ZeroVisualClient.get();
@@ -28,7 +28,6 @@ public class EntityRenderDispatcherMixin {
 		if (culling.isEnabled() && culling.hides(entity, x, y, z)) cir.setReturnValue(false);
 	}
 
-	/** HitboxColor: the F3+B box of the entity under the crosshair gets the module color. */
 	@ModifyArgs(method = "render(Lnet/minecraft/entity/Entity;DDDFFLnet/minecraft/client/util/math/MatrixStack;Lnet/minecraft/client/render/VertexConsumerProvider;I)V",
 		at = @At(value = "INVOKE", target = "Lnet/minecraft/client/render/entity/EntityRenderDispatcher;renderHitbox(Lnet/minecraft/client/util/math/MatrixStack;Lnet/minecraft/client/render/VertexConsumer;Lnet/minecraft/entity/Entity;F)V", ordinal = 0))
 	private void zerovisual$hitboxColor(Args args) {

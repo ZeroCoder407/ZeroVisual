@@ -5,10 +5,6 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.Arrays;
 
-/**
- * Ed25519 signature verification (RFC 8032), because Java 8 has none. Only verifying, with plain affine
- * BigInteger arithmetic: slow, but it runs once at startup on a background thread.
- */
 final class Ed25519 {
 	private static final BigInteger P = BigInteger.ONE.shiftLeft(255).subtract(BigInteger.valueOf(19));
 	private static final BigInteger D = BigInteger.valueOf(-121665).multiply(BigInteger.valueOf(121666).modInverse(P)).mod(P);
@@ -24,7 +20,6 @@ final class Ed25519 {
 	private Ed25519() {
 	}
 
-	/** @param publicKey the 32 raw key bytes, @param signature the 64 signature bytes */
 	static boolean verify(byte[] publicKey, byte[] message, byte[] signature) throws NoSuchAlgorithmException {
 		if (publicKey.length != 32 || signature.length != 64) return false;
 		BigInteger[] a = decode(publicKey);
@@ -48,7 +43,6 @@ final class Ed25519 {
 		return new BigInteger(1, big);
 	}
 
-	/** A point from its 32-byte encoding: y with the sign of x in the top bit; null when it is not on the curve. */
 	private static BigInteger[] decode(byte[] encoded) {
 		byte[] copy = encoded.clone();
 		int sign = (copy[31] >> 7) & 1;
@@ -63,7 +57,7 @@ final class Ed25519 {
 		BigInteger y2 = y.multiply(y).mod(P);
 		BigInteger u = y2.subtract(BigInteger.ONE).mod(P);
 		BigInteger v = D.multiply(y2).add(BigInteger.ONE).mod(P);
-		// x = u v^3 (u v^7)^((p - 5) / 8)
+
 		BigInteger v3 = v.modPow(BigInteger.valueOf(3), P);
 		BigInteger v7 = v.modPow(BigInteger.valueOf(7), P);
 		BigInteger x = u.multiply(v3).multiply(u.multiply(v7).mod(P).modPow(P.subtract(BigInteger.valueOf(5)).shiftRight(3), P)).mod(P);
@@ -77,7 +71,6 @@ final class Ed25519 {
 		return x;
 	}
 
-	/** Addition on the twisted Edwards curve -x^2 + y^2 = 1 + d x^2 y^2. */
 	private static BigInteger[] add(BigInteger[] a, BigInteger[] b) {
 		BigInteger x1 = a[0], y1 = a[1], x2 = b[0], y2 = b[1];
 		BigInteger dxy = D.multiply(x1).multiply(x2).multiply(y1).multiply(y2).mod(P);

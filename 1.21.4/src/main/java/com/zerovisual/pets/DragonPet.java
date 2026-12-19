@@ -13,11 +13,6 @@ import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 import org.joml.Quaternionf;
 
-/**
- * The mini dragon pet: the vanilla ender dragon model, scaled down and flown like a companion.
- * Wings, neck, jaw and tail animate from the dragon's own wing position; the body sway comes from
- * a frame tracker we feed by hand, so it floats along a soft S-curve, banks and bobs.
- */
 public final class DragonPet {
 	private EnderDragonEntity dummy;
 	private EntityRenderer<EnderDragonEntity, EnderDragonEntityRenderState> renderer;

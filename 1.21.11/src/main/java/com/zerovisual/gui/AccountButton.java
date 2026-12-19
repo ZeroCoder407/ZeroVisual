@@ -14,7 +14,6 @@ import net.minecraft.client.resources.language.I18n;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.network.chat.Component;
 
-/** Pill in the top left corner of the title screen: current nickname, opens the account manager. */
 public class AccountButton extends AbstractWidget {
 	private final Screen parent;
 	private final Anim hover = new Anim(18f, 0f);

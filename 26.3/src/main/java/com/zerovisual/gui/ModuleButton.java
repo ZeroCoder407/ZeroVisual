@@ -1,6 +1,8 @@
 package com.zerovisual.gui;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import com.zerovisual.music.PlaylistInstaller;
+import com.zerovisual.module.impl.utilities.MusicMenu;
 import com.zerovisual.gui.component.BindComponent;
 import com.zerovisual.gui.component.BooleanComponent;
 import com.zerovisual.gui.component.ColorComponent;
@@ -22,9 +24,8 @@ import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 
-/** One module row; right click (or left click on action modules) expands its settings. */
 public class ModuleButton {
-	static final float ROW = 18;
+	private float rowHeight() { return 18 + MenuLayout.spacing(); }
 
 	private final Module module;
 	private final List<Component> components = new ArrayList<>();
@@ -44,14 +45,44 @@ public class ModuleButton {
 			else if (setting instanceof ColorSetting s) components.add(new ColorComponent(s));
 			else if (setting instanceof KeySetting s) components.add(new KeyComponent(s));
 		}
-		components.add(new BindComponent(module));
+		if (module instanceof MusicMenu) components.add(new Component() {
+            @Override public float getHeight() { return 17; }
+
+            @Override protected void draw(GuiGraphicsExtractor ctx, double mouseX, double mouseY) {
+                String label = PlaylistInstaller.failed ? MusicScreen.t("retry_install", "Error • Retry")
+                        : MusicScreen.t("install", "Install extension");
+                float w = Render2D.textWidth(label);
+                float scale = Math.min(1f, (width - 8) / Math.max(1f, w));
+                Render2D.rect(ctx, x, y, width, 15, 4, isHovered(mouseX, mouseY) ? Theme.menuAccent() : Theme.menuTrack());
+                Render2D.scaledText(ctx, label, x + (width - w * scale) / 2, y + (15 - 9 * scale) / 2, scale, 0xFFFFFFFF);
+            }
+
+            @Override public boolean mouseClicked(double mx, double my, int button) {
+                if (button != 0 || !isHovered(mx, my)) return false;
+                PlaylistInstaller.open();
+                return true;
+            }
+        });
+        components.add(new BindComponent(module));
 	}
 
 	public Module getModule() {
 		return module;
 	}
 
-	private float settingsHeight() {
+	void details(GuiGraphicsExtractor ctx, float x, float y, float width, double mx, double my) {
+		for (Component c : components) {
+			if (!c.isVisible()) continue;
+			c.render(ctx, x, y, width, mx, my);
+			y += c.getHeight() + 2;
+		}
+	}
+
+	void clickDetails(double mx, double my, int button) {
+		for (Component c : components) if (c.isVisible() && c.mouseClicked(mx, my, button)) return;
+	}
+
+	float settingsHeight() {
 		float h = 6;
 		for (Component c : components) {
 			if (c.isVisible()) h += c.getHeight() + 2;
@@ -60,11 +91,11 @@ public class ModuleButton {
 	}
 
 	public float getHeight() {
-		return ROW + settingsHeight() * expand.get();
+		return rowHeight() + settingsHeight() * expand.get();
 	}
 
 	public boolean isRowHovered(double mx, double my) {
-		return mx >= x + 4 && mx <= x + width - 4 && my >= y && my <= y + ROW;
+		return mx >= x + 4 && mx <= x + width - 4 && my >= y && my <= y + rowHeight();
 	}
 
 	public void render(GuiGraphicsExtractor ctx, float x, float y, float width, double mx, double my) {
@@ -72,7 +103,8 @@ public class ModuleButton {
 		this.y = y;
 		this.width = width;
 
-		int accent = Theme.accent();
+		float ROW = rowHeight();
+		int accent = MenuLayout.highlight();
 		float hv = hover.update(isRowHovered(mx, my));
 		float on = enabled.update(module.isEnabled());
 		float ex = expand.update(expanded);
@@ -81,22 +113,21 @@ public class ModuleButton {
 		if (on > 0.01f) {
 			Render2D.gradientH(ctx, rx, y + 1, rw, ROW - 2, 5,
 				ColorUtil.withAlpha(accent, 0.30f * on), ColorUtil.withAlpha(accent, 0.04f * on));
-			Render2D.rect(ctx, rx + 3, y + 5, 2, ROW - 10, 1, ColorUtil.withAlpha(Theme.accentLight(), on));
+			Render2D.rect(ctx, rx + 3, y + 5, 2, ROW - 10, 1, ColorUtil.withAlpha(ColorUtil.brighten(accent,1.35f), on));
 		}
 		if (hv > 0.01f) Render2D.rect(ctx, rx, y + 1, rw, ROW - 2, 5, ColorUtil.withAlpha(0xFFFFFF, 0.05f * hv));
 
-		int base = ColorUtil.lerp(Theme.TEXT_DIM, Theme.TEXT_MUTED, hv);
-		Render2D.text(ctx, module.getName(), rx + 7 + 3 * on, y + 5, ColorUtil.lerp(base, Theme.TEXT, on));
+		int base = ColorUtil.lerp(Theme.menuMuted(), Theme.menuInk(), hv);
+		Render2D.text(ctx, module.getName(), rx + 7 + 3 * on, y + (ROW - 8) / 2, ColorUtil.lerp(base, Theme.menuInk(), on));
 
-		// "more" dots, lit while expanded
-		int dots = ColorUtil.lerp(ColorUtil.lerp(0xFF4A4A57, Theme.TEXT_DIM, hv), Theme.accentLight(), ex);
-		for (int i = 0; i < 3; i++) Render2D.circle(ctx, rx + rw - 6, y + 5.5f + i * 3.5f, 0.9f, dots);
+		int dots = ColorUtil.lerp(ColorUtil.lerp(0xFF4A4A57, Theme.menuDim(), hv), Theme.menuValue(), ex);
+		for (int i = 0; i < 3; i++) Render2D.circle(ctx, rx + rw - 6, y + ROW / 2 - 3.5f + i * 3.5f, 0.9f, dots);
 
 		if (ex > 0.01f) {
 			float full = settingsHeight();
 			float visible = full * ex;
 			ctx.enableScissor((int) x, (int) (y + ROW), (int) (x + width), (int) Math.ceil(y + ROW + visible));
-			Render2D.rect(ctx, rx, y + ROW, rw, full - 3, 5, 0xB008080C);
+			Render2D.rect(ctx, rx, y + ROW, rw, full - 3, 5, MenuLayout.light()?0xB0FFFFFF:0xB008080C);
 			float cy = y + ROW + 5;
 			for (Component c : components) {
 				if (!c.isVisible()) continue;
@@ -110,7 +141,9 @@ public class ModuleButton {
 	public boolean mouseClicked(double mx, double my, int button) {
 		if (isRowHovered(mx, my)) {
 			if (button == InputConstants.MOUSE_BUTTON_LEFT && module.isToggleable()) module.toggle();
-			else if (button == InputConstants.MOUSE_BUTTON_RIGHT || button == InputConstants.MOUSE_BUTTON_LEFT) expanded = !expanded;
+			else if (button == InputConstants.MOUSE_BUTTON_RIGHT || button == InputConstants.MOUSE_BUTTON_LEFT) {
+				expanded = !expanded;
+			}
 			return true;
 		}
 		if (expanded && expand.get() > 0.9f) {

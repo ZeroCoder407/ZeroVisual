@@ -8,10 +8,6 @@ import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import org.lwjgl.opengl.GL11;
 
-/**
- * Colored geometry with the calls of the newer versions' BufferBuilder: {@code vertex(m, x, y, z).color(c)}, then
- * {@link #draw()}. Positions go through the matrix on the CPU; the GL matrix applies on top.
- */
 public final class Mesh {
 	public static final int QUADS = GL11.GL_QUADS, TRIANGLES = GL11.GL_TRIANGLES, TRIANGLE_STRIP = GL11.GL_TRIANGLE_STRIP,
 		TRIANGLE_FAN = GL11.GL_TRIANGLE_FAN, LINES = GL11.GL_LINES, LINE_STRIP = GL11.GL_LINE_STRIP, DEBUG_LINES = GL11.GL_LINES,
@@ -31,7 +27,6 @@ public final class Mesh {
 		return new Mesh(mode, false);
 	}
 
-	/** With texture coordinates, for the texture bound when {@link #draw()} runs. */
 	public static Mesh beginTextured(int mode) {
 		return new Mesh(mode, true);
 	}
@@ -52,7 +47,6 @@ public final class Mesh {
 		return this;
 	}
 
-	/** Ends the vertex. */
 	public Mesh color(int argb) {
 		int c = Render2D.applyAlpha(argb);
 		buffer.color(c >> 16 & 255, c >> 8 & 255, c & 255, c >>> 24).endVertex();
@@ -64,7 +58,6 @@ public final class Mesh {
 		return color((int) (a * 255) << 24 | (int) (r * 255) << 16 | (int) (g * 255) << 8 | (int) (b * 255));
 	}
 
-	/** Draws the vertices (nothing when there are none). */
 	public void draw() {
 		if (textured) GlStateManager.enableTexture2D();
 		else GlStateManager.disableTexture2D();
@@ -75,17 +68,14 @@ public final class Mesh {
 		GlStateManager.enableTexture2D();
 	}
 
-	/** Drops the vertices without drawing. */
 	public void discard() {
 		buffer.finishDrawing();
 	}
 
-	/** Normal alpha blending. */
 	public static void defaultBlendFunc() {
 		GlStateManager.tryBlendFuncSeparate(GL11.GL_SRC_ALPHA, GL11.GL_ONE_MINUS_SRC_ALPHA, GL11.GL_ONE, GL11.GL_ONE_MINUS_SRC_ALPHA);
 	}
 
-	/** Blending that adds light. */
 	public static void additiveBlendFunc() {
 		GlStateManager.blendFunc(GL11.GL_SRC_ALPHA, GL11.GL_ONE);
 	}

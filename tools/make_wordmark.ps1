@@ -1,7 +1,3 @@
-# Generates the ZeroVisual wordmark (star + "ZeroVisual" in Inter):
-#   title_logo.png  1024x256  - title screen logo
-#   splash.png       512x512  - loading screen logo in the vanilla split layout
-#                               (left half of the wordmark on top, right half below)
 param([string]$OutDir)
 
 Add-Type -AssemblyName System.Drawing
@@ -34,7 +30,6 @@ function Gradient($rect) {
     return $b
 }
 
-# ---- wordmark 1024x256 ----
 $W = 1024; $H = 256
 $bmp = New-Object System.Drawing.Bitmap($W, $H, [System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
 $g = [System.Drawing.Graphics]::FromImage($bmp)
@@ -53,7 +48,6 @@ $total = $starSize + $gap + $zeroSize.Width + $visualSize.Width
 $x0 = ($W - $total) / 2
 $cy = $H / 2
 
-# star with a soft halo
 $scx = $x0 + $starSize / 2
 for ($i = 5; $i -ge 1; $i--) {
     $halo = StarPath $scx $cy ($starSize / 2) ($starSize / 2 * 0.40)
@@ -65,7 +59,6 @@ $star = StarPath $scx $cy ($starSize / 2) ($starSize / 2 * 0.40)
 $starRect = New-Object System.Drawing.RectangleF(($scx - $starSize / 2), ($cy - $starSize / 2), $starSize, $starSize)
 $g.FillPath((Gradient $starRect), $star)
 
-# text: "Zero" in the gradient, "Visual" in white
 $textY = $cy - $zeroSize.Height / 2
 $tx = $x0 + $starSize + $gap
 $zeroPath = New-Object System.Drawing.Drawing2D.GraphicsPath([System.Drawing.Drawing2D.FillMode]::Winding)
@@ -79,7 +72,6 @@ $g.Dispose()
 
 $bmp.Save((Join-Path $OutDir "title_logo.png"), [System.Drawing.Imaging.ImageFormat]::Png)
 
-# ---- splash 512x512: left half -> top, right half -> bottom ----
 $splash = New-Object System.Drawing.Bitmap(512, 512, [System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
 $sg = [System.Drawing.Graphics]::FromImage($splash)
 $sg.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic

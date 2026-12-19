@@ -20,7 +20,7 @@ public class ScreenshotRecorderMixin {
 	private static void zerovisual$screenshotPlus(File gameDirectory, @Nullable String fileName, RenderTarget framebuffer, int downscale,
 												  Consumer<Component> messageReceiver, CallbackInfo ci) {
 		ZeroVisualClient client = ZeroVisualClient.get();
-		// named screenshots come from our own dev tooling, not from F2
+
 		if (client == null || fileName != null) return;
 		ScreenshotPlus screenshotPlus = client.modules().get(ScreenshotPlus.class);
 		if (screenshotPlus.isEnabled()) screenshotPlus.onScreenshot(gameDirectory);

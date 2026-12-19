@@ -19,10 +19,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.regex.Pattern;
 
-/**
- * Players marked as friends: they are never counted as threats by FightHelper and get a badge in their name tag.
- * Managed with the chat commands {@code .friends add <name>}, {@code .friends remove <name>}, {@code .friends list}.
- */
 public final class FriendManager {
 	public static final Pattern NAME = Pattern.compile("[A-Za-z0-9_]{3,16}");
 	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
@@ -102,7 +98,6 @@ public final class FriendManager {
 		}
 	}
 
-	/** Handles a .friends command; returns the answer for the notification, or null when it is not one. */
 	public static String command(String message) {
 		if (!message.startsWith(".friends")) return null;
 		String[] parts = message.trim().split("\\s+");

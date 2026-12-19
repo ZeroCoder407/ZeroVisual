@@ -20,6 +20,7 @@
     "LayerCapeMixin",
     "LayerHeldItemMixin",
     "ModelBipedMixin",
+    "ModelSkeletonMixin",
     "ModelBoxAccessor",
     "ModelPlayerMixin",
     "ModelRendererAccessor",

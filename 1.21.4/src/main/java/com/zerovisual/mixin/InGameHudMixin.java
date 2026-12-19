@@ -48,7 +48,7 @@ public abstract class InGameHudMixin {
 	@Inject(method = "renderCrosshair", at = @At("HEAD"), cancellable = true)
 	private void zerovisual$customCrosshair(DrawContext context, RenderTickCounter tickCounter, CallbackInfo ci) {
 		Crosshair crosshair = ZeroVisualClient.get().modules().get(Crosshair.class);
-		// keep the vanilla 3D axes crosshair of the F3 screen
+
 		if (!crosshair.isEnabled() || debugHud.shouldShowDebugHud()) return;
 		ci.cancel();
 		if (!client.options.getPerspective().isFirstPerson()) return;

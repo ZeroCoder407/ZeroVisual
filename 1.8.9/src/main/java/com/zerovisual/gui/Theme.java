@@ -7,7 +7,6 @@ import com.zerovisual.render.ColorUtil;
 import com.zerovisual.render.Render2D;
 import com.zerovisual.render.DrawContext;
 
-/** Shared palette and card style for the menu and HUD. */
 public final class Theme {
 	public static final int BACKGROUND = 0xF00D0D12;
 	public static final int HEADER = 0xFF13131A;
@@ -20,8 +19,19 @@ public final class Theme {
 
 	public static final float RADIUS = 6f;
 
+	public static String fit(String label, float width) { return MenuLayout.fit(label, width); }
+
 	private Theme() {
 	}
+
+	public static int menuInk() { return MenuLayout.ink(); }
+	public static int menuMuted() { return MenuLayout.muted(); }
+	public static int menuDim() { return MenuLayout.light() ? 0xFF52607A : 0xFFA6ADC2; }
+	public static int menuTrack() { return MenuLayout.light() ? 0xFFDCE3F2 : TRACK; }
+	public static int menuValue() { return MenuLayout.readable(menuAccent()); }
+	public static int menuAccent() { return MenuLayout.highlight(); }
+
+	public static int menuLight() { return ColorUtil.brighten(menuAccent(), 1.35f); }
 
 	public static int accent() {
 		ZeroVisualClient client = ZeroVisualClient.get();
@@ -29,7 +39,6 @@ public final class Theme {
 		return client.modules().get(ClickGui.class).accent.get() | 0xFF000000;
 	}
 
-	/** Second gradient stop, a lighter shade of the accent. */
 	public static int accentLight() {
 		return ColorUtil.brighten(accent(), 1.35f);
 	}
@@ -44,13 +53,11 @@ public final class Theme {
 		return ColorUtil.lightness(style.background.get(), style.lightness.getFloat());
 	}
 
-	/** Background color of HUD cards at the opacity set in HudStyle. */
 	public static int cardColor() {
 		HudStyle style = style();
 		return ColorUtil.withAlpha(cardBackground(style), style.opacity.getFloat());
 	}
 
-	/** The HudStyle outline around a card. */
 	public static void cardEdge(DrawContext ctx, float x, float y, float w, float h, float radius) {
 		HudStyle style = style();
 		if (style.outline.get()) {
@@ -58,17 +65,18 @@ public final class Theme {
 		}
 	}
 
-	/** Card in the style set in HudStyle, used by HUD elements. */
 	public static void card(DrawContext ctx, float x, float y, float w, float h) {
 		card(ctx, x, y, w, h, CARD_OPACITY);
 	}
 
-	/** Card with its own background opacity (0..1), scaled by HudStyle around the default; the shadow fades with it. */
 	public static void card(DrawContext ctx, float x, float y, float w, float h, float opacity) {
 		HudStyle style = style();
 		float alpha = Math.min(1, opacity * style.opacity.getFloat() / CARD_OPACITY);
 		float radius = style.radius.getFloat();
-		if (alpha > 0.01f) {
+		if (style.applyHud.get() && !style.appearance.get().equals("Original") && alpha > 0.01f) {
+			MenuLayout.surface(new MenuCanvas(ctx),x,y,w,h,radius,alpha);
+			if (style.appearance.get().equals("Light")) Render2D.rect(ctx,x+1,y+1,w-2,h-2,radius,ColorUtil.withAlpha(0xFF343749,alpha));
+		} else if (alpha > 0.01f) {
 			if (style.shadow.get()) Render2D.shadow(ctx, x, y + 1, w, h, radius, 6, ColorUtil.fade(SHADOW, alpha));
 			Render2D.rect(ctx, x, y, w, h, radius, ColorUtil.withAlpha(cardBackground(style), alpha));
 		}

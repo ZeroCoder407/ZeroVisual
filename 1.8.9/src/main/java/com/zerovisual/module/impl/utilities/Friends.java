@@ -6,7 +6,6 @@ import com.zerovisual.module.Category;
 import com.zerovisual.module.Module;
 import com.zerovisual.setting.BooleanSetting;
 
-/** Players marked with .friends add <name>: a green mark in the name tag and no threat warnings. */
 public class Friends extends Module {
 	public final BooleanSetting badge = add(new BooleanSetting("Name tag badge", true));
 	public final BooleanSetting ignoreThreats = add(new BooleanSetting("Never a threat", true));

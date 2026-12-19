@@ -9,7 +9,6 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Menu screens outside a world (the title screen too): star background instead of the panorama. */
 @Mixin(Screen.class)
 public class ScreenMixin {
 	@Shadow

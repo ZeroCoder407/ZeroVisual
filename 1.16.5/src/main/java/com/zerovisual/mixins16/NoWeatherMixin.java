@@ -8,7 +8,6 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-/** A client-side clear sky. The gradients are declared on World, which ClientWorld inherits. */
 @Mixin(World.class)
 public class NoWeatherMixin {
 	@Inject(method = "getRainGradient(F)F", at = @At("HEAD"), cancellable = true)

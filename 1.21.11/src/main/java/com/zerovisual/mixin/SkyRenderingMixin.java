@@ -18,10 +18,6 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/**
- * CustomSky replaces the overworld sky: the first call of the overworld pass, the sky dome, draws the custom sky in a
- * pass of its own, and the sunrise glow, sun, moon, stars and dark lower half are skipped. The End sky is untouched.
- */
 @Mixin(SkyRenderer.class)
 public class SkyRenderingMixin {
 	@Unique

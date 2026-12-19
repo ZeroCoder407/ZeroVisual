@@ -16,7 +16,6 @@ import org.spongepowered.asm.mixin.injection.At;
 
 import java.util.function.Function;
 
-/** Rounded dark buttons: replaces the button texture and, for text buttons, the label. */
 @Mixin(PressableWidget.class)
 public abstract class PressableWidgetMixin extends ClickableWidget {
 	public PressableWidgetMixin(int x, int y, int width, int height, Text message) {
@@ -37,7 +36,7 @@ public abstract class PressableWidgetMixin extends ClickableWidget {
 	@WrapOperation(method = "renderWidget", at = @At(value = "INVOKE",
 		target = "Lnet/minecraft/client/gui/widget/PressableWidget;drawMessage(Lnet/minecraft/client/gui/DrawContext;Lnet/minecraft/client/font/TextRenderer;I)V"))
 	private void zerovisual$label(PressableWidget widget, DrawContext context, TextRenderer textRenderer, int color, Operation<Void> original) {
-		// icon buttons (language, accessibility...) keep their own drawing
+
 		if (!ButtonStyle.isEnabled() || widget instanceof TextIconButtonWidget) {
 			original.call(widget, context, textRenderer, color);
 			return;

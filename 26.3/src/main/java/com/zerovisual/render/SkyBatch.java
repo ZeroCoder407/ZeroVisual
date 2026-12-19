@@ -19,11 +19,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
 
-/**
- * Immediate drawing inside the sky render pass (the submit collector draws after the world, the sky must come first).
- * Every call builds its quads, uploads them to a small vertex buffer and draws them right away.
- * The buffers of a frame are closed when the next sky frame starts.
- */
 public final class SkyBatch {
 	private static final ByteBufferBuilder BYTES = new ByteBufferBuilder(1 << 16);
 	private static final List<GpuBuffer> USED = new ArrayList<>();
@@ -38,17 +33,14 @@ public final class SkyBatch {
 		USED.clear();
 	}
 
-	/** Colored quads (position + color) with the given pipeline. */
 	public void quads(RenderPipeline pipeline, Consumer<VertexConsumer> vertices) {
 		draw(pipeline, null, null, vertices);
 	}
 
-	/** Textured quads (position + uv + color). */
 	public void texturedQuads(GpuTextureView texture, GpuSampler sampler, Consumer<VertexConsumer> vertices) {
 		draw(ZvPipelines.SKY_TEXTURE, texture, sampler, vertices);
 	}
 
-	/** Rounded shape, same parameters as {@link WorldRender#shape}. */
 	public void shape(Matrix4fc m, float x, float y, float w, float h, float radius, float thickness, float softness,
 					  int topLeft, int topRight, int bottomRight, int bottomLeft) {
 		if (w <= 0 || h <= 0) return;

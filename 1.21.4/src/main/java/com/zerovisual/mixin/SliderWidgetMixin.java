@@ -14,7 +14,6 @@ import org.spongepowered.asm.mixin.injection.At;
 
 import java.util.function.Function;
 
-/** Rounded dark slider track with an accent handle. */
 @Mixin(SliderWidget.class)
 public abstract class SliderWidgetMixin extends ClickableWidget {
 	public SliderWidgetMixin(int x, int y, int width, int height, Text message) {

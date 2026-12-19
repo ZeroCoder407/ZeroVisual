@@ -11,7 +11,6 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** TitleScreen overrides renderPanoramaBackground, so it needs its own hook (keeps the startup fade-in). */
 @Mixin(TitleScreen.class)
 public abstract class TitleScreenMixin extends Screen {
 	@Shadow

@@ -10,12 +10,9 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
 import com.mojang.blaze3d.vertex.PoseStack;
 
-/**
- * A snapshot of a dying entity's render state, so an effect can keep drawing the body itself
- * (the real entity is hidden by KillEffect while the effect runs). Same idea as KillEffect's black hole.
- */
 public final class CapturedBody {
 	public final EntityRenderState state;
+	public float strikeSpread;
 	@SuppressWarnings("rawtypes")
 	public final EntityRenderer renderer;
 	public final int entityId;
@@ -56,5 +53,37 @@ public final class CapturedBody {
 		matrices.translate(offset.x, offset.y, offset.z);
 		if (state instanceof EntityRenderState es) es.lightCoords = light;
 		renderer.submit(state, matrices, collector, cameraState);
+	}
+
+	@SuppressWarnings({"rawtypes", "unchecked"})
+	public void petals(PoseStack pose, SubmitNodeCollector target, CameraRenderState camera, float cut) {
+		SubmitNodeCollector clipped = (SubmitNodeCollector) java.lang.reflect.Proxy.newProxyInstance(
+			SubmitNodeCollector.class.getClassLoader(), new Class<?>[]{SubmitNodeCollector.class},
+			(proxy, method, args) -> {
+				if (method.isDefault()) return java.lang.reflect.InvocationHandler.invokeDefault(proxy, method, args);
+				if (method.getReturnType() == net.minecraft.client.renderer.OrderedSubmitNodeCollector.class) return proxy;
+				if (args != null && args.length >= 7 && args[0] instanceof net.minecraft.client.model.Model model
+						&& args[2] instanceof PoseStack stack && args[3] instanceof net.minecraft.client.renderer.rendertype.RenderType layer) {
+					int packed = (int)args[4], overlay = (int)args[5], tint = (int)args[6];
+					Object snapshot = args[1];
+					float spread = strikeSpread;
+					target.submitCustomGeometry(stack, layer, (transform, out) -> {
+						PoseStack local = new PoseStack();
+						local.last().set(transform);
+						model.setupAnim(snapshot);
+						if (spread > 0 && model instanceof net.minecraft.client.model.HumanoidModel<?> humanoid) {
+							humanoid.rightArm.xRot = humanoid.leftArm.xRot = 0;
+							humanoid.rightArm.yRot = humanoid.leftArm.yRot = 0;
+							humanoid.rightArm.zRot = 1.97f * spread;
+							humanoid.leftArm.zRot = -1.97f * spread;
+							humanoid.rightLeg.zRot = 0.72f * spread;
+							humanoid.leftLeg.zRot = -0.72f * spread;
+						}
+						model.renderToBuffer(local, new PetalClip(out, 0, 1, 0, cut), packed, overlay, tint);
+					});
+				}
+				return null;
+			});
+		submit(pose, clipped, camera);
 	}
 }

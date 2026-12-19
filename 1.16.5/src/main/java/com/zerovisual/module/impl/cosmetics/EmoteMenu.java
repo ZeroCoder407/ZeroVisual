@@ -19,7 +19,6 @@ import org.lwjgl.glfw.GLFW;
 
 import java.util.Locale;
 
-/** The emote wheel: hold the key, point at an emote, let go. Players with ZeroVisual see it through the relay. */
 public class EmoteMenu extends Module {
 	private static KeyBinding emoteKey;
 	private static final int INVITE_RANGE = 24;
@@ -48,7 +47,6 @@ public class EmoteMenu extends Module {
 		return bound.getCategory() == InputUtil.Type.KEYSYM && InputUtil.isKeyPressed(mc.getWindow().getHandle(), bound.getCode());
 	}
 
-	/** Where the relay room comes from: the shared world, the test room or the server address. */
 	public static String place() {
 		String room = PwfManager.room();
 		if (room != null) return "pwf:" + room;

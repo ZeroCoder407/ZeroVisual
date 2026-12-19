@@ -13,10 +13,9 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Rounded dark buttons: replaces the button sprite and, for text buttons, the label. */
 @Mixin(AbstractButton.class)
 public abstract class PressableWidgetMixin extends AbstractWidget {
-	/** The label is drawn through a text collector, so the graphics of the current frame are kept here. */
+
 	@Unique
 	private GuiGraphicsExtractor zerovisual$graphics;
 
@@ -38,7 +37,7 @@ public abstract class PressableWidgetMixin extends AbstractWidget {
 
 	@Inject(method = "extractDefaultLabel", at = @At("HEAD"), cancellable = true)
 	private void zerovisual$label(ActiveTextCollector output, CallbackInfo ci) {
-		// icon buttons (language, accessibility...) keep their own drawing
+
 		if (!ButtonStyle.isEnabled() || zerovisual$graphics == null || (Object) this instanceof SpriteIconButton) return;
 		ButtonStyle.drawLabel(zerovisual$graphics, this, getMessage(), getX(), getY(), getWidth(), getHeight(), active, isHoveredOrFocused(), alpha);
 		ci.cancel();

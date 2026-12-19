@@ -24,11 +24,6 @@ import net.minecraft.util.math.Vec3d;
 
 import java.util.Locale;
 
-/**
- * Replaces the vanilla player name tags with styled ones (health, ping).
- * Tags are drawn where the game itself decided to show a name tag (EntityRendererMixin),
- * so hidden team name tags stay hidden and sneaking players are not visible through walls.
- */
 public class Nametags extends Module {
 	public final NumberSetting scale = add(new NumberSetting("Scale", 1, 0.5, 2, 0.1));
 	public final BooleanSetting health = add(new BooleanSetting("Health", true));
@@ -41,7 +36,6 @@ public class Nametags extends Module {
 		super("Nametags", "Styled player name tags with health, ping and armor", Category.VISUALS);
 	}
 
-	/** The local player's vanilla label is normally absent, so draw it in third person. */
 	public void renderSelf(WorldRenderContext context) {
 		if (!self.get() || mc.player == null || mc.options.getPerspective() == Perspective.FIRST_PERSON
 			|| mc.player.isInvisible()) return;
@@ -60,7 +54,6 @@ public class Nametags extends Module {
 		matrices.pop();
 	}
 
-	/** EntityRendererMixin calls this at the entity origin, before vanilla label transforms. */
 	public void drawTag(PlayerEntity player, Text text, MatrixStack matrices, VertexConsumerProvider consumers, int light) {
 		matrices.push();
 		matrices.translate(0, player.getHeight() + 0.5f, 0);

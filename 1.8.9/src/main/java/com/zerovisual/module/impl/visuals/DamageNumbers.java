@@ -22,7 +22,6 @@ import java.util.Map;
 import java.util.Random;
 import java.util.WeakHashMap;
 
-/** Numbers rising above entities when their health changes. */
 public class DamageNumbers extends Module implements com.zerovisual.ZeroVisualClient.WorldEffect {
 	private static final long LIFETIME = 1100;
 
@@ -79,7 +78,7 @@ public class DamageNumbers extends Module implements com.zerovisual.ZeroVisualCl
 				continue;
 			}
 			float rise = (1f - (1f - t) * (1f - t)) * 0.7f;
-			// pop in, then shrink a little
+
 			float pop = t < 0.15f ? 0.6f + t / 0.15f * 0.6f : 1.2f - (t - 0.15f) * 0.3f;
 			float s = 0.025f * scale.getFloat() * pop;
 			float alpha = t > 0.6f ? 1f - (t - 0.6f) / 0.4f : 1f;

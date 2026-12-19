@@ -6,7 +6,6 @@ import java.io.IOException;
 import java.net.URI;
 import java.util.concurrent.CompletableFuture;
 
-/** The WebSocket of {@link YouTubeLink} to the relay, over the WsClient of the emotes (Java 8 has no java.net.http). */
 final class LinkSocket {
 	interface Handler {
 		void text(String text);
@@ -37,11 +36,11 @@ final class LinkSocket {
 					try {
 						handler.text(text);
 					} catch (RuntimeException ignored) {
-						// a malformed message changes nothing
+
 					}
 				}
 			} catch (IOException ignored) {
-				// the connection dropped
+
 			}
 			ws.close();
 			handler.closed();

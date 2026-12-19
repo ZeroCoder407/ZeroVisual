@@ -18,11 +18,6 @@ import net.minecraft.client.render.VertexFormats;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL14;
 
-/**
- * Blends the previous frames into the current one after the world is drawn (before the HUD),
- * which leaves a short trail when the camera moves. The blend is scaled by frame time,
- * so the trail looks the same at 60 and at 300 FPS.
- */
 public class MotionBlur extends Module {
 	public final NumberSetting strength = add(new NumberSetting("Strength", 0.5, 0.1, 0.9, 0.05));
 
@@ -34,7 +29,6 @@ public class MotionBlur extends Module {
 		super("MotionBlur", "Motion blur when the camera moves", Category.VISUALS);
 	}
 
-	/** Called from GameRendererMixin right after the world is rendered into the main framebuffer. */
 	public void apply() {
 		Framebuffer main = mc.getFramebuffer();
 		int w = main.textureWidth, h = main.textureHeight;
@@ -51,7 +45,7 @@ public class MotionBlur extends Module {
 		lastFrame = now;
 
 		if (!fresh) {
-			// share of the previous image that is kept, normalized to a 60 FPS frame
+
 			float keep = (float) Math.pow(strength.get(), frameMs / 16.6f);
 			main.beginWrite(false);
 			drawHistory(keep);
@@ -64,10 +58,6 @@ public class MotionBlur extends Module {
 		main.beginWrite(true);
 	}
 
-	/**
-	 * Draws the history over the main framebuffer with the vanilla blit shader. Blending uses a constant alpha,
-	 * because the alpha channel of the world image is not meaningful (often 0).
-	 */
 	private void drawHistory(float alpha) {
 		RenderSystem.disableDepthTest();
 		RenderSystem.depthMask(false);

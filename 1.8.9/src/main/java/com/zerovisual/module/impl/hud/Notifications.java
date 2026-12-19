@@ -16,9 +16,6 @@ import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
 
-
-
-/** Sliding cards on the right edge when a module is turned on or off. */
 public class Notifications extends HudModule {
 	private static final float W = 140;
 	private static final float H = 28;
@@ -40,14 +37,13 @@ public class Notifications extends HudModule {
 		post(module, module.getName(), Lang.get(on ? "zerovisual.notify.enabled" : "zerovisual.notify.disabled"), on);
 	}
 
-	/** A card with any text, e.g. "Screenshot copied". Thread-safe: may be called from background threads. */
 	public void notify(String title, String subtitle, boolean success) {
 		if (!isEnabled()) return;
 		mc.addScheduledTask(() -> post(null, title, subtitle, success));
 	}
 
 	private void post(Object source, String title, String subtitle, boolean success) {
-		// a repeated toggle replaces the card of the same module
+
 		if (source != null) {
 			Iterator<Toast> it = toasts.iterator();
 			while (it.hasNext()) if (it.next().source == source) it.remove();
@@ -56,7 +52,6 @@ public class Notifications extends HudModule {
 		while (toasts.size() > MAX) toasts.remove(0);
 	}
 
-	/** Called by the ClickGUI so the cards are drawn above its blurred background. */
 	public void renderOnTop(DrawContext ctx) {
 		drawingOnTop = true;
 		render(ctx, 0);
@@ -72,7 +67,7 @@ public class Notifications extends HudModule {
 
 		float sw = ctx.getScaledWindowWidth();
 		float y = ctx.getScaledWindowHeight() / 2f - H;
-		// stay below the module list when it sits on the right side
+
 		ModuleList list = ZeroVisualClient.get().modules().get(ModuleList.class);
 		if (list.isEnabled() && list.isOnScreen() && list.getLastX() + list.getLastW() > sw - W - 6) {
 			y = Math.max(y, list.getLastY() + list.getLastH() + 6);

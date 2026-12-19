@@ -8,14 +8,9 @@ import org.joml.Vector3f;
 
 import java.util.concurrent.CompletableFuture;
 
-/**
- * Procedural space background as a cube map: nebula clouds and a milky way band from 3D noise sampled
- * on the view direction, so the six faces join without seams. Generated once in the background.
- */
 public final class SpaceTextures {
 	public static final int SIZE = 256;
 
-	/** Cube faces: normal, u axis, v axis (direction = n + u * (2s - 1) + v * (2t - 1)). */
 	public static final float[][][] FACES = {
 		{{1, 0, 0}, {0, 0, -1}, {0, -1, 0}},
 		{{-1, 0, 0}, {0, 0, 1}, {0, -1, 0}},
@@ -25,7 +20,6 @@ public final class SpaceTextures {
 		{{0, 0, -1}, {-1, 0, 0}, {0, -1, 0}},
 	};
 
-	/** Colors of one style: background, two nebula colors, milky way. */
 	public record Palette(String name, int base, int nebulaA, int nebulaB, int band, float density) {
 	}
 
@@ -40,7 +34,6 @@ public final class SpaceTextures {
 		this.palette = palette;
 	}
 
-	/** Texture ids once generated and uploaded, otherwise null (and generation is started). Render thread only. */
 	public Identifier[] get() {
 		if (ids != null) return ids;
 		if (pending == null) pending = CompletableFuture.supplyAsync(this::generate);
@@ -50,7 +43,7 @@ public final class SpaceTextures {
 		for (int f = 0; f < 6; f++) {
 			NativeImageBackedTexture texture = new NativeImageBackedTexture(images[f]);
 			texture.setFilter(true, false);
-			// clamp, not repeat: with smoothing, repeat blends each edge with the opposite one and every cube edge shows a seam
+
 			texture.setClamp(true);
 			result[f] = Identifier.of("zerovisual", "sky/" + palette.name + "_" + f);
 			MinecraftClient.getInstance().getTextureManager().registerTexture(result[f], texture);
@@ -88,7 +81,7 @@ public final class SpaceTextures {
 
 		float across = d.dot(bandNormal);
 		float band = (float) Math.exp(-across * across / 0.035f) * (0.35f + 0.65f * fbm(d.x * 6, d.y * 6, d.z * 6, 4));
-		// dark dust lanes cut through the band
+
 		band *= 1f - 0.7f * smoothstep(0.5f, 0.75f, dust);
 
 		float r = channel(palette.base, 16), g = channel(palette.base, 8), b = channel(palette.base, 0);
@@ -111,8 +104,6 @@ public final class SpaceTextures {
 		float t = Math.max(0, Math.min(1, (x - a) / (b - a)));
 		return t * t * (3 - 2 * t);
 	}
-
-	// ---- value noise ----
 
 	private static float fbm(float x, float y, float z, int octaves) {
 		float sum = 0, amp = 0.5f, norm = 0;

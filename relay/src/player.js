@@ -1,5 +1,3 @@
-// The player page: the official YouTube player (IFrame API), steered by the game through /link (see link.js).
-// The game opens it as /player#t=<secret>; the secret stays in the address fragment, which is never sent to a server.
 export function playerPage() {
 	return new Response(PAGE, {
 		headers: {
@@ -72,13 +70,11 @@ const PAGE = `<!doctype html>
 	el("tap").textContent = T.tap;
 	el("hint").textContent = T.hint;
 
-	// the secret leaves the address at once: the YouTube player passes the page address on to YouTube
 	var token = (location.hash.match(/t=([0-9a-f]{32})/) || [])[1];
 	try {
 		if (token) sessionStorage.setItem("zvLink", token);
 		else token = sessionStorage.getItem("zvLink") || undefined;
 	} catch (x) {
-		// no storage: a reload then needs the link from the game again
 	}
 	if (location.hash) history.replaceState(null, "", location.pathname);
 	var player = null, ready = false, socket = null, gameOn = false;
@@ -162,7 +158,6 @@ const PAGE = `<!doctype html>
 		if (!ready || !currentId) return;
 		var code = player.getPlayerState();
 		var s = NAMES[String(code)] || "buffering";
-		// asked to play but the browser held it back (no click on the page yet)
 		var blocked = !wantPaused && (code === -1 || code === 5) && Date.now() - loadedAt > 2500;
 		if (blocked) s = "blocked";
 		el("overlay").className = "overlay" + (blocked ? " show" : "");
@@ -194,7 +189,6 @@ const PAGE = `<!doctype html>
 				},
 				onStateChange: function () { report(); },
 				onError: function (e) {
-					// 100: removed, 101 / 150: the owner forbids embedding
 					if (Date.now() - lastError < 500) return;
 					lastError = Date.now();
 					el("now").textContent = T.error;

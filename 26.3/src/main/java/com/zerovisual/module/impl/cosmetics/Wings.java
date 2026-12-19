@@ -18,9 +18,8 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 
-/** Translucent gradient wings on your back that slowly flap (third person and other players). */
 public class Wings extends Module {
-	/** Outline of the right wing (x outwards, y up), root at (0, 0). Alternating radii give the feather tips. */
+
 	private static final float[][] SHAPE = {
 		{0.10f, 0.22f}, {0.32f, 0.42f}, {0.55f, 0.55f}, {0.78f, 0.58f}, {0.95f, 0.50f}, {1.00f, 0.32f},
 		{0.86f, 0.20f}, {0.98f, 0.05f}, {0.80f, -0.04f}, {0.88f, -0.20f}, {0.66f, -0.24f}, {0.70f, -0.42f},
@@ -36,7 +35,6 @@ public class Wings extends Module {
 		super("Wings", "Wings on your back (third-person view)", Category.COSMETICS);
 	}
 
-	/** 0 = Angel, 1 = Dragon; also travels to other players. */
 	public int styleIndex() {
 		return style.is("Dragon") ? 1 : 0;
 	}
@@ -73,7 +71,7 @@ public class Wings extends Module {
 
 			Vec3 pos = player.getPosition(tickDelta);
 			float bodyYaw = Mth.rotLerp(tickDelta, player.yBodyRotO, player.yBodyRot);
-			// faster flapping while moving
+
 			double speed = player.getDeltaMovement().horizontalDistance();
 			boolean dragon = "Dragon".equals(styleName);
 			float beat = dragon ? 0.6f : 1f;
@@ -91,10 +89,9 @@ public class Wings extends Module {
 
 	}
 
-	/** @param side 1 = right wing, -1 = left wing */
 	private void drawWing(Matrix4f base, int side, float flapDegrees, boolean dragonStyle, int accent, int light) {
 		float s = size.getFloat();
-		// hinge near the spine, the wing tips swing backwards (-z, away from the body) around the vertical axis
+
 		Matrix4f m = new Matrix4f(base)
 			.translate(side * 0.08f, 0, 0)
 			.rotateY((float) Math.toRadians(side * flapDegrees))
@@ -112,7 +109,7 @@ public class Wings extends Module {
 		int root = ColorUtil.withAlpha(accent, 0.85f);
 		int edge = ColorUtil.withAlpha(light, 0.9f);
 		WorldRender.geometry(ZvPipelines.WORLD_COLOR_TYPE, buffer -> {
-			// the membrane: quads from the root to two neighbouring outline points
+
 			for (int i = 0; i + 1 < SHAPE.length; i++) {
 				float[] p0 = SHAPE[i], p1 = SHAPE[i + 1];
 				buffer.addVertex(m, 0, 0, 0).setColor(root);
@@ -120,7 +117,7 @@ public class Wings extends Module {
 				buffer.addVertex(m, p1[0], p1[1], 0).setColor(membrane(p1, accent, light));
 				buffer.addVertex(m, p1[0], p1[1], 0).setColor(membrane(p1, accent, light));
 			}
-			// the outline, closed through the root
+
 			float px = 0, py = 0;
 			for (float[] p : SHAPE) {
 				WorldRender.line(buffer, m, px, py, p[0], p[1], 0.012f, edge, edge);
@@ -128,7 +125,7 @@ public class Wings extends Module {
 				py = p[1];
 			}
 			WorldRender.line(buffer, m, px, py, 0, 0, 0.012f, edge, edge);
-			// a few feather lines from the root
+
 			for (int i = 1; i < SHAPE.length; i += 3) {
 				WorldRender.line(buffer, m, 0, 0, SHAPE[i][0] * 0.85f, SHAPE[i][1] * 0.85f, 0.008f,
 					ColorUtil.withAlpha(light, 0.35f), ColorUtil.withAlpha(light, 0.05f));

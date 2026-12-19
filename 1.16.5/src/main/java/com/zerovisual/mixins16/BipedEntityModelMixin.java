@@ -17,7 +17,6 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Turns the vanilla player model into the emote pose while the player dances. */
 @Mixin(BipedEntityModel.class)
 public abstract class BipedEntityModelMixin {
 	private static final EmotePose POSE = new EmotePose();
@@ -99,11 +98,22 @@ public abstract class BipedEntityModelMixin {
 	@Inject(method = "setAngles", at = @At("TAIL"))
 	private void zerovisual$miniMeIdle(LivingEntity entity, float limbAngle, float limbDistance, float tickDelta,
 									   float animationProgress, float headYaw, CallbackInfo ci) {
+		if (entity != null && entity == com.zerovisual.killfx.CapturedBody.strikeTarget) {
+			float angle = com.zerovisual.killfx.CapturedBody.strikeSpread;
+			BipedEntityModel<?> rig = (BipedEntityModel<?>) (Object) this;
+			rig.rightArm.pitch = rig.leftArm.pitch = 0;
+			rig.rightArm.yaw = rig.leftArm.yaw = 0;
+			rig.rightArm.roll = 1.97f * angle;
+			rig.leftArm.roll = -1.97f * angle;
+			rig.rightLeg.roll = 0.72f * angle;
+			rig.leftLeg.roll = -0.72f * angle;
+			return;
+		}
 		if (entity != Pet.posedEntity || Pet.poseBlend <= 0.001f) return;
 		BipedEntityModel<?> model = (BipedEntityModel<?>) (Object) this;
 		float k = Pet.poseBlend, t = Pet.poseTime;
 		if (Pet.posedSitting) {
-			// sitting on the floor: legs stretched forward, hands on the knees
+
 			model.rightLeg.pitch = -1.45f;
 			model.leftLeg.pitch = -1.45f;
 			model.rightLeg.yaw = 0.08f;

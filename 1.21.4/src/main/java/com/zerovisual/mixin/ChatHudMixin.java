@@ -48,14 +48,11 @@ public class ChatHudMixin {
 		return tweaks != null && tweaks.timestamps.get() ? tweaks.addTimestamp(message) : message;
 	}
 
-	/** Ordinal 1 is the text background opacity (0 is chat opacity, 2 line spacing). */
 	@ModifyExpressionValue(method = "render", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/option/SimpleOption;getValue()Ljava/lang/Object;", ordinal = 1))
 	private Object zerovisual$background(Object value) {
 		ChatTweaks tweaks = zerovisual$tweaks();
 		return tweaks != null ? (Object) tweaks.background.get() : value;
 	}
-
-	// slide-in: shift the background, indicator and text of a line by the same offset
 
 	@WrapOperation(method = "render", at = {
 		@At(value = "INVOKE", target = "Lnet/minecraft/client/gui/DrawContext;fill(IIIII)V", ordinal = 0),
@@ -90,10 +87,9 @@ public class ChatHudMixin {
 		return result;
 	}
 
-	// ChatHeads: find the sender while the message is split into lines and remember which lines belong to it
-
 	@Inject(method = "addVisibleMessage", at = @At("HEAD"))
 	private void zerovisual$headsBegin(ChatHudLine message, CallbackInfo ci) {
+		com.zerovisual.module.impl.minigames.MiniGameHud.announcement(message.content().getString());
 		ChatHeads heads = zerovisual$heads();
 		if (heads != null) heads.beginMessage(message.content());
 	}
@@ -132,7 +128,6 @@ public class ChatHudMixin {
 		return tweaks != null && line != null ? tweaks.lineOffset(line) : 0;
 	}
 
-	/** Fades the color in while the line slides (offset goes from -40 to 0). */
 	@Unique
 	private static int zerovisual$fade(int color, float offset) {
 		float t = 1f + offset / 40f;

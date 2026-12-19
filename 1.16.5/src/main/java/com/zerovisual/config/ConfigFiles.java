@@ -7,7 +7,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 
-/** Replace only a fully written config; failed writes leave the previous file intact. */
 final class ConfigFiles {
     private ConfigFiles() { }
     static void write(Path target, String json) throws IOException {

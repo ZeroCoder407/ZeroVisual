@@ -13,7 +13,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(EntityRenderDispatcher.class)
 public class EntityRenderDispatcherMixin {
-	/** KillEffect (black hole) draws its own copy of the dying entity, so the real one is hidden meanwhile. */
+
 	@Inject(method = "shouldRender", at = @At("HEAD"), cancellable = true)
 	private <E extends Entity> void zerovisual$hideDying(E entity, Frustum frustum, double x, double y, double z, CallbackInfoReturnable<Boolean> cir) {
 		ZeroVisualClient client = ZeroVisualClient.get();
@@ -22,7 +22,7 @@ public class EntityRenderDispatcherMixin {
 			cir.setReturnValue(false);
 			return;
 		}
-		// EntityCulling skips entities beyond its distance
+
 		EntityCulling culling = client.modules().get(EntityCulling.class);
 		if (culling.isEnabled() && culling.hides(entity, x, y, z)) cir.setReturnValue(false);
 	}

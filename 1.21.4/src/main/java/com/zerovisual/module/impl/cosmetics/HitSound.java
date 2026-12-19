@@ -14,10 +14,6 @@ import net.minecraft.util.Identifier;
 
 import java.util.Random;
 
-/**
- * A sound when you hit an entity. Played only for you.
- * "Custom" uses the sound event zerovisual:hit.custom, which a resource pack can replace with any .ogg.
- */
 public class HitSound extends Module {
 	private static final SoundEvent CUSTOM = SoundEvent.of(Identifier.of(ZeroVisualClient.MOD_ID, "hit.custom"));
 
@@ -53,7 +49,7 @@ public class HitSound extends Module {
 				pitch = 1f;
 			}
 			default -> {
-				// a short, high anvil clink
+
 				event = SoundEvents.BLOCK_ANVIL_LAND;
 				pitch = 1.9f;
 			}

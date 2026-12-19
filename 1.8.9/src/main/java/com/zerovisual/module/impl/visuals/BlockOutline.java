@@ -19,7 +19,6 @@ import net.minecraft.util.BlockPos;
 import net.minecraft.util.MovingObjectPosition;
 import org.lwjgl.opengl.GL11;
 
-/** Colored outline and translucent fill of the targeted block, replacing the vanilla black lines. */
 public class BlockOutline extends Module {
 	public final BooleanSetting useAccent = add(new BooleanSetting("Accent color", true));
 	public final ColorSetting color = add(new ColorSetting("Color", 0xFF8B5CF6)
@@ -33,7 +32,6 @@ public class BlockOutline extends Module {
 		super("BlockOutline", "Colored outline and fill of the targeted block", Category.VISUALS);
 	}
 
-	/** From DrawBlockHighlightEvent; @return false to keep the vanilla outline */
 	public boolean render(MovingObjectPosition target, Entity viewer, float partialTicks) {
 		if (mc.theWorld == null || target == null || target.typeOfHit != MovingObjectPosition.MovingObjectType.BLOCK) return false;
 		BlockPos pos = target.getBlockPos();

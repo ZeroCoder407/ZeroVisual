@@ -11,7 +11,6 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Ambience tints the vanilla sky color. */
 @Mixin(SkyRenderer.class)
 public class ClientWorldMixin {
 	@Inject(method = "extractRenderState", at = @At("TAIL"))

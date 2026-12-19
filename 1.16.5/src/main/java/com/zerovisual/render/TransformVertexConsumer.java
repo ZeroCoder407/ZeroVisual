@@ -2,7 +2,6 @@ package com.zerovisual.render;
 
 import net.minecraft.client.render.VertexConsumer;
 
-/** Transforms text vertices into a world plane before submitting them. */
 public final class TransformVertexConsumer implements VertexConsumer {
 	private final VertexConsumer delegate;
 	private final org.joml.Matrix4f matrix;

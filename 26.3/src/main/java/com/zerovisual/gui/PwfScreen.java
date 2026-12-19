@@ -19,10 +19,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.util.HttpUtil;
 import org.jetbrains.annotations.Nullable;
 
-/**
- * Play With Friends. Host: opens the world to LAN, shows the invite code and takes the friend's answer code.
- * Friend: takes the invite, shows the answer code and joins once the direct connection is up.
- */
 public class PwfScreen extends Screen {
 	private static final int W = 320, H = 252;
 
@@ -42,12 +38,10 @@ public class PwfScreen extends Screen {
 		this.host = host;
 	}
 
-	/** From the pause menu of a singleplayer world. */
 	public static PwfScreen host(@Nullable Screen parent) {
 		return new PwfScreen(parent, true);
 	}
 
-	/** From the multiplayer screen. */
 	public static PwfScreen join(@Nullable Screen parent) {
 		return new PwfScreen(parent, false);
 	}
@@ -73,7 +67,7 @@ public class PwfScreen extends Screen {
 				onClose();
 				return;
 			}
-			// the same as "Open to LAN"; guests do not get commands
+
 			if (!server.isPublished()) server.publishServer(MinecraftServer.MultiplayerScope.LAN, false, HttpUtil.getAvailablePort());
 			server.setUsesAuthentication(!noLicense().get());
 			if (session == null) session = PwfManager.currentHost(server.getPort());
@@ -220,7 +214,6 @@ public class PwfScreen extends Screen {
 		};
 	}
 
-	/** NAT type and router port forwarding of one side, or "..." while unknown. */
 	private static String netText(com.zerovisual.pwf.InviteCode.NetInfo net) {
 		if (net == null) return "...";
 		String nat = net.publicIndex() < 0 ? t("net_offline", "no internet address").getString()
@@ -230,7 +223,6 @@ public class PwfScreen extends Screen {
 		return nat + ", " + port + (net.vpn() ? ", VPN" : "");
 	}
 
-	/** Through a VPN the friend reaches the VPN server instead of this computer: the most common reason it fails. */
 	private String vpnHint() {
 		if (session == null || session.state() == PwfSession.State.CONNECTED) return "";
 		var you = session.localNet();
@@ -240,7 +232,6 @@ public class PwfScreen extends Screen {
 		return "";
 	}
 
-	/** What to try when the direct connection failed. */
 	private String failureHint() {
 		if (session == null || session.state() != PwfSession.State.FAILED || !"no_direct".equals(session.message())) return "";
 		var you = session.localNet();

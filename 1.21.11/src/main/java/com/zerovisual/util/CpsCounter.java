@@ -4,7 +4,6 @@ import com.mojang.blaze3d.platform.InputConstants;
 import java.util.ArrayDeque;
 import java.util.Deque;
 
-/** Clicks per second for the left and right mouse buttons, fed from MouseMixin. */
 public final class CpsCounter {
 	private static final Deque<Long> LEFT = new ArrayDeque<>();
 	private static final Deque<Long> RIGHT = new ArrayDeque<>();

@@ -4,10 +4,10 @@ in vec2 localPos;
 in vec4 vertexColor;
 
 uniform vec4 ColorModulator;
-uniform vec2 Size;       // half extents
+uniform vec2 Size;
 uniform float Radius;
-uniform float Thickness; // > 0: outline only
-uniform float Softness;  // > 0: blurred edge (shadows / glow)
+uniform float Thickness;
+uniform float Softness;
 
 out vec4 fragColor;
 

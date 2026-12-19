@@ -9,7 +9,6 @@ import org.spongepowered.asm.mixin.injection.Redirect;
 
 import java.nio.FloatBuffer;
 
-/** HitColor: the four components of the red hurt tint are the first four values put into the brightness buffer. */
 @Mixin(RendererLivingEntity.class)
 public class RendererLivingEntityMixin {
 	@Redirect(method = "setBrightness", at = @At(value = "INVOKE", target = "Ljava/nio/FloatBuffer;put(F)Ljava/nio/FloatBuffer;", ordinal = 0, remap = false))
@@ -32,7 +31,6 @@ public class RendererLivingEntityMixin {
 		return buffer.put(component(24, value));
 	}
 
-	/** One byte of the HitColor color as 0..1, or the vanilla value while the module is off. */
 	private static float component(int shift, float vanilla) {
 		ZeroVisualClient client = ZeroVisualClient.get();
 		if (client == null) return vanilla;

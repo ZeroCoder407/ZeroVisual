@@ -1,6 +1,3 @@
-# ZeroVisual: what plays in Windows (the media overlay next to the volume: Yandex Music, VK in a browser, Spotify, ...)
-# and its buttons. Started by the game (SystemMedia.java); one JSON object per line on stdout, commands on stdin:
-# play, pause, toggle, next, previous, seek <ms>, quit. Only Windows' own media API, nothing is sent anywhere.
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
 [Console]::InputEncoding = [Text.Encoding]::UTF8
@@ -25,14 +22,12 @@ function Out($object) {
 }
 
 $manager = Await ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager]::RequestAsync()) ([Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager])
-# Console.In reads synchronously even through ReadLineAsync: a StreamReader on the raw stream does not block the loop
 $stdin = New-Object IO.StreamReader([Console]::OpenStandardInput(), [Text.Encoding]::UTF8)
 $pending = $stdin.ReadLineAsync()
 $lastKey = ''
 $lastSent = 0
 
 while ($true) {
-	# commands from the game
 	while ($pending.IsCompleted) {
 		$line = $pending.Result
 		if ($null -eq $line -or $line -eq 'quit') { exit 0 }
@@ -64,7 +59,6 @@ while ($true) {
 			$key = "$($session.SourceAppUserModelId)|$($props.Artist)|$($props.Title)"
 			$now = [Environment]::TickCount
 			$status = "$($info.PlaybackStatus)".ToLowerInvariant()
-			# the position as of now: apps report it now and then, with the time of the report
 			$position = $time.Position.TotalMilliseconds
 			if ($status -eq 'playing' -and $time.LastUpdatedTime.Year -gt 2000) {
 				$position += ([DateTimeOffset]::Now - $time.LastUpdatedTime).TotalMilliseconds
@@ -87,7 +81,6 @@ while ($true) {
 			}
 			if ($key -ne $lastKey) {
 				$lastKey = $key
-				# the cover, once per track
 				$cover = ''
 				if ($null -ne $props.Thumbnail) {
 					try {

@@ -20,20 +20,9 @@ import java.util.List;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
-/**
- * Tells official ZeroVisual builds from rebuilt or modified ones.
- * <p>
- * Official jars carry {@value #SIGNATURE_ENTRY}: an Ed25519 signature, made with the project's private key,
- * of a digest over every other file in the jar (see the {@code signModJar} task in build.gradle, which computes
- * the same digest). Any build without a valid signature shows "Unofficial build" on screen.
- * <p>
- * This is not protection: ZeroVisual is free software under GPL-3.0 and anyone may change it, including
- * removing this check. It only makes unmodified official builds recognizable, so a modified client
- * (for example one with cheats added) is not mistaken for ZeroVisual. See TRADEMARKS.md.
- */
 public final class BuildVerifier {
 	public static final String SIGNATURE_ENTRY = "META-INF/zerovisual.sig";
-	/** Public half of the release signing key (X.509, base64): the raw key is its last 32 bytes. */
+
 	private static final String PUBLIC_KEY = "MCowBQYDK2VwAyEA3A6uP7I92SVsx2GOJT0y+J8EAPvca5qjNQsTciEhd9w=";
 
 	public enum Status {
@@ -53,7 +42,6 @@ public final class BuildVerifier {
 		return status == Status.UNOFFICIAL;
 	}
 
-	/** Checks the signature on a background thread (reading the jar takes a moment). */
 	public static void start() {
 		Object deobfuscated = Launch.blackboard == null ? null : Launch.blackboard.get("fml.deobfuscatedEnvironment");
 		if (Boolean.TRUE.equals(deobfuscated)) {
@@ -72,15 +60,11 @@ public final class BuildVerifier {
 		thread.start();
 	}
 
-	// ---- on screen ----
-
-	/** Small mark at the top of the in-game HUD, visible on screenshots and videos. */
 	public static void renderHudMark(DrawContext ctx) {
 		if (!isUnofficial()) return;
 		Render2D.centeredText(ctx, Lang.get("zerovisual.build.unofficial"), ctx.getScaledWindowWidth() / 2f, 2, 0xB0FF5C6C);
 	}
 
-	/** Warning at the bottom of the title screen. */
 	public static void renderTitleWarning(DrawContext ctx, int width, int height) {
 		if (!isUnofficial()) return;
 		String title = Lang.get("zerovisual.build.unofficial");
@@ -93,7 +77,6 @@ public final class BuildVerifier {
 		Render2D.centeredText(ctx, hint, width / 2f, y + 15, 0xFFB8B8C8);
 	}
 
-	/** The jar the mod was loaded from: the code source of this class, "file:" or "jar:file:...!/". */
 	private static File jarFile() throws Exception {
 		URL location = BuildVerifier.class.getProtectionDomain().getCodeSource().getLocation();
 		String url = location.toString();
@@ -123,10 +106,6 @@ public final class BuildVerifier {
 		}
 	}
 
-	/**
-	 * SHA-256 over all files except the signature, sorted by name: name, a zero byte, SHA-256 of the content.
-	 * Must stay identical to the digest in build.gradle.
-	 */
 	private static byte[] digest(ZipFile jar) throws IOException, java.security.NoSuchAlgorithmException {
 		List<ZipEntry> entries = new ArrayList<ZipEntry>();
 		Enumeration<? extends ZipEntry> all = jar.entries();

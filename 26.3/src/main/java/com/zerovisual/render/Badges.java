@@ -11,7 +11,6 @@ import net.minecraft.world.entity.EntityAttachment;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 
-/** The small ZeroVisual plate above the name tag of every player in the room who runs the mod. */
 public final class Badges {
 	private static final float SCALE = 0.0165f;
 

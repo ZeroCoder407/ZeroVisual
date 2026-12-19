@@ -1,0 +1,119 @@
+package com.zerovisual.emote;
+
+import com.google.gson.JsonObject;
+import com.zerovisual.ZeroVisualClient;
+import com.zerovisual.gui.Theme;
+import com.zerovisual.module.impl.cosmetics.Halo;
+import com.zerovisual.module.impl.cosmetics.Wings;
+import com.zerovisual.module.impl.visuals.ChinaHat;
+
+import java.util.Map;
+import java.util.Objects;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+
+public final class Looks {
+	private static final long SEND_GAP_MS = 400;
+
+	public record Look(boolean halo, int haloColor, boolean wings, int wingStyle, boolean hat, int accent) {
+	}
+
+	private static final Map<UUID, Look> OTHERS = new ConcurrentHashMap<>();
+
+	private static final Look EMPTY = new Look(false, 0, false, 0, false, 0);
+	private static Look sent;
+	private static int sentGeneration = -1;
+	private static long lastSend;
+	private static boolean sentClear;
+
+	private Looks() {
+	}
+
+	public static void receive(UUID player, JsonObject message) {
+		if (!message.has("cos") || !message.get("cos").isJsonObject()) {
+			OTHERS.remove(player);
+			return;
+		}
+		JsonObject cos = message.getAsJsonObject("cos");
+		try {
+			OTHERS.put(player, new Look(
+				cos.has("h") && cos.get("h").getAsBoolean(),
+				cos.has("hc") ? (int) cos.get("hc").getAsLong() : 0,
+				cos.has("w") && cos.get("w").getAsBoolean(),
+				cos.has("ws") ? cos.get("ws").getAsInt() : 0,
+				cos.has("c") && cos.get("c").getAsBoolean(),
+				cos.has("a") ? (int) cos.get("a").getAsLong() : 0));
+		} catch (RuntimeException ignored) {
+			OTHERS.remove(player);
+		}
+	}
+
+	public static Look of(UUID player) {
+		return OTHERS.get(player);
+	}
+
+	public static boolean known(UUID player) {
+		return OTHERS.containsKey(player);
+	}
+
+	public static void clearOthers() {
+		OTHERS.clear();
+	}
+
+	public static void clear() {
+		OTHERS.clear();
+		sent = null;
+		sentGeneration = -1;
+		sentClear = false;
+	}
+
+	public static void tick(boolean room, boolean share) {
+		if (!room) {
+			sent = null;
+			sentClear = false;
+			return;
+		}
+		long now = System.currentTimeMillis();
+		if (!share) {
+
+			if (!sentClear || EmoteSync.generation() != sentGeneration) {
+				JsonObject clear = new JsonObject();
+				clear.addProperty("t", "look");
+				EmoteSync.sendRaw(clear.toString());
+				sentClear = true;
+				sent = null;
+				sentGeneration = EmoteSync.generation();
+				lastSend = now;
+			}
+			return;
+		}
+		sentClear = false;
+		Look mine = own();
+		boolean changed = !Objects.equals(mine, sent) || EmoteSync.generation() != sentGeneration;
+		if (!changed || now - lastSend < SEND_GAP_MS) return;
+
+		JsonObject message = new JsonObject();
+		message.addProperty("t", "look");
+		JsonObject cos = new JsonObject();
+		cos.addProperty("h", mine.halo());
+		cos.addProperty("hc", mine.haloColor());
+		cos.addProperty("w", mine.wings());
+		cos.addProperty("ws", mine.wingStyle());
+		cos.addProperty("c", mine.hat());
+		cos.addProperty("a", mine.accent());
+		message.add("cos", cos);
+		EmoteSync.sendRaw(message.toString());
+		sent = mine;
+		sentGeneration = EmoteSync.generation();
+		lastSend = now;
+	}
+
+	private static Look own() {
+		ZeroVisualClient client = ZeroVisualClient.get();
+		if (client == null) return null;
+		Halo halo = client.modules().get(Halo.class);
+		Wings wings = client.modules().get(Wings.class);
+		ChinaHat hat = client.modules().get(ChinaHat.class);
+		return new Look(halo.isEnabled(), halo.colorForSelf(), wings.isEnabled(), wings.styleIndex(), hat.isEnabled(), Theme.accent());
+	}
+}

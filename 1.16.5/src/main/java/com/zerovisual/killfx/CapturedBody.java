@@ -7,11 +7,15 @@ import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.util.math.Vec3d;
 
-/**
- * A captured dying entity: the real entity is hidden by KillEffect while the effect keeps drawing
- * the body itself through its own renderer.
- */
 public final class CapturedBody {
+	public static Object strikeTarget;
+	public static float strikeSpread;
+
+	public void poseStrike(float spread) {
+		strikeTarget = spread > 0 ? entity : null;
+		strikeSpread = spread;
+	}
+
 	@SuppressWarnings("rawtypes")
 	public final EntityRenderer renderer;
 	public final LivingEntity entity;
@@ -44,5 +48,21 @@ public final class CapturedBody {
 		matrices.translate(offset.x, offset.y, offset.z);
 		renderer.render(entity, entity.yaw, 1f, matrices, consumers, light);
 		consumers.draw();
+	}
+
+	@SuppressWarnings("unchecked")
+	public void petals(MatrixStack matrices, VertexConsumerProvider.Immediate buffers, float cut) {
+		org.joml.Matrix4f inverse = com.zerovisual.render.Render2D.toMatrix(matrices.peek().getModel()).invert();
+		VertexConsumerProvider clipped = layer -> new PetalClip(buffers.getBuffer(layer),
+			inverse.m01(), inverse.m11(), inverse.m21(), cut - inverse.m31());
+		int death = entity.deathTime, hurt = entity.hurtTime;
+		try {
+			entity.deathTime = entity.hurtTime = 0;
+			renderer.render(entity, entity.yaw, 1f, matrices, clipped, light);
+			buffers.draw();
+		} finally {
+			entity.deathTime = death;
+			entity.hurtTime = hurt;
+		}
 	}
 }

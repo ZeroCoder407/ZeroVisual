@@ -1,10 +1,5 @@
 package com.zerovisual.emote;
 
-/**
- * One emote: a function from time to pose. {@code duration} of a looping emote is the length of one cycle.
- * Players in a {@code group} emote dance to one beat; {@code groupSize 0} means everyone together,
- * {@code groupSize 2} makes pairs (the first two to start dance as one pair, the next two as another).
- */
 public final class Emote {
 	final String id;
 	final String name;

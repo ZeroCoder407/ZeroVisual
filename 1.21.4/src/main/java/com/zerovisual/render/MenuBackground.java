@@ -11,7 +11,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
 
-/** Dark menu background with logo stars falling like snow. Replaces the vanilla panorama. */
 public final class MenuBackground {
 	private static final Identifier STAR = Identifier.of(ZeroVisualClient.MOD_ID, "textures/gui/star.png");
 	private static final int TEXTURE_SIZE = 64;
@@ -39,7 +38,6 @@ public final class MenuBackground {
 		int a = Math.round(255 * alpha);
 		ctx.fillGradient(0, 0, width, height, (a << 24) | 0x07070C, (a << 24) | 0x0E0A1A);
 
-		// Two slowly drifting glows, blue on the left and purple on the right
 		float prev = Render2D.getAlpha();
 		Render2D.setAlpha(alpha);
 		float drift = (float) Math.sin(time * 0.25) * width * 0.04f;
@@ -83,7 +81,7 @@ public final class MenuBackground {
 		}
 
 		void respawn(int width, int height, boolean anywhere) {
-			// depth 0 = far (small, slow, dim), 1 = near
+
 			float depth = RANDOM.nextFloat();
 			size = 4 + depth * 11;
 			fallSpeed = 10 + depth * 38;

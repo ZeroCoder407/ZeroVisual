@@ -14,10 +14,6 @@ import net.minecraft.client.multiplayer.GuiConnecting;
 import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.server.integrated.IntegratedServer;
 
-/**
- * Play with friends: the host sends an invite code, the friend answers with a code, then both games connect
- * directly. Opened from the pause menu (host) and the multiplayer screen (friend).
- */
 public class PwfScreen extends ZvScreen {
 	private static final int W = 320, H = 252;
 
@@ -35,12 +31,10 @@ public class PwfScreen extends ZvScreen {
 		this.host = host;
 	}
 
-	/** From the pause menu of a singleplayer world. */
 	public static PwfScreen host(GuiScreen parent) {
 		return new PwfScreen(parent, true);
 	}
 
-	/** From the multiplayer screen. */
 	public static PwfScreen join(GuiScreen parent) {
 		return new PwfScreen(parent, false);
 	}
@@ -66,8 +60,7 @@ public class PwfScreen extends ZvScreen {
 				close();
 				return;
 			}
-			// the same as "Open to LAN", keeping the game mode and the cheat setting of the world
-			// the port comes back through IntegratedServerMixin
+
 			if (!server.getPublic()) server.shareToLAN(client.playerController.getCurrentGameType(), client.theWorld.getWorldInfo().areCommandsAllowed());
 			server.setOnlineMode(!noLicense().get());
 			if (session == null) session = PwfManager.currentHost(PwfManager.lanPort());
@@ -111,7 +104,6 @@ public class PwfScreen extends ZvScreen {
 		return addWidget(f);
 	}
 
-	/** The dark box behind a text field. */
 	private static final class FieldFrame extends Widget {
 		private final TextField field;
 
@@ -227,7 +219,6 @@ public class PwfScreen extends ZvScreen {
 		}
 	}
 
-	/** NAT type and router port forwarding of one side, or "..." while unknown. */
 	private static String netText(InviteCode.NetInfo net) {
 		if (net == null) return "...";
 		String nat = net.publicIndex() < 0 ? t("net_offline", "no internet address")
@@ -237,7 +228,6 @@ public class PwfScreen extends ZvScreen {
 		return nat + ", " + port + (net.vpn() ? ", VPN" : "");
 	}
 
-	/** Through a VPN the friend reaches the VPN server instead of this computer: the most common reason it fails. */
 	private String vpnHint() {
 		if (session == null || session.state() == PwfSession.State.CONNECTED) return "";
 		InviteCode.NetInfo you = session.localNet(), friend = session.remoteNet();
@@ -246,7 +236,6 @@ public class PwfScreen extends ZvScreen {
 		return "";
 	}
 
-	/** What to try when the direct connection failed. */
 	private String failureHint() {
 		if (session == null || session.state() != PwfSession.State.FAILED || !"no_direct".equals(session.message())) return "";
 		InviteCode.NetInfo you = session.localNet(), friend = session.remoteNet();

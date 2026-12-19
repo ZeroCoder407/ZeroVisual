@@ -20,10 +20,6 @@ import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-/**
- * Slide-in of new chat lines (ChatTweaks) and sender heads (ChatHeads): the line background and text of the
- * line that is drawn right now are shifted, and the head is drawn in front of the text.
- */
 @Mixin(targets = "net.minecraft.client.gui.components.ChatComponent$DrawingBackgroundGraphicsAccess")
 public class ChatGraphicsAccessMixin {
 	@Shadow
@@ -93,7 +89,6 @@ public class ChatGraphicsAccessMixin {
 		return heads.isEnabled() ? heads : null;
 	}
 
-	/** Fades the color in while the line slides (offset goes from -40 to 0). */
 	@Unique
 	private static int zerovisual$fade(int color, float offset) {
 		float t = 1f + offset / 40f;

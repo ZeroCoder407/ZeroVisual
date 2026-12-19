@@ -24,16 +24,11 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-/**
- * The TTF fonts of the menu, which 1.8.9 cannot load itself. Glyphs are rendered with AWT at the pixel size of the
- * current GUI scale, so they land on whole screen pixels, and kept in texture pages. Metrics match the vanilla font:
- * 9 units high, baseline at 7.5 (the newer versions shift the TTF fonts by half a unit).
- */
 public final class TtfFont {
 	private static final Map<String, TtfFont> FONTS = new HashMap<String, TtfFont>();
 	private static final int PAGE = 1024;
 	private static final float SIZE = 9, BASELINE = 7.5f;
-	/** Vanilla § colors 0..f. */
+
 	private static final int[] FORMAT_COLORS = new int[16];
 
 	static {
@@ -52,7 +47,6 @@ public final class TtfFont {
 		this.fonts = fonts;
 	}
 
-	/** The font {@code assets/zerovisual/font/<name>_latin.ttf} plus its Cyrillic file, or null if it cannot be read. */
 	public static TtfFont get(String name) {
 		if (FONTS.containsKey(name)) return FONTS.get(name);
 		TtfFont font = null;
@@ -160,7 +154,6 @@ public final class TtfFont {
 		}
 	}
 
-	/** The glyphs at one pixel size. */
 	private final class Cache {
 		final int scale;
 		final Font[] sized = new Font[fonts.length];

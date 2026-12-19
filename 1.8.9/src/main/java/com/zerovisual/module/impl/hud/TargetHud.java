@@ -16,9 +16,8 @@ import net.minecraft.util.MovingObjectPosition;
 
 import java.util.Locale;
 
-/** Card with the health, distance and armor of the entity you fight or look at. */
 public class TargetHud extends HudModule {
-	/** getEquipmentInSlot: helmet 4 down to boots 1, then the held item 0. */
+
 	private static final int[] ARMOR = {4, 3, 2, 1, 0};
 	private static final float W = 150;
 	private static final float H = 46;
@@ -43,7 +42,7 @@ public class TargetHud extends HudModule {
 		if (onLook.get() && hit != null && hit.typeOfHit == MovingObjectPosition.MovingObjectType.ENTITY && hit.entityHit instanceof EntityLivingBase) {
 			return (EntityLivingBase) hit.entityHit;
 		}
-		// preview on yourself while positioning in the chat
+
 		if (isEditing()) return mc.thePlayer;
 		return null;
 	}
@@ -131,7 +130,7 @@ public class TargetHud extends HudModule {
 			AbstractClientPlayer player = (AbstractClientPlayer) entity;
 			net.minecraft.client.renderer.GlStateManager.color(1, 1, 1, Render2D.getAlpha());
 			com.zerovisual.util.Skins.drawHead(player.getLocationSkin(), (int) x + 3, (int) y + 3, (int) size - 6);
-			// red flash while hurt
+
 			if (player.hurtTime > 0) Render2D.rect(ctx, x + 3, y + 3, size - 6, size - 6, 2, ColorUtil.withAlpha(0xFF3040, player.hurtTime / 10f * 0.5f));
 		} else {
 			Render2D.gradientV(ctx, x + 3, y + 3, size - 6, size - 6, 4, Theme.accentLight(), Theme.accent());

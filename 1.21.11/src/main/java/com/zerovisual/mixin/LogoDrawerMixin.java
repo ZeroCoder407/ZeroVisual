@@ -15,7 +15,6 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** ZeroVisual wordmark instead of the "MINECRAFT / Java Edition" logo. */
 @Mixin(LogoRenderer.class)
 public class LogoDrawerMixin {
 	@Unique
@@ -30,7 +29,7 @@ public class LogoDrawerMixin {
 		ZeroVisualClient client = ZeroVisualClient.get();
 		if (client == null || !client.modules().get(MainMenu.class).customLogo.get()) return;
 		int color = ARGB.white(keepLogoThroughFade ? 1f : alpha);
-		// same footprint as the vanilla logo: 256 wide, texture is 4:1
+
 		context.blit(RenderPipelines.GUI_TEXTURED, ZEROVISUAL_LOGO, screenWidth / 2 - 128, y - 4, 0f, 0f, 256, 64, 256, 64, color);
 		ci.cancel();
 	}

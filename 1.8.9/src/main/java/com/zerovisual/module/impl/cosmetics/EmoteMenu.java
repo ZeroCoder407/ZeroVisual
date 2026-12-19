@@ -24,10 +24,6 @@ import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
 
-/**
- * The emote wheel: hold the key, point at an emote, let go. Moving, jumping, attacking or using an item ends it.
- * Other players with ZeroVisual see the emote through {@link EmoteSync}.
- */
 public class EmoteMenu extends Module {
 	private static final int INVITE_RANGE = 24;
 	private static KeyBinding emoteKey;
@@ -36,7 +32,6 @@ public class EmoteMenu extends Module {
 	public final BooleanSetting thirdPerson = add(new BooleanSetting("Third person", true));
 	public final BooleanSetting sync = add(new BooleanSetting("Show to other players", true));
 
-	/** The camera to go back to after an emote, -1 when the emote did not change it. */
 	private int savedCamera = -1;
 	private boolean wasPlaying;
 	private final Set<UUID> invited = new HashSet<UUID>();
@@ -51,21 +46,18 @@ public class EmoteMenu extends Module {
 		ClientRegistry.registerKeyBinding(emoteKey);
 	}
 
-	/** Whether the key is physically held, also while the wheel (a screen) is open. */
 	public static boolean isKeyHeld() {
 		int code = emoteKey.getKeyCode();
 		if (code < 0) return Mouse.isButtonDown(code + 100);
 		return code > 0 && Keyboard.isKeyDown(code);
 	}
 
-	/** From the wheel. */
 	public void play(Emote emote) {
 		if (mc.thePlayer == null) return;
 		EmoteManager.play(mc.thePlayer.getUniqueID(), emote);
 		if (sync.get()) EmoteSync.sendPlay(emote.id());
 	}
 
-	/** Stops the own emote, for this client and everybody else. */
 	public void stop() {
 		if (mc.thePlayer == null) return;
 		EmoteManager.stop(mc.thePlayer.getUniqueID());
@@ -103,7 +95,7 @@ public class EmoteMenu extends Module {
 			mc.gameSettings.thirdPersonView = 1;
 		}
 		if (!playing && wasPlaying) {
-			// the player is free again: a finished emote tells the others too
+
 			if (sync.get()) EmoteSync.sendStop();
 			if (savedCamera >= 0) mc.gameSettings.thirdPersonView = savedCamera;
 			savedCamera = -1;
@@ -112,7 +104,6 @@ public class EmoteMenu extends Module {
 		inviteToGroups();
 	}
 
-	/** A card when somebody close by starts a group dance: choosing it in the wheel joins them. */
 	private void inviteToGroups() {
 		Emote mine = EmoteManager.current(mc.thePlayer.getUniqueID());
 		for (EntityPlayer player : mc.theWorld.playerEntities) {
@@ -134,11 +125,10 @@ public class EmoteMenu extends Module {
 			|| o.keyBindJump.isKeyDown() || o.keyBindAttack.isKeyDown() || o.keyBindUseItem.isKeyDown();
 	}
 
-	/** What identifies this game for everybody in it: the Play With Friends room, or the server address. */
 	public static String place() {
 		String room = com.zerovisual.pwf.PwfManager.room();
 		if (room != null) return "pwf:" + room;
-		// tests of emotes and music together in a singleplayer world
+
 		String dev = System.getProperty("zerovisual.devRoom");
 		if (dev != null) return "dev:" + dev;
 		ServerData server = mc.getCurrentServerData();

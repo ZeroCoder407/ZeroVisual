@@ -1,6 +1,6 @@
 pluginManagement {
 	repositories {
-		// Essential first: it holds the Loom fork and mirrors what it needs from maven.fabricmc.net, which does not answer from here
+
 		maven { url = 'https://repo.essential.gg/repository/maven-public/' }
 		mavenCentral()
 		gradlePluginPortal()
@@ -10,7 +10,7 @@ pluginManagement {
 	}
 	resolutionStrategy {
 		eachPlugin {
-			// Essential's fork of architectury-loom, the one that still builds Forge 1.8.9
+
 			if (requested.id.id == 'gg.essential.loom') useModule("gg.essential:architectury-loom:${requested.version}")
 		}
 	}

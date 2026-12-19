@@ -17,13 +17,8 @@ import net.minecraft.resources.Identifier;
 
 import java.util.Optional;
 
-/**
- * Render pipelines of ZeroVisual. The rounded shape shader takes its parameters from every vertex
- * (see shaders/core/shape.vsh), so any number of shapes batch into one draw.
- * Depth in 26.x is reversed: nearer is greater, hence GREATER_THAN_OR_EQUAL.
- */
 public final class ZvPipelines {
-	/** Position, color, local position (UV0), radius + thickness (UV3), half size (UV1), softness (LineWidth). */
+
 	public static final VertexFormat SHAPE_FORMAT = VertexFormat.builder(0)
 		.addAttribute("Position", GpuFormat.RGB32_FLOAT)
 		.addAttribute("Color", GpuFormat.RGBA8_UNORM)
@@ -55,37 +50,33 @@ public final class ZvPipelines {
 		.withCull(false)
 		.buildSnippet();
 
-	/** Rounded shapes in the HUD and screens. */
 	public static final RenderPipeline GUI_SHAPE = RenderPipelines.register(
 		RenderPipeline.builder(SHAPE_SNIPPET).withLocation(id("pipeline/gui_shape")).build());
 
-	/** Rounded shapes in the world, hidden behind blocks (no depth writes: they are translucent). */
+	public static final RenderPipeline GUI_GLASS = RenderPipelines.register(
+		RenderPipeline.builder(SHAPE_SNIPPET).withFragmentShader(id("core/glass")).withBindGroupLayout(BindGroupLayouts.SAMPLER0).withLocation(id("pipeline/gui_glass")).build());
+
 	public static final RenderPipeline WORLD_SHAPE = RenderPipelines.register(
 		RenderPipeline.builder(SHAPE_SNIPPET).withLocation(id("pipeline/world_shape"))
 			.withDepthStencilState(new DepthStencilState(CompareOp.GREATER_THAN_OR_EQUAL, false)).build());
 
-	/** Rounded shapes in the world, visible through blocks (waypoints). */
 	public static final RenderPipeline WORLD_SHAPE_SEE_THROUGH = RenderPipelines.register(
 		RenderPipeline.builder(SHAPE_SNIPPET).withLocation(id("pipeline/world_shape_see_through"))
 			.withDepthStencilState(new DepthStencilState(CompareOp.ALWAYS_PASS, false)).build());
 
-	/** Flat colored geometry in the world (stars, wings, cones), as quads. */
 	public static final RenderPipeline WORLD_COLOR = RenderPipelines.register(
 		RenderPipeline.builder(COLOR_SNIPPET).withLocation(id("pipeline/world_color"))
 			.withDepthStencilState(new DepthStencilState(CompareOp.GREATER_THAN_OR_EQUAL, false)).build());
 
-	/** Solid colored geometry in the world that hides what is behind it (the 3D pet). */
 	public static final RenderPipeline WORLD_COLOR_SOLID = RenderPipelines.register(
 		RenderPipeline.builder(COLOR_SNIPPET).withLocation(id("pipeline/world_color_solid"))
 			.withDepthStencilState(new DepthStencilState(CompareOp.GREATER_THAN_OR_EQUAL, true)).build());
 
-	/** Additive colored geometry (glows, accretion disk). */
 	public static final RenderPipeline WORLD_COLOR_ADDITIVE = RenderPipelines.register(
 		RenderPipeline.builder(COLOR_SNIPPET).withLocation(id("pipeline/world_color_additive"))
 			.withColorTargetState(new ColorTargetState(BlendFunction.LIGHTNING))
 			.withDepthStencilState(new DepthStencilState(CompareOp.GREATER_THAN_OR_EQUAL, false)).build());
 
-	// the sky pass draws before the world, without depth (CustomSky through SkyBatch)
 	public static final RenderPipeline SKY_SHAPE = RenderPipelines.register(
 		RenderPipeline.builder(SHAPE_SNIPPET).withLocation(id("pipeline/sky_shape")).build());
 	public static final RenderPipeline SKY_COLOR = RenderPipelines.register(
@@ -107,7 +98,6 @@ public final class ZvPipelines {
 			.withCull(false)
 			.build());
 
-	/** Previous frames over the current one (MotionBlur), color only. */
 	public static final RenderPipeline MOTION_BLUR = RenderPipelines.register(
 		RenderPipeline.builder(RenderPipelines.GLOBALS_SNIPPET)
 			.withBindGroupLayout(BindGroupLayouts.DYNAMIC_TRANSFORMS)
@@ -131,7 +121,6 @@ public final class ZvPipelines {
 	private ZvPipelines() {
 	}
 
-	/** Forces class loading (and pipeline registration) during client init. */
 	public static void init() {
 	}
 

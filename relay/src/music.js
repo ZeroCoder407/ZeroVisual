@@ -1,9 +1,3 @@
-// Music catalog for the ZeroVisual player: searches several free music services through their public APIs and gives
-// the game one simple track list. The audio does not pass through here: the game streams it from the service directly
-// (Audiomack only gets a short redirect, its stream addresses last seconds).
-// YouTube is the exception: it is only found here, the game plays it with the official YouTube player in a browser tab.
-// Keys (wrangler.toml vars or secrets): YOUTUBE_API_KEY, JAMENDO_CLIENT_ID, AUDIUS_API_KEY, OPENVERSE_CLIENT_ID +
-// OPENVERSE_CLIENT_SECRET, AUDIOMACK_CONSUMER_KEY + AUDIOMACK_CONSUMER_SECRET. A service without its key is left out.
 const APP = "ZeroVisual";
 const PER_SERVICE = 15;
 const MAX_RESULTS = 80;
@@ -14,16 +8,14 @@ const SEARCH_TTL = 600;
 const TRACK_TTL = 3600;
 export const TRACK_ID = /^[A-Za-z0-9._:~-]{1,160}$/;
 
-// --- the services; the order is the order of the mixed result list ---
-
 const PROVIDERS = {
 	youtube: {
 		ready: (env) => env.YOUTUBE_API_KEY,
 		search: youtubeSearch,
 		popular: true,
-		// YouTube ranks by meaning itself ("камзонер" finds KAMZ0NER): no word filter
+
 		exact: true,
-		// a search costs 100 of the 10 000 daily quota units: the answer is kept a day
+
 		ttl: (q) => (q ? 86400 : 3600),
 		track: youtubeTrack,
 	},
@@ -55,7 +47,7 @@ const PROVIDERS = {
 		track: jamendoTrack,
 	},
 	openverse: {
-		// the anonymous limit is shared by the whole Cloudflare network and is usually used up: only with an app
+
 		ready: (env) => env.OPENVERSE_CLIENT_ID && env.OPENVERSE_CLIENT_SECRET,
 		search: openverseSearch,
 		popular: false,
@@ -63,7 +55,7 @@ const PROVIDERS = {
 	},
 };
 export const SERVICES = Object.keys(PROVIDERS);
-/** This relay's own address, for the Audiomack stream redirects. */
+
 let origin = "https://zerovisual-relay.zerovisual.workers.dev";
 
 export async function handleMusic(request, env, ctx) {
@@ -72,7 +64,7 @@ export async function handleMusic(request, env, ctx) {
 	origin = url.origin;
 	const svc = url.searchParams.get("svc") ?? "all";
 	const id = url.searchParams.get("id") ?? "";
-	// the country for YouTube charts and search, from the game language
+
 	const regionParam = (url.searchParams.get("region") ?? "").toUpperCase();
 	const region = /^[A-Z]{2}$/.test(regionParam) ? regionParam : "US";
 	let kind;
@@ -85,7 +77,7 @@ export async function handleMusic(request, env, ctx) {
 	if (kind !== "search" && !ready(env, svc)) return json({ error: "not_configured" }, 502);
 
 	if (kind === "stream") {
-		// Audiomack: a fresh, short-lived stream address on every play
+
 		try {
 			const target = await audiomackStream(env, id);
 			return target ? Response.redirect(target, 302) : json({ error: "upstream" }, 502);
@@ -94,7 +86,6 @@ export async function handleMusic(request, env, ctx) {
 		}
 	}
 
-	// the same question within a few minutes is answered from the cache: the services see one request, not thousands
 	const q = (url.searchParams.get("q") ?? "").trim().slice(0, 80);
 	const key = new Request(`https://cache.zerovisual/v5/${kind}/${svc}/${region}/${encodeURIComponent(kind === "track" ? id : q.toLowerCase())}`);
 	const cache = caches.default;
@@ -119,7 +110,6 @@ function ready(env, svc) {
 	return !p.ready || !!p.ready(env);
 }
 
-/** One service's answer, cached on its own: a mixed search must not spend the YouTube quota on every new mix. */
 async function cachedSearch(env, svc, q, region) {
 	const p = PROVIDERS[svc];
 	if (!ready(env, svc)) throw new Error("not_configured");
@@ -132,11 +122,10 @@ async function cachedSearch(env, svc, q, region) {
 	return tracks;
 }
 
-/** Every ready service at once; their lists are mixed one by one, repeats of the same song are left out. */
 async function searchAll(env, q, region) {
 	const names = SERVICES.filter((s) => ready(env, s) && (q || PROVIDERS[s].popular));
 	const results = await Promise.allSettled(names.map((s) => withTimeout(cachedSearch(env, s, q, region), SERVICE_TIMEOUT_MS)));
-	// some services match loosely ("макс корж" gives every Макс): only tracks with the words of the question stay
+
 	const words = q.toLowerCase().split(/\s+/).map(normalize).filter((w) => w.length > 1);
 	const need = words.length <= 3 ? words.length : Math.ceil(words.length * 0.75);
 	const matches = (t) => !words.length || words.filter((w) => normalize(t.artist + " " + t.title).includes(w)).length >= need;
@@ -185,7 +174,6 @@ async function getJson(url, init = {}) {
 	return response.json();
 }
 
-/** One track as the game reads it; null when it is too short, too long (a DJ mix) or has no audio. */
 function track(svc, id, label, title, artist, seconds, stream, page) {
 	const duration = Math.round(Number(seconds));
 	if (!id || !stream || !Number.isFinite(duration) || duration < MIN_SECONDS || duration > MAX_SECONDS) return null;
@@ -201,10 +189,8 @@ function track(svc, id, label, title, artist, seconds, stream, page) {
 	};
 }
 
-// --- YouTube: search and charts of the Data API; the audio is the official player's, in the player page ---
-
 const YOUTUBE = "https://www.googleapis.com/youtube/v3";
-/** Until when the daily quota is used up (it starts again at midnight Pacific time): YouTube is skipped till then. */
+
 let youtubeQuotaUntil = 0;
 
 async function youtubeGet(env, path, params) {
@@ -223,7 +209,7 @@ async function youtubeGet(env, path, params) {
 
 async function youtubeSearch(env, q, region) {
 	if (!q) {
-		// the music videos popular in the country: 1 quota unit
+
 		const body = await youtubeGet(env, "/videos", { part: "snippet,contentDetails,status", chart: "mostPopular", videoCategoryId: "10", regionCode: region, maxResults: "25" });
 		return (body?.items ?? []).map(youtubeTrackOf).filter(Boolean).slice(0, PER_SERVICE);
 	}
@@ -238,7 +224,6 @@ async function youtubeTrack(env, id) {
 	return youtubeVideos(env, [id]);
 }
 
-/** Durations and the embedding permission of videos: 1 quota unit for up to 50. */
 async function youtubeVideos(env, ids) {
 	const body = await youtubeGet(env, "/videos", { part: "snippet,contentDetails,status", id: ids.join(",") });
 	const byId = new Map((body?.items ?? []).map((v) => [v.id, v]));
@@ -252,7 +237,6 @@ function youtubeTrackOf(v) {
 		`youtube:${v.id}`, `https://www.youtube.com/watch?v=${v.id}`);
 }
 
-/** "PT3M25S" in seconds. */
 function isoSeconds(d) {
 	const m = /^P(?:(\d+)D)?T?(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$/.exec(String(d ?? ""));
 	if (!m) return 0;
@@ -263,16 +247,14 @@ function unescapeHtml(s) {
 	return String(s ?? "").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">");
 }
 
-// --- Audius: free full tracks; gated (paid or follower-only) tracks are left out ---
-
 const AUDIUS = "https://api.audius.co/v1";
-/** api.audius.co answers Cloudflare Workers with a challenge page; a browser-like request may pass it. */
+
 const AUDIUS_HEADERS = {
 	"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
 	Origin: "https://audius.co",
 	Referer: "https://audius.co/",
 };
-/** A 403 is remembered: no point in asking again on every search for an hour. */
+
 let audiusBlockedUntil = 0;
 
 function audiusQuery(env, extra) {
@@ -312,8 +294,6 @@ function audiusTrackOf(env, t) {
 		`${AUDIUS}/tracks/${t.id}/stream?${audiusQuery(env, {})}`, t.permalink ? `https://audius.co${t.permalink}` : "https://audius.co");
 }
 
-// --- hearthis.at: DJs and producers, remixes; id = "user:track" (the permalinks) ---
-
 const HEARTHIS = "https://api-v2.hearthis.at";
 
 async function hearthisSearch(env, q) {
@@ -334,8 +314,6 @@ function hearthisTrackOf(t) {
 	return track("hearthis", `${t.user.permalink}:${t.permalink}`, "hearthis.at", t.title, t.user.username, t.duration, t.stream_url, t.permalink_url);
 }
 
-// --- Internet Archive: uploads of everybody; id = "item:n", the n-th MP3 of the item ---
-
 const ARCHIVE = "https://archive.org";
 const ARCHIVE_ITEMS = 6;
 const ARCHIVE_PER_ITEM = 3;
@@ -350,7 +328,7 @@ async function archiveSearch(env, q) {
 	const items = (body.response?.docs ?? []).map((d) => d.identifier).filter(Boolean);
 	const lists = await Promise.allSettled(items.map(async (item) => {
 		const files = await archiveFiles(item);
-		// the files that match the words best, but any of an item whose name itself matched
+
 		const scored = files.map((f, n) => ({ f, n, score: words.filter((w) => (f.title + " " + f.artist + " " + f.name).toLowerCase().includes(w)).length }));
 		scored.sort((a, b) => b.score - a.score);
 		return scored.slice(0, ARCHIVE_PER_ITEM).map((s) => archiveTrackOf(item, s.f, s.n));
@@ -366,11 +344,10 @@ async function archiveTrack(env, id) {
 	return files[n] ? [archiveTrackOf(item, files[n], n)] : [];
 }
 
-/** The MP3 files of an item in a fixed order (the n of the ids), one per song. */
 async function archiveFiles(item) {
 	const body = await getJson(`${ARCHIVE}/metadata/${encodeURIComponent(item)}`);
 	const files = (body.files ?? []).filter((f) => /\.mp3$/i.test(f.name ?? "") && /mp3/i.test(f.format ?? ""));
-	// an original MP3 and its derived copies are one song: keep one per base name
+
 	const byBase = new Map();
 	for (const f of files) {
 		const base = f.name.replace(/(_64kb|_vbr)?\.mp3$/i, "");
@@ -392,7 +369,6 @@ function archiveLength(length) {
 	return Number(length);
 }
 
-/** Uploads often carry the site they came from: "Song [mp3uk.net]". */
 function archiveClean(s) {
 	return String(s ?? "").replace(/\s*[\[(][^\])]*\.(net|ru|com|org|me|cc|biz|info|su|fm|io)[^\])]*[\])]/gi, "").replace(/\s+/g, " ").trim();
 }
@@ -400,7 +376,7 @@ function archiveClean(s) {
 function archiveTrackOf(item, f, n) {
 	const path = f.name.split("/").map(encodeURIComponent).join("/");
 	let title = archiveClean(f.title), artist = archiveClean(f.artist);
-	// "Artist - Song" in the title, with no artist of its own
+
 	const dash = title.indexOf(" - ");
 	if (!artist && dash > 0) {
 		artist = title.slice(0, dash);
@@ -409,8 +385,6 @@ function archiveTrackOf(item, f, n) {
 	return track("archive", `${item}:${n}`, "Internet Archive", title, artist, f.seconds,
 		`${ARCHIVE}/download/${encodeURIComponent(item)}/${path}`, `${ARCHIVE}/details/${encodeURIComponent(item)}`);
 }
-
-// --- Audiomack: OAuth 1.0a with the app key (no user); stream addresses live seconds, so the game asks /music/stream ---
 
 const AUDIOMACK = "https://api.audiomack.com/v1";
 
@@ -462,8 +436,6 @@ async function audiomackRequest(env, method, path, params) {
 	return getJson(`${url}?${query}`, { method });
 }
 
-// --- Jamendo: free Creative Commons music; needs a client_id from devportal.jamendo.com ---
-
 const JAMENDO = "https://api.jamendo.com/v3.0";
 
 function jamendoQuery(env, extra) {
@@ -486,8 +458,6 @@ function jamendoTrackOf(t) {
 	if (!t) return null;
 	return track("jamendo", t.id, "Jamendo", t.name, t.artist_name, t.duration, t.audio, t.shareurl);
 }
-
-// --- Openverse: openly licensed audio of many sites (Wikimedia, Freesound, ...); music in MP3 only ---
 
 const OPENVERSE = "https://api.openverse.org/v1";
 let openverseToken = null;
@@ -518,7 +488,7 @@ async function openverseTrack(env, id) {
 }
 
 function openverseTrackOf(t) {
-	// Jamendo is searched directly already; ccMixter refuses players other than its own site (403)
+
 	if (!t || !/mp3/i.test(t.filetype ?? "") || !t.url || t.source === "jamendo" || t.source === "ccmixter") return null;
 	const source = t.source_name ?? t.source ?? "";
 	return track("openverse", t.id, source ? `Openverse · ${source}` : "Openverse", t.title, t.creator, (Number(t.duration) || 0) / 1000, t.url, t.foreign_landing_url);

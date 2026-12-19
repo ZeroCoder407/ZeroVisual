@@ -23,10 +23,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import java.util.List;
 
-/**
- * ChatTweaks (timestamps, background, slide-in) and ChatHeads (sender heads). The slide-in and the heads are
- * drawn by ChatGraphicsAccessMixin for the line that is being drawn (ChatLineContext).
- */
 @Mixin(ChatComponent.class)
 public class ChatHudMixin {
 	@Unique
@@ -53,7 +49,6 @@ public class ChatHudMixin {
 		return tweaks != null && tweaks.timestamps.get() ? tweaks.addTimestamp(message) : message;
 	}
 
-	/** Ordinal 1 is the text background opacity (0 is chat opacity, 2 line spacing). */
 	@ModifyExpressionValue(method = "render(Lnet/minecraft/client/gui/components/ChatComponent$ChatGraphicsAccess;IIZ)V",
 		at = @At(value = "INVOKE", target = "Lnet/minecraft/client/OptionInstance;get()Ljava/lang/Object;", ordinal = 1))
 	private Object zerovisual$background(Object value) {
@@ -61,7 +56,6 @@ public class ChatHudMixin {
 		return tweaks != null ? (Object) tweaks.background.get() : value;
 	}
 
-	/** Remembers which line is drawn, for the slide-in and the heads. */
 	@Inject(method = "forEachLine", at = @At(value = "INVOKE", target = LINE_CONSUMER))
 	private void zerovisual$lineBegin(CallbackInfoReturnable<Integer> cir, @Local GuiMessage.Line line) {
 		ChatLineContext.set(line);
@@ -72,10 +66,9 @@ public class ChatHudMixin {
 		ChatLineContext.set(null);
 	}
 
-	// ChatHeads: find the sender while the message is split into lines and remember which lines belong to it
-
 	@Inject(method = "addMessageToDisplayQueue", at = @At("HEAD"))
 	private void zerovisual$headsBegin(GuiMessage message, CallbackInfo ci) {
+		com.zerovisual.module.impl.minigames.MiniGameHud.announcement(message.content().getString());
 		ChatHeads heads = zerovisual$heads();
 		if (heads != null) heads.beginMessage(message.content());
 	}

@@ -9,7 +9,6 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** A dance needs empty hands: what is held would only hide the moves. */
 @Mixin(LayerHeldItem.class)
 public class LayerHeldItemMixin {
 	@Inject(method = "doRenderLayer", at = @At("HEAD"), cancellable = true)

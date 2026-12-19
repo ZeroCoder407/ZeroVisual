@@ -13,10 +13,6 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.util.BlockPos;
 import net.minecraft.util.MovingObjectPosition;
 
-/**
- * Highlights the hotbar slot with the best tool for the block you are looking at.
- * A hint only: it never switches the slot for you.
- */
 public class AutoTool extends Module {
 	public final BooleanSetting onlyWhileMining = add(new BooleanSetting("Only while mining", true));
 
@@ -24,7 +20,6 @@ public class AutoTool extends Module {
 		super("AutoTool", "Highlights the best hotbar tool for the block", Category.UTILITIES);
 	}
 
-	/** Drawn on the HUD after the vanilla hotbar. */
 	public void render(DrawContext ctx) {
 		if (mc.thePlayer == null || mc.theWorld == null || mc.thePlayer.isSpectator()) return;
 		if (onlyWhileMining.get() && !mc.gameSettings.keyBindAttack.isKeyDown()) return;
@@ -39,7 +34,7 @@ public class AutoTool extends Module {
 		float bestSpeed = speed(mc.thePlayer.inventory.getStackInSlot(selected), block);
 		for (int i = 0; i < 9; i++) {
 			ItemStack stack = mc.thePlayer.inventory.getStackInSlot(i);
-			// a tool that cannot harvest the drop is not "better" even if it is faster
+
 			if (!block.getMaterial().isToolNotRequired() && (stack == null || !stack.canHarvestBlock(block))) continue;
 			float speed = speed(stack, block);
 			if (speed > bestSpeed + 0.01f) {

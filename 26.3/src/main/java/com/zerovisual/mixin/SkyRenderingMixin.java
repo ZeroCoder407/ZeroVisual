@@ -20,10 +20,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import java.util.Optional;
 import java.util.OptionalDouble;
 
-/**
- * CustomSky replaces the overworld sky: the vanilla dome, sunrise glow, sun, moon, stars and dark lower half
- * are not drawn, the custom sky is drawn in the same render pass instead. The End sky is untouched.
- */
 @Mixin(SkyRenderer.class)
 public class SkyRenderingMixin {
 	@Shadow

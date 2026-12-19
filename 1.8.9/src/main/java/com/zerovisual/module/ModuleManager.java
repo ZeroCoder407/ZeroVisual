@@ -1,5 +1,7 @@
 package com.zerovisual.module;
 
+import com.zerovisual.module.impl.minigames.MiniGameHud;
+
 import com.zerovisual.module.impl.hud.HudStyle;
 import com.zerovisual.module.impl.hud.Notifications;
 import com.zerovisual.module.impl.utilities.ClickGui;
@@ -12,9 +14,38 @@ import java.util.List;
 
 public class ModuleManager {
 	private final List<Module> modules = new ArrayList<Module>();
+	private final List<Module> view = Collections.unmodifiableList(modules);
+	private final java.util.Map<Class<?>, Module> byType = new java.util.IdentityHashMap<>();
+	private Module[] active = new Module[0];
+	private HudModule[] visible = new HudModule[0];
+	private boolean dirty = true;
+	private int revision;
+
+	public int revision() {
+		return revision;
+	}
+
+	void invalidateActive() {
+		revision++;
+		dirty = true;
+	}
+
+	private void refreshActive() {
+		if (!dirty) return;
+		List<Module> enabled = new ArrayList<>();
+		List<HudModule> hud = new ArrayList<>();
+		for (Module module : modules) {
+			if (!module.isEnabled()) continue;
+			enabled.add(module);
+			if (module instanceof HudModule) hud.add((HudModule) module);
+		}
+		active = enabled.toArray(new Module[enabled.size()]);
+		visible = hud.toArray(new HudModule[hud.size()]);
+		dirty = false;
+	}
 
 	public void init() {
-		// Visuals
+
 		add(new com.zerovisual.module.impl.visuals.FullBright());
 		add(new com.zerovisual.module.impl.visuals.Zoom());
 		add(new com.zerovisual.module.impl.visuals.NoHurtCam());
@@ -41,7 +72,6 @@ public class ModuleManager {
 		add(new com.zerovisual.module.impl.visuals.DamageNumbers());
 		add(new com.zerovisual.module.impl.visuals.Nametags());
 
-		// Cosmetics
 		add(new com.zerovisual.module.impl.cosmetics.Cape());
 		add(new com.zerovisual.module.impl.cosmetics.EmoteMenu());
 		add(new com.zerovisual.module.impl.cosmetics.HitParticles());
@@ -57,7 +87,6 @@ public class ModuleManager {
 		add(new com.zerovisual.module.impl.visuals.SmoothSwap());
 		add(new com.zerovisual.module.impl.visuals.ItemZoom());
 
-		// HUD
 		add(new HudStyle());
 		add(new com.zerovisual.module.impl.hud.Watermark());
 		add(new com.zerovisual.module.impl.hud.ModuleList());
@@ -77,8 +106,12 @@ public class ModuleManager {
 		add(new com.zerovisual.module.impl.hud.LowHealth());
 		add(new com.zerovisual.module.impl.hud.NowPlaying());
 		add(new com.zerovisual.module.impl.hud.FightHelper());
+		add(new com.zerovisual.module.impl.minigames.TNTTime());
+		for (MiniGameHud.Feature feature : MiniGameHud.Feature.values()) {
+			if (feature == MiniGameHud.Feature.OpenedChests) add(new com.zerovisual.module.impl.minigames.LootCompare());
+			add(new MiniGameHud(feature));
+		}
 
-		// Utilities
 		add(new ClickGui());
 		add(new com.zerovisual.module.impl.utilities.MainMenu());
 		add(new com.zerovisual.module.impl.utilities.AutoSprint());
@@ -97,10 +130,17 @@ public class ModuleManager {
 
 	private void add(Module module) {
 		modules.add(module);
+		module.attach(this);
+
+		for (Class<?> type = module.getClass(); type != Object.class; type = type.getSuperclass()) {
+			byType.putIfAbsent(type, module);
+		}
+		revision++;
+		dirty = true;
 	}
 
 	public List<Module> getModules() {
-		return Collections.unmodifiableList(modules);
+		return view;
 	}
 
 	public List<Module> getByCategory(Category category) {
@@ -110,14 +150,15 @@ public class ModuleManager {
 	}
 
 	public <T extends Module> T get(Class<T> type) {
-		for (Module module : modules) {
-			if (type.isInstance(module)) return type.cast(module);
-		}
+		Module match = byType.get(type);
+		if (match != null) return type.cast(match);
 		throw new IllegalArgumentException("Module not registered: " + type.getSimpleName());
 	}
 
 	public void onTick() {
-		for (Module module : modules) {
+		com.zerovisual.util.TargetTracker.tick();
+		refreshActive();
+		for (Module module : active) {
 			if (module.isEnabled()) module.onTick();
 		}
 	}
@@ -130,8 +171,9 @@ public class ModuleManager {
 	}
 
 	public void renderHud(DrawContext ctx, float tickDelta) {
-		for (Module module : modules) {
-			if (module instanceof HudModule && module.isEnabled()) ((HudModule) module).render(ctx, tickDelta);
+		refreshActive();
+		for (HudModule hud : visible) {
+			if (hud.isEnabled()) hud.render(ctx, tickDelta);
 		}
 	}
 }

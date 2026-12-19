@@ -42,7 +42,6 @@ public class NumberSetting extends Setting<Double> {
 		return (int) Math.round(get());
 	}
 
-	/** Position of the value on the slider, 0..1. */
 	public double getProgress() {
 		return (get() - min) / (max - min);
 	}
@@ -55,7 +54,7 @@ public class NumberSetting extends Setting<Double> {
 		if (step >= 1) {
 			return String.valueOf(getInt());
 		}
-		int decimals = Math.max(0, (int) Math.ceil(-Math.log10(step)));
+		int decimals = Math.max(0, java.math.BigDecimal.valueOf(step).stripTrailingZeros().scale());
 		return String.format(java.util.Locale.ROOT, "%." + decimals + "f", get());
 	}
 

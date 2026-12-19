@@ -1,5 +1,10 @@
 package com.zerovisual.render;
 
+import com.mojang.blaze3d.pipeline.RenderTarget;
+import com.mojang.blaze3d.pipeline.TextureTarget;
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.renderpearl.api.GpuFormat;
+import com.mojang.renderpearl.api.textures.FilterMode;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -17,16 +22,34 @@ import org.joml.Matrix3x2f;
 import org.joml.Matrix3x2fc;
 import org.joml.Matrix4fc;
 
-/**
- * Anti-aliased rounded shapes (SDF shader, see ZvPipelines) and float-positioned text for the HUD and screens.
- * Shapes are added to the frame's GUI render state like vanilla elements, so they keep draw order with text and items.
- */
 public final class Render2D {
-	/** How far the edges of a sector fade out. */
+
 	private static final float SECTOR_EDGE = 0.6f;
 
-	/** Global opacity multiplier, used for fade animations. */
 	private static float alpha = 1f;
+
+	private static TextureTarget backdrop;
+
+	public static void captureGlass(boolean active) {
+		if (!active) {
+			if (backdrop != null) backdrop.destroyBuffers();
+			backdrop = null;
+			return;
+		}
+		RenderTarget main = Minecraft.getInstance().gameRenderer.mainRenderTarget();
+		int w = main.width, h = main.height;
+		if (w < 1 || h < 1 || main.getColorTexture() == null) return;
+		if (backdrop == null) backdrop = new TextureTarget("ZeroVisual liquid glass", w, h, GpuFormat.RGBA8_UNORM, null);
+		else if (backdrop.width != w || backdrop.height != h) backdrop.resize(w,h);
+		RenderSystem.getDevice().createCommandEncoder().copyTextureToTexture(main.getColorTexture(), backdrop.getColorTexture(), 0,0,0,0,0,w,h);
+	}
+
+	public static boolean glass(GuiGraphicsExtractor ctx,float x,float y,float w,float h,float r,float strength,int top,int bottom) {
+		if (backdrop == null) return false;
+
+		draw(ctx,x,y,w,h,r,-strength,0,top,top,bottom,bottom);
+		return true;
+	}
 
 	private Render2D() {
 	}
@@ -55,7 +78,6 @@ public final class Render2D {
 		draw(ctx, x, y, w, h, radius, thickness, 0, color, color, color, color);
 	}
 
-	/** Soft shadow / glow around a rounded rectangle. */
 	public static void shadow(GuiGraphicsExtractor ctx, float x, float y, float w, float h, float radius, float softness, int color) {
 		draw(ctx, x, y, w, h, radius, 0, softness, color, color, color, color);
 	}
@@ -64,14 +86,12 @@ public final class Render2D {
 		rect(ctx, cx - r, cy - r, r * 2, r * 2, r, color);
 	}
 
-	/** A part of a ring: angles in radians, clockwise from the right; the color goes from the inner to the outer edge. */
 	public static void sector(GuiGraphicsExtractor ctx, float cx, float cy, float inner, float outer, float from, float to, int innerColor, int outerColor) {
 		if (alpha <= 0) return;
 		ctx.guiRenderState.addGuiElement(new SectorState(new Matrix3x2f(ctx.pose()), cx, cy, inner, outer, from, to,
 			applyAlpha(innerColor), applyAlpha(outerColor), ctx.scissorStack.peek()));
 	}
 
-	/** Any rounded shape with four corner colors (top left, top right, bottom right, bottom left). */
 	public static void shape(GuiGraphicsExtractor ctx, float x, float y, float w, float h, float radius, float thickness, float softness,
 							 int topLeft, int topRight, int bottomRight, int bottomLeft) {
 		draw(ctx, x, y, w, h, radius, thickness, softness, topLeft, topRight, bottomRight, bottomLeft);
@@ -84,16 +104,13 @@ public final class Render2D {
 			applyAlpha(topLeft), applyAlpha(topRight), applyAlpha(bottomRight), applyAlpha(bottomLeft), ctx.scissorStack.peek()));
 	}
 
-	/**
-	 * Writes the four vertices of a rounded shape. Used by the GUI element and by world effects
-	 * (with a 3D matrix). All lengths are scaled to "shape units" so the integer half size keeps its precision.
-	 */
 	static void shapeVertices(VertexConsumer buffer, @Nullable Matrix3x2fc pose2d, @Nullable Matrix4fc pose3d,
 							  float x, float y, float w, float h, float radius, float thickness, float softness,
 							  int topLeft, int topRight, int bottomRight, int bottomLeft) {
 		float hw = w / 2f, hh = h / 2f;
 		float k = 512f / Math.max(hw, hh);
-		// room for anti-aliasing: one pixel in the GUI, a few percent of the size in the world
+		if (thickness < 0) thickness /= k;
+
 		float pad = softness + (pose2d != null ? 1f : Math.max(hw, hh) * 0.05f);
 		float x0 = x - pad, y0 = y - pad, x1 = x + w + pad, y1 = y + h + pad;
 		float u = (hw + pad) * k, v = (hh + pad) * k;
@@ -116,15 +133,10 @@ public final class Render2D {
 		return (a << 24) | (argb & 0x00FFFFFF);
 	}
 
-	/** Where a corner of {@link #sectorMesh} goes. */
 	private interface Corner {
 		void put(float x, float y, int color);
 	}
 
-	/**
-	 * Quads of a part of a ring. The geometry has no anti-aliasing of its own, so every edge fades out over
-	 * {@link #SECTOR_EDGE}; the winding is the one of vanilla GUI quads (the GUI pipeline culls back faces).
-	 */
 	private static void sectorMesh(Corner out, float cx, float cy, float inner, float outer, float from, float to, int innerColor, int outerColor) {
 		float[] radii = {inner - SECTOR_EDGE, inner, outer, outer + SECTOR_EDGE};
 		int steps = Math.max(1, (int) Math.ceil((to - from) * outer / 4));
@@ -147,7 +159,6 @@ public final class Render2D {
 		out.put(cx + (float) Math.cos(angle) * r, cy + (float) Math.sin(angle) * r, edge ? color & 0x00FFFFFF : color);
 	}
 
-	/** A rounded shape as a GUI element, batched with the other elements of its stratum. */
 	private record ShapeState(Matrix3x2fc pose, float x, float y, float w, float h, float radius, float thickness, float softness,
 							  int topLeft, int topRight, int bottomRight, int bottomLeft,
 							  @Nullable ScreenRectangle scissorArea, @Nullable ScreenRectangle bounds) implements GuiElementRenderState {
@@ -172,16 +183,17 @@ public final class Render2D {
 
 		@Override
 		public com.mojang.renderpearl.api.pipeline.RenderPipeline pipeline() {
-			return ZvPipelines.GUI_SHAPE;
+			return thickness < 0 && backdrop != null ? ZvPipelines.GUI_GLASS : ZvPipelines.GUI_SHAPE;
 		}
 
 		@Override
 		public TextureSetup textureSetup() {
+			if (thickness < 0 && backdrop != null)
+				return TextureSetup.singleTexture(backdrop.getColorTextureView(), RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
 			return TextureSetup.noTexture();
 		}
 	}
 
-	/** A part of a ring as a GUI element. */
 	private record SectorState(Matrix3x2fc pose, float cx, float cy, float inner, float outer, float from, float to, int innerColor, int outerColor,
 							   @Nullable ScreenRectangle scissorArea, @Nullable ScreenRectangle bounds) implements GuiElementRenderState {
 		SectorState(Matrix3x2fc pose, float cx, float cy, float inner, float outer, float from, float to, int innerColor, int outerColor, @Nullable ScreenRectangle scissorArea) {
@@ -210,13 +222,10 @@ public final class Render2D {
 		}
 	}
 
-	// ---- Text ----
-
 	public static Font font() {
 		return Minecraft.getInstance().font;
 	}
 
-	/** Supplies the font chosen in ClickGUI, or null for the vanilla Minecraft font. Set by the client on init. */
 	private static java.util.function.Supplier<@Nullable Identifier> fontProvider = () -> null;
 
 	public static void setFontProvider(java.util.function.Supplier<@Nullable Identifier> provider) {
@@ -228,7 +237,6 @@ public final class Render2D {
 		return fontProvider.get();
 	}
 
-	/** Wraps the string in the selected font. */
 	public static Component styled(String text) {
 		Identifier font = currentFont();
 		MutableComponent literal = Component.literal(text);
@@ -245,7 +253,7 @@ public final class Render2D {
 
 	public static void text(GuiGraphicsExtractor ctx, String text, float x, float y, int color, boolean shadow) {
 		int c = applyAlpha(color);
-		// the font treats an alpha below 4 as fully opaque, so skip nearly invisible text
+
 		if (((c >>> 24) & 0xFF) < 5) return;
 		ctx.pose().pushMatrix();
 		ctx.pose().translate(x, y);

@@ -83,8 +83,6 @@ public class ZeroVisualClient implements ClientModInitializer {
 			modules.onTick();
 		});
 
-		// Dev harness: -Dzerovisual.devWorld=<save name> joins the world from the title screen,
-		// -Dzerovisual.devExitMs=<ms> closes the game afterwards (screenshots / mixin smoke tests).
 		String devWorld = System.getProperty("zerovisual.devWorld");
 		if (devWorld != null) {
 			boolean[] started = {false};
@@ -365,6 +363,8 @@ public class ZeroVisualClient implements ClientModInitializer {
 			if (targetEsp.isEnabled()) targetEsp.render(context);
 			com.zerovisual.module.impl.visuals.DamageNumbers damageNumbers = modules.get(com.zerovisual.module.impl.visuals.DamageNumbers.class);
 			if (damageNumbers.isEnabled()) damageNumbers.render(context);
+			com.zerovisual.module.impl.minigames.TNTTime tntTime = modules.get(com.zerovisual.module.impl.minigames.TNTTime.class);
+			if (tntTime.isEnabled()) tntTime.render(context);
 			com.zerovisual.module.impl.visuals.HitboxColor hitboxColor = modules.get(com.zerovisual.module.impl.visuals.HitboxColor.class);
 			if (hitboxColor.isEnabled()) hitboxColor.render(context);
 			com.zerovisual.module.impl.cosmetics.FireFlies fireFlies = modules.get(com.zerovisual.module.impl.cosmetics.FireFlies.class);
@@ -388,8 +388,7 @@ public class ZeroVisualClient implements ClientModInitializer {
 		});
 
 		WorldRenderEvents.LAST.register(context -> {
-			// LAST already has the camera in the fixed-function model-view matrix. These
-			// renderers apply context.matrixStack themselves, so use an identity GL matrix.
+
 			com.mojang.blaze3d.systems.RenderSystem.pushMatrix();
 			com.mojang.blaze3d.systems.RenderSystem.loadIdentity();
 			WorldRender.begin(context);

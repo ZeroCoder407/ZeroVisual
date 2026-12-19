@@ -12,19 +12,48 @@ import com.zerovisual.render.DrawContext;
 
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 
-/**
- * List of enabled modules, sliding in and out.
- * Rows are aligned to the side of the screen the list is on.
- */
 public class ModuleList extends HudModule {
 	private static final float ROW_H = 13;
 	private static final float GAP = 2;
 
-	private final Map<Module, Anim> anims = new HashMap<>();
+	private static final class Row {
+		final Module module;
+		final Anim anim = new Anim(12f, 0f);
+		int width;
+
+		Row(Module module) { this.module = module; }
+	}
+
+	private final List<Row> rows = new ArrayList<>();
+	private int revision = -1;
+	private long nextMeasure;
+
+	private void refreshRows() {
+		com.zerovisual.module.ModuleManager manager = ZeroVisualClient.get().modules();
+		long now = System.nanoTime();
+		if (revision != manager.revision()) {
+			revision = manager.revision();
+			for (Module module : manager.getModules()) {
+				if (!module.isEnabled() || !module.isToggleable() || module.getCategory() == Category.HUD) continue;
+				boolean known = false;
+				for (Row row : rows) if (row.module == module) { known = true; break; }
+				if (!known) rows.add(new Row(module));
+			}
+			nextMeasure = now;
+		}
+
+		if (now < nextMeasure) return;
+		nextMeasure = now + 1000000000L;
+		boolean changed = false;
+		for (Row row : rows) {
+			int width = Render2D.textWidth(row.module.getName()) + 10;
+			if (row.width != width) changed = true;
+			row.width = width;
+		}
+		if (changed) rows.sort(Comparator.comparingInt((Row row) -> row.width).reversed());
+	}
 
 	public ModuleList() {
 		super("ModuleList", "List of enabled modules");
@@ -43,24 +72,21 @@ public class ModuleList extends HudModule {
 
 	@Override
 	public void render(DrawContext ctx, float tickDelta) {
-		List<Module> sorted = ZeroVisualClient.get().modules().getModules().stream()
-			.filter(m -> m.isToggleable() && m.getCategory() != Category.HUD)
-			.sorted(Comparator.comparingInt((Module m) -> Render2D.textWidth(m.getName())).reversed())
-			.collect(java.util.stream.Collectors.toList());
-
-		List<Module> rows = new ArrayList<>();
-		List<Float> progress = new ArrayList<>();
+		refreshRows();
 		float maxW = 0, totalH = 0;
-		for (Module module : sorted) {
-			float t = anims.computeIfAbsent(module, m -> new Anim(12f, 0f)).update(module.isEnabled());
-			if (t <= 0.01f) continue;
-			rows.add(module);
-			progress.add(t);
-			maxW = Math.max(maxW, Render2D.textWidth(module.getName()) + 10);
+		for (int i = rows.size() - 1; i >= 0; i--) {
+			Row row = rows.get(i);
+			boolean on = row.module.isEnabled();
+			float t = row.anim.update(on);
+			if (t <= 0.01f) {
+				if (!on) rows.remove(i);
+				continue;
+			}
+			maxW = Math.max(maxW, row.width);
 			totalH += (ROW_H + GAP) * t;
 		}
 
-		boolean placeholder = rows.isEmpty();
+		boolean placeholder = totalH == 0;
 		if (placeholder) {
 			if (!isEditing()) return;
 			maxW = Render2D.textWidth(getName()) + 10;
@@ -80,10 +106,12 @@ public class ModuleList extends HudModule {
 		}
 
 		for (int i = 0; i < rows.size(); i++) {
-			Module module = rows.get(i);
-			float t = progress.get(i);
-			float w = Render2D.textWidth(module.getName()) + 10;
-			// slide in from the screen edge the list is attached to
+			Row row = rows.get(i);
+			Module module = row.module;
+			float t = row.anim.get();
+			if (t <= 0.01f) continue;
+			float w = row.width;
+
 			float rx = rightAligned ? x + maxW - w * t : x - w * (1 - t);
 
 			float prev = Render2D.getAlpha();

@@ -27,7 +27,6 @@ public class ReceiveRegression {
   LinkedBlockingQueue<byte[]> queue=(LinkedBlockingQueue<byte[]>)field(link,"delivered");
   require(queue.isEmpty(),"duplicate was delivered");
   require(queue.remainingCapacity()==8193,"queue is not bounded with EOF reserve");
-  // Model a stalled local consumer at its resource budget, without generating traffic.
   for(int i=0;i<8192;i++)queue.add(new byte[]{1});
   data.invoke(link,2,ByteBuffer.wrap(new byte[]{33}));
   require((Boolean)field(link,"closed"),"full buffer did not terminate");
@@ -42,7 +41,7 @@ def main():
  repo=Path(__file__).resolve().parents[2]
  with tempfile.TemporaryDirectory(prefix='zv-pwf-test-') as temp:
   base=Path(temp);h=base/'ReceiveRegression.java';h.write_text(HARNESS,encoding='utf-8')
-  for version in ['1.16.5','1.21.4','1.21.11','26.3','1.8.9']:
+  for version in ['1.16.5','1.21.4','1.21.11','26.2', '26.3', '1.12.2','1.8.9']:
    out=base/version;out.mkdir();src=repo/version/'src/main/java/com/zerovisual/pwf'
    sources=[str(src/(name+'.java')) for name in ['PeerLink','InviteCode','Stun','Upnp']]
    subprocess.run(['javac','-encoding','UTF-8','-d',str(out),str(h),*sources],check=True)

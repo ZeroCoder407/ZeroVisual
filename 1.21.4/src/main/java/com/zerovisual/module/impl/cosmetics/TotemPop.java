@@ -23,10 +23,6 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Random;
 
-/**
- * Totem of undying effects: your own totem shows the logo star flying into the screen and bursting
- * instead of the floating totem item; players who pop a totem get a short "-N" counter above their head.
- */
 public class TotemPop extends Module {
 	private static final float GROW_END = 0.45f;
 	private static final float BURST_AT = 0.75f;
@@ -50,12 +46,10 @@ public class TotemPop extends Module {
 		setEnabled(true);
 	}
 
-	/** Replaces the vanilla floating totem when true. */
 	public boolean replacesFloatingItem() {
 		return isEnabled() && animation.get();
 	}
 
-	/** Entity status 35: someone used a totem of undying. */
 	public void onPop(Entity entity) {
 		if (!isEnabled()) return;
 		pops.merge(entity.getId(), 1, Integer::sum);
@@ -79,14 +73,12 @@ public class TotemPop extends Module {
 			lastPop.clear();
 		}
 		if (mc.world == null) return;
-		// the counter starts over when the player dies or leaves
+
 		pops.keySet().removeIf(id -> {
 			Entity e = mc.world.getEntityById(id);
 			return e == null || !e.isAlive();
 		});
 	}
-
-	// ---- HUD animation ----
 
 	public void renderHud(DrawContext ctx) {
 		if (animationStart < 0) return;
@@ -110,7 +102,7 @@ public class TotemPop extends Module {
 	private void drawAnimation(DrawContext ctx, Matrix4f base, float s, float cx, float cy, float size) {
 
 		if (s < BURST_AT) {
-			// flies in from far away: grows quickly while spinning down
+
 			float grow = easeOut(Math.min(1f, s / GROW_END));
 			float pulse = s > GROW_END ? 1f + 0.06f * (float) Math.sin((s - GROW_END) * 30) : 1f;
 			float angle = 540f * (1f - grow);
@@ -120,7 +112,7 @@ public class TotemPop extends Module {
 
 		float p = (s - BURST_AT) / (END - BURST_AT);
 		float alpha = 1f - p;
-		// a soft flash right at the burst
+
 		float flash = 1f - Math.min(1f, p * 4f);
 		if (flash > 0) Render2D.circle(ctx, cx, cy, size * (0.6f + p * 2f), ColorUtil.withAlpha(StarShape.RIGHT, 0.35f * flash));
 		ctx.draw();
@@ -141,8 +133,6 @@ public class TotemPop extends Module {
 		}
 	}
 
-	// ---- Counter above players ----
-
 	public void renderWorld(WorldRenderContext context) {
 		if (!counter.get() || lastPop.isEmpty() || mc.world == null) return;
 		long now = System.currentTimeMillis();
@@ -157,7 +147,7 @@ public class TotemPop extends Module {
 			if (!(entity instanceof PlayerEntity) || entity == mc.getCameraEntity()) continue;
 			float t = (now - entry.getValue()) / (float) LABEL_MS;
 			float alpha = t < 0.8f ? 1f : 1f - (t - 0.8f) / 0.2f;
-			// pops up a little at the start
+
 			float rise = 0.25f * easeOut(Math.min(1f, t * 4));
 			Vec3d pos = entity.getLerpedPos(delta).add(0, entity.getHeight() + 0.75 + rise, 0);
 			float s = 0.03f;

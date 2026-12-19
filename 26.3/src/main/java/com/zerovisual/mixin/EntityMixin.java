@@ -11,7 +11,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(Entity.class)
 public class EntityMixin {
-	/** During freelook the mouse turns the camera, not the player. */
+
 	@Inject(method = "turn", at = @At("HEAD"), cancellable = true)
 	private void zerovisual$freelook(double cursorDeltaX, double cursorDeltaY, CallbackInfo ci) {
 		if ((Object) this != Minecraft.getInstance().player) return;

@@ -17,7 +17,6 @@ import net.minecraft.client.network.ServerAddress;
 import net.minecraft.client.network.ServerInfo;
 import net.minecraft.text.Text;
 
-/** "Reconnect" button on the disconnect screen, optionally with an automatic countdown. */
 public class AutoReconnect extends Module {
 	public final BooleanSetting auto = add(new BooleanSetting("Auto", true));
 	public final NumberSetting delay = add(new NumberSetting("Delay", 5, 1, 30, 1)
@@ -30,7 +29,6 @@ public class AutoReconnect extends Module {
 		setEnabled(true);
 	}
 
-	/** Remembers the server on join (called from the play connection event). */
 	public void onJoin() {
 		ServerInfo info = mc.getCurrentServerEntry();
 		if (info != null) lastServer = info;

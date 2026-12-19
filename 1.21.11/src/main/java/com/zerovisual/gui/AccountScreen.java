@@ -22,7 +22,6 @@ import net.minecraft.client.resources.language.I18n;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.network.chat.Component;
 
-/** Offline account switcher, opened from the title screen. */
 public class AccountScreen extends Screen {
 	private static final float W = 280;
 	private static final float ROW_H = 24;
@@ -67,19 +66,17 @@ public class AccountScreen extends Screen {
 		nameField = new EditBox(font, (int) x + 22, (int) y + 50, 150, 10, Component.literal("Nickname"));
 		nameField.setBordered(false);
 		nameField.setMaxLength(16);
-		// keep only the characters allowed in a name
+
 		nameField.setResponder(s -> {
 			String clean = s.replaceAll("[^A-Za-z0-9_]", "");
 			if (!clean.equals(s)) nameField.setValue(clean);
 		});
 		nameField.setHint(Component.translatable("zerovisual.account.placeholder").withStyle(ChatFormatting.DARK_GRAY));
-		// ARGB since 1.21.6: without the alpha the text would be invisible
+
 		nameField.setTextColor(Theme.TEXT);
 		addRenderableWidget(nameField);
 		setInitialFocus(nameField);
 	}
-
-	// ---- Rendering ----
 
 	@Override
 	public void renderBackground(GuiGraphics ctx, int mouseX, int mouseY, float delta) {
@@ -93,13 +90,11 @@ public class AccountScreen extends Screen {
 		Render2D.rect(ctx, x, y, W, h, 12, Theme.BACKGROUND);
 		Render2D.outline(ctx, x, y, W, h, 12, 1, 0x18FFFFFF);
 
-		// header
 		Render2D.gradientV(ctx, x + 14, y + 13, 14, 14, 4, Theme.accentLight(), Theme.accent());
 		Render2D.centeredText(ctx, "☺", x + 21.5f, y + 16, 0xFFFFFFFF);
 		Render2D.text(ctx, I18n.get("zerovisual.account.title"), x + 36, y + 12, Theme.TEXT);
 		Render2D.text(ctx, I18n.get("zerovisual.account.current", accounts.currentName()), x + 36, y + 22, Theme.TEXT_DIM);
 
-		// input box (the text field itself is drawn on top by the widget)
 		boolean focused = nameField != null && nameField.isFocused();
 		Render2D.rect(ctx, x + 14, y + 43, 166, 22, 7, Theme.SURFACE);
 		Render2D.outline(ctx, x + 14, y + 43, 166, 22, 7, 1, focused ? Theme.accent() : 0x18FFFFFF);
@@ -183,8 +178,6 @@ public class AccountScreen extends Screen {
 	private static boolean inside(double mx, double my, float x, float y, float w, float h) {
 		return mx >= x && mx <= x + w && my >= y && my <= y + h;
 	}
-
-	// ---- Input ----
 
 	@Override
 	public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {

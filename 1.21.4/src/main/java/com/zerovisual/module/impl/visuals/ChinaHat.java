@@ -21,7 +21,6 @@ import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 import org.joml.Matrix4f;
 
-/** A translucent gradient cone above the head (visible in third person and on other players). */
 public class ChinaHat extends Module {
 	private static final int SEGMENTS = 48;
 
@@ -84,7 +83,7 @@ public class ChinaHat extends Module {
 		fan.vertex(m, 0, h, 0).color(ColorUtil.withAlpha(light, 0.75f));
 		for (int i = 0; i <= SEGMENTS; i++) {
 			double a = Math.PI * 2 * i / SEGMENTS;
-			// two-tone gradient around the rim
+
 			float mix = (float) (0.5 + 0.5 * Math.sin(a));
 			fan.vertex(m, (float) (Math.cos(a) * r), 0, (float) (Math.sin(a) * r)).color(ColorUtil.withAlpha(ColorUtil.lerp(accent, light, mix), 0.35f));
 		}

@@ -16,10 +16,6 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/**
- * Re-uploads the overlay texture when the shield tint changes: rows 0 and 1 are never read by vanilla, ShieldColor
- * uses them for the ready and broken tint (OverlayTexture.packUv in the module picks the row).
- */
 @Mixin(OverlayTexture.class)
 public class OverlayTextureMixin {
 	@Shadow

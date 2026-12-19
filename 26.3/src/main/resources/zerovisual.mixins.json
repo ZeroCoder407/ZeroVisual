@@ -30,6 +30,7 @@
 		"LivingEntityMixin",
 		"LocalPlayerMixin",
 		"LogoDrawerMixin",
+		"TitleSplashMixin",
 		"MinecraftClientAccessor",
 		"ModelPartAccessor",
 		"MouseMixin",

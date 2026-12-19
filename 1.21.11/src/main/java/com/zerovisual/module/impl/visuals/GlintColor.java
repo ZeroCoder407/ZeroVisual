@@ -18,13 +18,8 @@ import java.io.InputStream;
 import java.util.HashMap;
 import java.util.Map;
 
-/**
- * Recolors the enchantment glint. The glint textures are replaced with tinted copies: every pixel of the purple
- * vanilla texture is multiplied by the wanted color divided by the texture's own color.
- * Turning the module off gives the textures back to the game.
- */
 public class GlintColor extends Module {
-	/** Brightest channels of the vanilla glint texture (157, 80, 249), normalized. */
+
 	private static final float TEX_R = 157 / 249f, TEX_G = 80 / 249f, TEX_B = 1f;
 	private static final Identifier[] TEXTURES = {ItemRenderer.ENCHANTED_GLINT_ITEM, ItemRenderer.ENCHANTED_GLINT_ARMOR};
 
@@ -33,7 +28,6 @@ public class GlintColor extends Module {
 	public final NumberSetting brightness = add(new NumberSetting("Brightness", 1, 0.3, 2, 0.1));
 	public final BooleanSetting rainbow = add(new BooleanSetting("Rainbow", false));
 
-	/** Untinted pixels of the vanilla textures, read once. */
 	private final Map<Identifier, NativeImage> originals = new HashMap<>();
 	private final Map<Identifier, TintedTexture> tinted = new HashMap<>();
 	private int appliedColor;
@@ -79,7 +73,7 @@ public class GlintColor extends Module {
 
 	@Override
 	protected void onDisable() {
-		// the game loads the vanilla textures again on the next use
+
 		for (Identifier id : tinted.keySet()) mc.getTextureManager().release(id);
 		tinted.clear();
 	}
@@ -97,7 +91,6 @@ public class GlintColor extends Module {
 		}
 	}
 
-	/** Same filtering as the vanilla glint (smooth), the texture scrolls so it repeats. */
 	private static final class TintedTexture extends DynamicTexture {
 		TintedTexture(Identifier id, int width, int height) {
 			super(id::toString, width, height, false);

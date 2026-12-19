@@ -15,10 +15,6 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-/**
- * ItemPhysics (dropped items lie flat on the ground and somersault while they fly) and LiteDrops (one copy per
- * stack). func_177077_a places the item and returns how many copies are drawn; func_177078_a is that number.
- */
 @Mixin(RenderEntityItem.class)
 public abstract class RenderEntityItemMixin {
 	@Shadow
@@ -39,21 +35,21 @@ public abstract class RenderEntityItemMixin {
 		if (stack == null || stack.getItem() == null) return;
 		boolean block = model.isGui3d();
 		float scaleY = model.getItemCameraTransforms().getTransform(ItemCameraTransforms.TransformType.GROUND).scale.y;
-		// a fixed random yaw per item, so piles do not look identical
+
 		float yaw = (float) Math.toDegrees(item.hoverStart * 2f);
 		if (item.onGround) {
 			if (block) {
-				// blocks stand on the ground, at the lowest point of the vanilla bobbing
+
 				GlStateManager.translate((float) x, (float) y + 0.25f * scaleY, (float) z);
 				GlStateManager.rotate(yaw, 0, 1, 0);
 			} else {
-				// flat items lie down; stacked copies go upwards
+
 				GlStateManager.translate((float) x, (float) y + 0.02f, (float) z);
 				GlStateManager.rotate(yaw, 0, 1, 0);
 				GlStateManager.rotate(-90, 1, 0, 0);
 			}
 		} else {
-			// in the air the item somersaults forwards in the direction it flies, faster when it moves faster
+
 			float vx = (float) item.motionX, vz = (float) item.motionZ;
 			float speed = (float) Math.sqrt(vx * vx + vz * vz);
 			float facing = speed > 0.01f ? (float) Math.toDegrees(Math.atan2(vx, vz)) : yaw;

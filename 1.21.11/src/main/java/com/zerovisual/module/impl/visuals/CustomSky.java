@@ -21,17 +21,10 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 
-/**
- * Replaces the overworld sky (SkyRenderingMixin):
- * Galaxy - nebulae, the milky way and twinkling stars;
- * Realistic - an atmosphere that follows the sun, with sunsets, a glowing sun, the moon and stars at night;
- * Black hole - deep space with a huge black hole and its accretion disk, as seen from a planet;
- * Rifts - the ordinary sky, split by glowing cracks like passages to another world.
- */
 public class CustomSky extends Module {
 	private static final float DISTANCE = 40;
 	private static final int STARS = 1800;
-	/** Fixed direction of the black hole in the sky. */
+
 	private static final Vector3f HOLE_DIR = new Vector3f(0.55f, 0.36f, -0.75f).normalize();
 
 	public final ModeSetting mode = add(new ModeSetting("Mode", "Galaxy", "Galaxy", "Realistic", "Black hole", "Rifts"));
@@ -45,16 +38,16 @@ public class CustomSky extends Module {
 	private final SpaceTextures deep = new SpaceTextures(SpaceTextures.DEEP);
 	private final float[][] starData = new float[STARS][];
 	private final com.zerovisual.fx.SkyRifts rifts = new com.zerovisual.fx.SkyRifts();
-	/** Fog color for the current frame, so the horizon blends into the sky. */
+
 	private float fogR, fogG, fogB;
-	/** Sky pass of the current frame. */
+
 	private SkyBatch batch;
 
 	public CustomSky() {
 		super("CustomSky", "Galaxy, realistic sky or a black hole instead of the vanilla sky", Category.VISUALS);
 		Random random = new Random(20241);
 		for (int i = 0; i < STARS; i++) {
-			// uniform directions on the sphere
+
 			float z = random.nextFloat() * 2 - 1, a = random.nextFloat() * Mth.TWO_PI;
 			float r = (float) Math.sqrt(1 - z * z);
 			float size = 0.035f + (float) Math.pow(random.nextFloat(), 6) * 0.17f;
@@ -63,12 +56,10 @@ public class CustomSky extends Module {
 		}
 	}
 
-	/** Whether the vanilla overworld sky is replaced right now. */
-	/** Uploads the space textures once they are generated; must run before the sky render pass opens (no uploads inside a pass). */
 	public void prepareTextures() {
 		if (mode.is("Black hole")) deep.get();
 		else galaxy.get();
-		// the realistic sky also shows the galaxy at night
+
 		if (mode.is("Realistic") || mode.is("Rifts")) galaxy.get();
 	}
 
@@ -76,7 +67,6 @@ public class CustomSky extends Module {
 		return isEnabled() && mc.level != null;
 	}
 
-	/** Clouds do not belong in space (WorldRendererMixin). */
 	public boolean hidesClouds() {
 		return isActive() && !mode.is("Realistic") && !mode.is("Rifts");
 	}
@@ -85,15 +75,10 @@ public class CustomSky extends Module {
 		return new float[]{fogR, fogG, fogB};
 	}
 
-	/**
-	 * Called instead of the vanilla sky (SkyRenderingMixin), inside the sky render pass; the batch model-view
-	 * matrix holds the camera rotation. Angles are in radians, like the vanilla sky state.
-	 */
 	public void render(SkyBatch batch, float sunAngle, float starAngle, float rain) {
 		this.batch = batch;
 		float time = (System.currentTimeMillis() % 3_600_000L) / 1000f;
 
-		// the night sky turns with the time of day, like vanilla stars
 		Matrix4f celestial = new Matrix4f().rotateY((float) Math.toRadians(-90)).rotateX(starAngle);
 		switch (mode.get()) {
 			case "Realistic" -> renderRealistic(celestial, sunAngle, rain, time);
@@ -128,10 +113,8 @@ public class CustomSky extends Module {
 		fogB = b;
 	}
 
-	// ---- space ----
-
 	private void drawSpace(SpaceTextures textures, Matrix4f m, float alpha) {
-		// uploads happen in prepareTextures, before the render pass
+
 		Identifier[] ids = textures.uploaded();
 		if (ids == null || alpha <= 0.01f) return;
 		int color = ColorUtil.withAlpha(0xFFFFFFFF, alpha);
@@ -164,7 +147,7 @@ public class CustomSky extends Module {
 		Vector3f dir = new Vector3f(), u = new Vector3f(), v = new Vector3f();
 		for (float[] star : starData) {
 			dir.set(star[0], star[1], star[2]);
-			// two axes perpendicular to the direction
+
 			u.set(Math.abs(dir.y) < 0.9f ? 0 : 1, Math.abs(dir.y) < 0.9f ? 1 : 0, 0).cross(dir).normalize();
 			v.set(dir).cross(u);
 			float twinkle = 0.65f + 0.35f * Mth.sin(time * star[6] + star[5]);
@@ -179,41 +162,30 @@ public class CustomSky extends Module {
 		}
 	}
 
-	/** Matrix at a sky direction facing the camera (the camera rotation is already on the model-view stack). */
 	private Matrix4f skyBillboard(Vector3f dir, float distance) {
 		Quaternionf rotation = mc.gameRenderer.getMainCamera().rotation();
 		return new Matrix4f().translate(dir.x * distance, dir.y * distance, dir.z * distance).rotate(rotation);
 	}
-
-	// ---- black hole ----
 
 	private void drawBlackHole(float time) {
 		Matrix4f m = skyBillboard(HOLE_DIR, DISTANCE * 0.8f);
 		float r = 5.5f;
 		int hot = 0xFFFFF1D0, warm = 0xFFFFA24A, cool = 0xFFB4542A;
 
-		// wide glow
 		int glow = ColorUtil.withAlpha(warm, 0.22f);
 		batch.shape(m, -r * 4, -r * 4, r * 8, r * 8, r * 4, 0, r * 3.2f, glow, glow, glow, glow);
 
 		Matrix4f disk = new Matrix4f(m).rotateZ((float) Math.toRadians(-9));
-		// back half of the accretion disk (behind the hole), then the light bent over the top and under the bottom
+
 		annulus(disk, r * 1.35f, r * 3.4f, 0.24f, 0, Mth.PI, hot, warm, cool, time, 0.85f);
 		annulus(disk, r * 1.03f, r * 1.5f, 1f, 0, Mth.PI, hot, warm, cool, time, 0.9f);
 		annulus(disk, r * 1.02f, r * 1.22f, 1f, Mth.PI, Mth.TWO_PI, hot, warm, cool, time, 0.45f);
 
-		// the event horizon
 		batch.shape(m, -r, -r, r * 2, r * 2, r, 0, r * 0.04f, 0xFF000000, 0xFF000000, 0xFF000000, 0xFF000000);
 
-		// front half of the disk passes in front of it
 		annulus(disk, r * 1.35f, r * 3.4f, 0.24f, Mth.PI, Mth.TWO_PI, hot, warm, cool, time, 1f);
 	}
 
-	/**
-	 * Part of a ring between two radii, squashed vertically by {@code squash} (an ellipse seen at an angle).
-	 * Hot near the inner edge, fading outwards; the left side is brighter (the disk turns towards us there)
-	 * and bright streaks move around it.
-	 */
 	private void annulus(Matrix4f m, float inner, float outer, float squash, float from, float to,
 								int hot, int warm, int cool, float time, float intensity) {
 		int segments = 96, rings = 6;
@@ -236,7 +208,7 @@ public class CustomSky extends Module {
 		float radius = inner + (outer - inner) * k;
 		float x = Mth.cos(angle) * radius, y = Mth.sin(angle) * radius * squash;
 		int color = k < 0.35f ? ColorUtil.lerp(hot, warm, k / 0.35f) : ColorUtil.lerp(warm, cool, (k - 0.35f) / 0.65f);
-		// soft inner edge, fading outer edge
+
 		float edge = Math.min(1f, k / 0.08f) * (1f - k * k);
 		float doppler = 0.65f + 0.45f * -Mth.cos(angle);
 		float streaks = 0.8f + 0.2f * Mth.sin(angle * 7 - time * 1.5f + k * 9);
@@ -244,10 +216,8 @@ public class CustomSky extends Module {
 		b.addVertex(m, x, y, 0).setColor(ColorUtil.withAlpha(color, a));
 	}
 
-	// ---- realistic ----
-
 	private void renderRealistic(Matrix4f celestial, float angle, float rain, float time) {
-		// same orbit as the vanilla sun: rotated around X by the sun angle, then -90 degrees around Y
+
 		Vector3f sun = new Vector3f(-Mth.sin(angle), Mth.cos(angle), 0).normalize();
 		float day = smoothstep(-0.22f, 0.25f, sun.y);
 		float night = (1f - day) * (1f - rain);
@@ -268,7 +238,7 @@ public class CustomSky extends Module {
 		Vector3f d = new Vector3f();
 		batch.quads(ZvPipelines.SKY_COLOR, b -> {
 		for (int i = 0; i < stacks; i++) {
-			// from straight down to straight up
+
 			float p0 = -Mth.HALF_PI + Mth.PI * i / stacks, p1 = -Mth.HALF_PI + Mth.PI * (i + 1) / stacks;
 			for (int j = 0; j < slices; j++) {
 				float y0 = Mth.TWO_PI * j / slices, y1 = Mth.TWO_PI * (j + 1) / slices;
@@ -284,14 +254,13 @@ public class CustomSky extends Module {
 	private void atmosphereVertex(VertexConsumer b, Matrix4f m, Vector3f d, float pitch, float yaw, Vector3f sun, float day, float rain) {
 		d.set(Mth.cos(pitch) * Mth.cos(yaw), Mth.sin(pitch), Mth.cos(pitch) * Mth.sin(yaw));
 		float[] c = skyColor(d, sun, day, rain);
-		// at night the sky is see-through so the stars show; it stays opaque below the horizon
+
 		float alpha = Math.max(day, Math.min(1f, 0.25f + rain * 0.7f));
 		if (d.y < 0) alpha = Math.max(alpha, Math.min(1f, -d.y * 6));
 		b.addVertex(m, d.x * DISTANCE, d.y * DISTANCE, d.z * DISTANCE).setColor(ColorUtil.withAlpha(
 			0xFF000000 | to255(c[0]) << 16 | to255(c[1]) << 8 | to255(c[2]), alpha));
 	}
 
-	/** Simple atmosphere model: blue zenith, pale horizon, warm twilight around the sun. */
 	private static float[] skyColor(Vector3f d, Vector3f sun, float day, float rain) {
 		float up = Math.max(0, d.y);
 		float h = (float) Math.pow(up, 0.45);
@@ -300,14 +269,14 @@ public class CustomSky extends Module {
 		float b = lerp(lerp(0.12f, 0.045f, h), lerp(0.96f, 0.88f, h), day);
 
 		float cos = Math.max(0, d.dot(sun));
-		// sunsets and sunrises: strongest when the sun is near the horizon, low in the sky, towards the sun
+
 		float twilight = (float) Math.exp(-sun.y * sun.y / 0.035f);
 		float low = (float) Math.pow(1 - up, 3);
 		float warm = twilight * (low * (0.35f + 0.65f * cos * cos) + (float) Math.pow(cos, 6) * 0.6f);
 		r += 1.0f * warm;
 		g += 0.42f * warm;
 		b += 0.12f * warm;
-		// glow around the sun
+
 		float halo = (float) Math.pow(cos, 24) * 0.35f * Math.max(day, twilight);
 		r += halo;
 		g += halo * 0.92f;
@@ -342,7 +311,7 @@ public class CustomSky extends Module {
 			batch.shape(m, -5, -5, 10, 10, 5, 0, 4, glow, glow, glow, glow);
 			int disc = ColorUtil.withAlpha(0xFFE8ECF5, clear);
 			batch.shape(m, -1.3f, -1.3f, 2.6f, 2.6f, 1.3f, 0, 0.1f, disc, disc, disc, disc);
-			// a few darker "seas"
+
 			int sea = ColorUtil.withAlpha(0xFFB8BECC, 0.8f * clear);
 			batch.shape(m, -0.7f, -0.6f, 0.6f, 0.5f, 0.25f, 0, 0.08f, sea, sea, sea, sea);
 			batch.shape(m, 0.15f, 0.1f, 0.5f, 0.45f, 0.22f, 0, 0.08f, sea, sea, sea, sea);

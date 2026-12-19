@@ -33,10 +33,6 @@ import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix3x2f;
 import org.joml.Matrix3x2fc;
 
-/**
- * Terrain map of the chunks your client has already loaded, with your waypoints.
- * Other players and mobs are deliberately not shown (that would be a radar).
- */
 public class Minimap extends HudModule {
 	private static final int RES = 128;
 	private static final Identifier TEXTURE = Identifier.fromNamespaceAndPath("zerovisual", "minimap");
@@ -63,7 +59,7 @@ public class Minimap extends HudModule {
 
 	@Override
 	protected float[] defaultPosition(float screenW, float screenH, float w, float h) {
-		// bottom right: the module list and notifications use the top right corner
+
 		return new float[]{screenW - w - 6, screenH - h - 6};
 	}
 
@@ -75,7 +71,6 @@ public class Minimap extends HudModule {
 		};
 	}
 
-	/** Rotation of the map in degrees: the view direction points up when Rotate is on. */
 	private float mapAngle(float tickDelta) {
 		return rotate.get() ? mc.player.getViewYRot(tickDelta) - 180f : 0f;
 	}
@@ -110,7 +105,7 @@ public class Minimap extends HudModule {
 					image.setPixel(ix, iy, 0);
 					continue;
 				}
-				// screen offset -> world offset (rotated clockwise by the map angle)
+
 				double dx = (sx * cos - sy * sin) * bpp;
 				double dz = (sx * sin + sy * cos) * bpp;
 				int wx = Mth.floor(px + dx), wz = Mth.floor(pz + dz);
@@ -138,7 +133,7 @@ public class Minimap extends HudModule {
 		MapColor.Brightness brightness;
 		FluidState fluid = state.getFluidState();
 		if (fluid.is(FluidTags.WATER)) {
-			// deeper water is darker, like vanilla maps
+
 			int depth = 0;
 			while (depth < 10 && world.getFluidState(pos.move(0, -1, 0)).is(FluidTags.WATER)) depth++;
 			brightness = depth > 6 ? MapColor.Brightness.LOW : depth > 2 ? MapColor.Brightness.NORMAL : MapColor.Brightness.HIGH;
@@ -149,7 +144,6 @@ public class Minimap extends HudModule {
 		return color.calculateARGBColor(brightness);
 	}
 
-	/** Top block of the column; under a ceiling (Nether) the first floor below the player. */
 	private int surfaceY(ClientLevel world, int x, int z, boolean ceiling, int startY) {
 		if (!ceiling) return world.getHeight(Heightmap.Types.WORLD_SURFACE, x, z) - 1;
 		BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos(x, startY, z);
@@ -187,7 +181,6 @@ public class Minimap extends HudModule {
 		float scale = s / RES / blocksPerPixel();
 		float edge = s / 2 - 5;
 
-		// north marker on the edge
 		double north = Math.toRadians(-angle);
 		float nx = cx + (float) Math.sin(north) * edge, ny = cy - (float) Math.cos(north) * edge;
 		Render2D.circle(ctx, nx, ny, 5, 0xE00C0C12);
@@ -200,7 +193,7 @@ public class Minimap extends HudModule {
 			for (Waypoint w : ZeroVisualClient.get().waypoints().current()) {
 				if (!w.visible || !w.dimension.equals(dimension)) continue;
 				double dx = w.x + 0.5 - px, dz = w.z + 0.5 - pz;
-				// world offset -> screen offset (inverse rotation)
+
 				float sx = (float) (dx * cos - dz * sin) * scale, sy = (float) (dx * sin + dz * cos) * scale;
 				float dist = (float) Math.sqrt(sx * sx + sy * sy);
 				float max = circle ? edge : s / 2 - 4;
@@ -232,7 +225,6 @@ public class Minimap extends HudModule {
 		ctx.pose().popMatrix();
 	}
 
-	/** The player arrow: a dark outline arrow with a white one on top. Each triangle is a quad with a repeated vertex. */
 	private record ArrowState(Matrix3x2fc pose, @Nullable ScreenRectangle scissorArea, @Nullable ScreenRectangle bounds) implements GuiElementRenderState {
 		ArrowState(Matrix3x2fc pose, @Nullable ScreenRectangle scissorArea) {
 			this(pose, scissorArea, bounds(pose, scissorArea));

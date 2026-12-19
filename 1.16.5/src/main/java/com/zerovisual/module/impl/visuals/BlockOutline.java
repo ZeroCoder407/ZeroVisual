@@ -18,7 +18,6 @@ import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Matrix4f;
 import net.minecraft.util.shape.VoxelShape;
 
-/** Colored outline and translucent fill of the targeted block, replacing the vanilla black lines. */
 public class BlockOutline extends Module {
 	public final BooleanSetting useAccent = add(new BooleanSetting("Accent color", true));
 	public final ColorSetting color = add(new ColorSetting("Color", 0xFF8B5CF6)
@@ -32,7 +31,6 @@ public class BlockOutline extends Module {
 		super("BlockOutline", "Colored outline and fill of the targeted block", Category.VISUALS);
 	}
 
-	/** @return false to cancel the vanilla outline */
 	public boolean render(WorldRenderContext context, WorldRenderContext.BlockOutlineContext outline) {
 		if (mc.world == null) return true;
 		BlockPos pos = outline.blockPos();
@@ -83,13 +81,13 @@ public class BlockOutline extends Module {
 	}
 
 	private static void box(BufferBuilder b, Matrix4f m, float x1, float y1, float z1, float x2, float y2, float z2, int c) {
-		// bottom, top
+
 		b.vertex(m, x1, y1, z1).color((c >> 16) & 0xFF, (c >> 8) & 0xFF, c & 0xFF, (c >>> 24) & 0xFF).next(); b.vertex(m, x2, y1, z1).color((c >> 16) & 0xFF, (c >> 8) & 0xFF, c & 0xFF, (c >>> 24) & 0xFF).next(); b.vertex(m, x2, y1, z2).color((c >> 16) & 0xFF, (c >> 8) & 0xFF, c & 0xFF, (c >>> 24) & 0xFF).next(); b.vertex(m, x1, y1, z2).color((c >> 16) & 0xFF, (c >> 8) & 0xFF, c & 0xFF, (c >>> 24) & 0xFF).next();
 		b.vertex(m, x1, y2, z1).color((c >> 16) & 0xFF, (c >> 8) & 0xFF, c & 0xFF, (c >>> 24) & 0xFF).next(); b.vertex(m, x1, y2, z2).color((c >> 16) & 0xFF, (c >> 8) & 0xFF, c & 0xFF, (c >>> 24) & 0xFF).next(); b.vertex(m, x2, y2, z2).color((c >> 16) & 0xFF, (c >> 8) & 0xFF, c & 0xFF, (c >>> 24) & 0xFF).next(); b.vertex(m, x2, y2, z1).color((c >> 16) & 0xFF, (c >> 8) & 0xFF, c & 0xFF, (c >>> 24) & 0xFF).next();
-		// north, south
+
 		b.vertex(m, x1, y1, z1).color((c >> 16) & 0xFF, (c >> 8) & 0xFF, c & 0xFF, (c >>> 24) & 0xFF).next(); b.vertex(m, x1, y2, z1).color((c >> 16) & 0xFF, (c >> 8) & 0xFF, c & 0xFF, (c >>> 24) & 0xFF).next(); b.vertex(m, x2, y2, z1).color((c >> 16) & 0xFF, (c >> 8) & 0xFF, c & 0xFF, (c >>> 24) & 0xFF).next(); b.vertex(m, x2, y1, z1).color((c >> 16) & 0xFF, (c >> 8) & 0xFF, c & 0xFF, (c >>> 24) & 0xFF).next();
 		b.vertex(m, x1, y1, z2).color((c >> 16) & 0xFF, (c >> 8) & 0xFF, c & 0xFF, (c >>> 24) & 0xFF).next(); b.vertex(m, x2, y1, z2).color((c >> 16) & 0xFF, (c >> 8) & 0xFF, c & 0xFF, (c >>> 24) & 0xFF).next(); b.vertex(m, x2, y2, z2).color((c >> 16) & 0xFF, (c >> 8) & 0xFF, c & 0xFF, (c >>> 24) & 0xFF).next(); b.vertex(m, x1, y2, z2).color((c >> 16) & 0xFF, (c >> 8) & 0xFF, c & 0xFF, (c >>> 24) & 0xFF).next();
-		// west, east
+
 		b.vertex(m, x1, y1, z1).color((c >> 16) & 0xFF, (c >> 8) & 0xFF, c & 0xFF, (c >>> 24) & 0xFF).next(); b.vertex(m, x1, y1, z2).color((c >> 16) & 0xFF, (c >> 8) & 0xFF, c & 0xFF, (c >>> 24) & 0xFF).next(); b.vertex(m, x1, y2, z2).color((c >> 16) & 0xFF, (c >> 8) & 0xFF, c & 0xFF, (c >>> 24) & 0xFF).next(); b.vertex(m, x1, y2, z1).color((c >> 16) & 0xFF, (c >> 8) & 0xFF, c & 0xFF, (c >>> 24) & 0xFF).next();
 		b.vertex(m, x2, y1, z1).color((c >> 16) & 0xFF, (c >> 8) & 0xFF, c & 0xFF, (c >>> 24) & 0xFF).next(); b.vertex(m, x2, y2, z1).color((c >> 16) & 0xFF, (c >> 8) & 0xFF, c & 0xFF, (c >>> 24) & 0xFF).next(); b.vertex(m, x2, y2, z2).color((c >> 16) & 0xFF, (c >> 8) & 0xFF, c & 0xFF, (c >>> 24) & 0xFF).next(); b.vertex(m, x2, y1, z2).color((c >> 16) & 0xFF, (c >> 8) & 0xFF, c & 0xFF, (c >>> 24) & 0xFF).next();
 	}

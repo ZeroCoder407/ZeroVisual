@@ -58,7 +58,6 @@ public class ZeroVisualClient implements ClientModInitializer {
 	public static final String NAME = "ZeroVisual";
 	public static final Logger LOGGER = LoggerFactory.getLogger(NAME);
 
-	/** Controls category of the ZeroVisual key mappings. */
 	public static final net.minecraft.client.KeyMapping.Category KEY_CATEGORY =
 		net.minecraft.client.KeyMapping.Category.register(Identifier.fromNamespaceAndPath(MOD_ID, "main"));
 
@@ -118,15 +117,13 @@ public class ZeroVisualClient implements ClientModInitializer {
 			}
 		});
 
-		// leaving the world disconnects the invited friends
 		net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> com.zerovisual.pwf.PwfManager.closeHosted());
 		ClientTickEvents.END_CLIENT_TICK.register(client -> {
 			modules.onTick();
-			// texture uploads happen here, never inside a render pass
+
 			((HitColorTexture) client.gameRenderer.overlayTexture()).zerovisual$refresh();
 		});
 
-		// added last: drawn above the vanilla HUD and the chat
 		HudElementRegistry.addLast(Identifier.fromNamespaceAndPath(MOD_ID, "hud"), (ctx, tickCounter) -> {
 			Minecraft mc = Minecraft.getInstance();
 			if (mc.gui.hud.isHidden() || mc.getDebugOverlay().showDebugScreen()) return;
@@ -172,9 +169,11 @@ public class ZeroVisualClient implements ClientModInitializer {
 			if (killEffect.isEnabled()) killEffect.render(context);
 			DamageNumbers damageNumbers = modules.get(DamageNumbers.class);
 			if (damageNumbers.isEnabled()) damageNumbers.render(context);
+			com.zerovisual.module.impl.minigames.TNTTime tntTime = modules.get(com.zerovisual.module.impl.minigames.TNTTime.class);
+			if (tntTime.isEnabled()) tntTime.render(context);
 			Wings wings = modules.get(Wings.class);
 			if (wings.isEnabled() || com.zerovisual.module.impl.cosmetics.Social.showsOthers()) wings.render(context);
-			// name tags and waypoints last: they are drawn on top
+
 			com.zerovisual.render.Badges.render(context);
 			Nametags nametags = modules.get(Nametags.class);
 			if (nametags.isEnabled()) nametags.render(context);

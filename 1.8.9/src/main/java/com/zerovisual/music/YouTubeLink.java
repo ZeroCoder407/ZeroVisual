@@ -7,23 +7,17 @@ import com.zerovisual.emote.EmoteSync;
 
 import java.security.SecureRandom;
 
-/**
- * YouTube tracks: the game does not touch their audio. They play in the official YouTube player on the relay's
- * player page in a browser tab, which this class steers through the relay (/link/&lt;secret&gt;, see relay/src/link.js)
- * and which reports back what it plays. {@link MusicPlayer} hands YouTube tracks here. No Minecraft classes here.
- */
 public final class YouTubeLink {
 	public static final String SERVICE = "youtube";
 
-	/** Opens an address in the system browser (the game knows how). */
 	public interface Opener {
 		void open(String url);
 	}
 
 	private static final long RETRY_MS = 3000;
-	/** A started track that comes in later than this (loading, ads) is moved on by the wait when listening together. */
+
 	private static final long LATE_MS = 1500;
-	/** After a command from here, the page's reports wait this long before they may change the pause state. */
+
 	private static final long COMMAND_GRACE_MS = 1500;
 
 	private static final String SECRET = secret();
@@ -33,7 +27,6 @@ public final class YouTubeLink {
 	private static volatile long nextTry;
 	private static volatile boolean pageOnline;
 
-	// what the game wants
 	private static volatile MusicTrack track;
 	private static volatile boolean paused;
 	private static volatile long startMs;
@@ -44,7 +37,6 @@ public final class YouTubeLink {
 	private static volatile boolean told;
 	private static volatile int sentVolume = -1;
 
-	// what the page reports
 	private static volatile String stateId;
 	private static volatile String state = "";
 	private static volatile long statePos;
@@ -57,31 +49,25 @@ public final class YouTubeLink {
 		opener = o;
 	}
 
-	/** The player page of this game: the secret is in the fragment, which browsers never send to a server. */
 	public static String playerUrl() {
 		String base = MusicCatalog.httpBase();
 		return base == null ? null : base + "/player#t=" + SECRET;
 	}
 
-	/** Opens the player page in the browser. */
 	public static void openTab() {
 		Opener o = opener;
 		String url = playerUrl();
 		if (o != null && url != null) o.open(url);
 	}
 
-	/** Whether the player page is open and connected. */
 	public static boolean pageOnline() {
 		return pageOnline;
 	}
 
-	/** The browser held the start back until the page is clicked once. */
 	public static boolean blocked() {
 		MusicTrack t = track;
 		return t != null && t.id.equals(stateId) && "blocked".equals(state);
 	}
-
-	// ---- driven by MusicPlayer ----
 
 	static void load(MusicTrack t, long fromMs, boolean pause, boolean isLive) {
 		boolean first = track == null && socket == null;
@@ -96,7 +82,7 @@ public final class YouTubeLink {
 		state = "";
 		ensureConnected();
 		sendLoad();
-		// the first YouTube track of the session opens the player page; later ones use the open tab
+
 		if (first && !pageOnline) openTab();
 	}
 
@@ -148,7 +134,6 @@ public final class YouTubeLink {
 		return statePos;
 	}
 
-	/** Every game tick: keeps the link up while YouTube is in use and passes the volume on. */
 	public static void tick() {
 		if (track == null && socket == null) return;
 		ensureConnected();
@@ -158,8 +143,6 @@ public final class YouTubeLink {
 			send("{\"t\":\"volume\",\"v\":" + volume + "}");
 		}
 	}
-
-	// ---- the connection ----
 
 	private static void sendLoad() {
 		MusicTrack t = track;
@@ -193,7 +176,7 @@ public final class YouTubeLink {
 				return;
 			}
 			socket = s;
-			// the page may have been waiting already; it gets the track from where it is now
+
 			if (track != null) {
 				startMs = position();
 				stateId = null;
@@ -208,7 +191,7 @@ public final class YouTubeLink {
 		if ("peer".equals(type)) {
 			pageOnline = m.get("on").getAsBoolean();
 			if (pageOnline) {
-				// a page opened (or reopened): it gets the track from where it is now
+
 				sentVolume = -1;
 				if (track != null) {
 					startMs = position();
@@ -229,12 +212,12 @@ public final class YouTubeLink {
 		statePos = m.has("pos") ? m.get("pos").getAsLong() : 0;
 		stateAt = now;
 		if ("playing".equals(s) && !compensated) {
-			// listening together: the others went on while the video loaded
+
 			compensated = true;
 			long late = now - loadAt;
 			if (late > LATE_MS) send("{\"t\":\"seek\",\"pos\":" + (startMs + late) + "}");
 		}
-		// paused or resumed in the tab itself
+
 		if (now - commandAt > COMMAND_GRACE_MS && ("paused".equals(s) || "playing".equals(s)) && paused != "paused".equals(s)) {
 			paused = "paused".equals(s);
 			MusicPlayer.changed();
@@ -250,13 +233,13 @@ public final class YouTubeLink {
 
 	@SuppressWarnings("deprecation")
 	private static JsonObject parse(String text) {
-		// the old instance form: the Gson of Minecraft 1.8.9 has no static parseString
+
 		JsonElement e = new JsonParser().parse(text);
 		return e.isJsonObject() ? e.getAsJsonObject() : new JsonObject();
 	}
 
 	private static String secret() {
-		// tests: a fixed link, so the player page can be opened by hand
+
 		String fixed = System.getProperty("zerovisual.linkSecret", "");
 		if (fixed.matches("[0-9a-f]{32}")) return fixed;
 		byte[] bytes = new byte[16];

@@ -11,7 +11,6 @@ import net.minecraft.client.option.KeyBinding;
 import net.minecraft.client.util.InputUtil;
 import org.lwjgl.glfw.GLFW;
 
-/** OptiFine-style zoom while the key is held; applied to the world camera projection. */
 public class Zoom extends Module {
 	private static KeyBinding zoomKey;
 

@@ -26,10 +26,6 @@ import net.minecraft.world.World;
 import net.minecraft.world.chunk.Chunk;
 import org.lwjgl.opengl.GL11;
 
-/**
- * Terrain map of the chunks your client has already loaded, with your waypoints.
- * Other players and mobs are deliberately not shown (that would be a radar).
- */
 public class Minimap extends HudModule {
 	private static final int RES = 128;
 
@@ -55,7 +51,7 @@ public class Minimap extends HudModule {
 
 	@Override
 	protected float[] defaultPosition(float screenW, float screenH, float w, float h) {
-		// bottom right: the module list and notifications use the top right corner
+
 		return new float[]{screenW - w - 6, screenH - h - 6};
 	}
 
@@ -67,7 +63,6 @@ public class Minimap extends HudModule {
 		return mc.thePlayer.prevRotationYaw + (mc.thePlayer.rotationYaw - mc.thePlayer.prevRotationYaw) * tickDelta;
 	}
 
-	/** Rotation of the map in degrees: the view direction points up when Rotate is on. */
 	private float mapAngle(float tickDelta) {
 		return rotate.get() ? yaw(tickDelta) - 180f : 0f;
 	}
@@ -101,7 +96,7 @@ public class Minimap extends HudModule {
 					image[iy * RES + ix] = 0;
 					continue;
 				}
-				// screen offset -> world offset (rotated clockwise by the map angle)
+
 				double dx = (sx * cos - sy * sin) * bpp;
 				double dz = (sx * sin + sy * cos) * bpp;
 				int wx = MathHelper.floor_double(px + dx), wz = MathHelper.floor_double(pz + dz);
@@ -131,7 +126,7 @@ public class Minimap extends HudModule {
 
 		int brightness;
 		if (state.getBlock().getMaterial() == Material.water) {
-			// deeper water is darker, like vanilla maps
+
 			int depth = 0;
 			while (depth < 10 && world.getBlockState(pos.down(depth + 1)).getBlock().getMaterial() == Material.water) depth++;
 			brightness = depth > 6 ? LOW : depth > 2 ? NORMAL : HIGH;
@@ -143,16 +138,14 @@ public class Minimap extends HudModule {
 		return shade(color.colorValue, brightness);
 	}
 
-	/** The map color at one of the brightness steps of vanilla maps. */
 	private static int shade(int rgb, int brightness) {
 		int r = (rgb >> 16 & 255) * brightness / 255, g = (rgb >> 8 & 255) * brightness / 255, b = (rgb & 255) * brightness / 255;
 		return 0xFF000000 | r << 16 | g << 8 | b;
 	}
 
-	/** Top block of the column; under a ceiling (Nether) the first floor below the player. */
 	private int surfaceY(World world, Chunk chunk, int x, int z, boolean ceiling, int startY) {
 		if (!ceiling) {
-			// the height map skips see-through blocks: walk down to the first block with a map color
+
 			int y = chunk.getHeightValue(x & 15, z & 15);
 			for (int i = 0; i < 8 && y > 0; i++) {
 				IBlockState state = chunk.getBlockState(new BlockPos(x, y, z));
@@ -195,7 +188,6 @@ public class Minimap extends HudModule {
 		float scale = s / RES / blocksPerPixel();
 		float edge = s / 2 - 5;
 
-		// north marker on the edge
 		double north = Math.toRadians(-angle);
 		float nx = cx + (float) Math.sin(north) * edge, ny = cy - (float) Math.cos(north) * edge;
 		Render2D.circle(ctx, nx, ny, 5, 0xE00C0C12);
@@ -209,7 +201,7 @@ public class Minimap extends HudModule {
 			for (Waypoint w : ZeroVisualClient.get().waypoints().current()) {
 				if (!w.visible || !w.dimension.equals(dimension)) continue;
 				double dx = w.x + 0.5 - px, dz = w.z + 0.5 - pz;
-				// world offset -> screen offset (inverse rotation)
+
 				float sx = (float) (dx * cos - dz * sin) * scale, sy = (float) (dx * sin + dz * cos) * scale;
 				float dist = (float) Math.sqrt(sx * sx + sy * sy);
 				float max = circle ? edge : s / 2 - 4;

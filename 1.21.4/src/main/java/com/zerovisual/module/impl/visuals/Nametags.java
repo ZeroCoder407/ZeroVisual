@@ -35,11 +35,6 @@ import org.joml.Matrix4f;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Replaces the vanilla player name tags with styled ones (health, ping, armor).
- * Tags are only drawn where the game itself decided to show a name tag (PlayerEntityRendererMixin),
- * so hidden team name tags stay hidden and sneaking players are not visible through walls.
- */
 public class Nametags extends Module {
 	private static final EquipmentSlot[] ITEM_SLOTS = {
 		EquipmentSlot.MAINHAND, EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET, EquipmentSlot.OFFHAND
@@ -59,7 +54,6 @@ public class Nametags extends Module {
 		super("Nametags", "Styled player name tags with health, ping and armor", Category.VISUALS);
 	}
 
-	/** Called instead of the vanilla label; returns true when the vanilla label must be skipped. */
 	public boolean capture(PlayerEntityRenderState state, Text text) {
 		if (state.nameLabelPos == null) return false;
 		pending.add(new Tag(state.id, new Vec3d(state.x, state.y, state.z).add(state.nameLabelPos), text, state.sneaking));
@@ -79,12 +73,11 @@ public class Nametags extends Module {
 		if (pending.isEmpty()) return;
 
 		Vec3d cam = context.camera().getPos();
-		// farthest first so close tags are drawn on top
+
 		pending.sort((a, b) -> Double.compare(b.pos.squaredDistanceTo(cam), a.pos.squaredDistanceTo(cam)));
 		Matrix4f view = new Matrix4f(context.positionMatrix());
 		VertexConsumerProvider.Immediate consumers = mc.getBufferBuilders().getEntityVertexConsumers();
 
-		// sneaking players keep the vanilla rule: no tag through walls
 		RenderSystem.enableDepthTest();
 		RenderSystem.depthMask(false);
 		for (Tag tag : pending) if (tag.sneaking) draw(tag, view, cam, consumers, context);
@@ -183,7 +176,7 @@ public class Nametags extends Module {
 				Render2D.shape(m, bx, by, 12 * step / 13f, 1.5f, 0.5f, 0, 0, color, color, color, color);
 			}
 		}
-		// restore what WorldRenderer set up for entities
+
 		if (mc.world.getDimensionEffects().isDarkened()) DiffuseLighting.enableForLevel();
 		else DiffuseLighting.disableForLevel();
 	}

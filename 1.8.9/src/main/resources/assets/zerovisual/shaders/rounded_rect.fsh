@@ -3,10 +3,10 @@
 varying vec2 localPos;
 varying vec4 vertexColor;
 
-uniform vec2 Size;       // half extents
+uniform vec2 Size;
 uniform float Radius;
-uniform float Thickness; // > 0: outline only
-uniform float Softness;  // > 0: blurred edge (shadows / glow)
+uniform float Thickness;
+uniform float Softness;
 
 float roundedBoxSdf(vec2 p, vec2 halfSize, float r) {
     vec2 q = abs(p) - halfSize + r;

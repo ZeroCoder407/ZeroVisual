@@ -14,10 +14,6 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/**
- * The holder of an item is only known here, before rendering: remember the ShieldColor overlay in the render state.
- * GUI items are cached by their model identity, so the tint becomes part of it (a red shield is a different picture).
- */
 @Mixin(ItemModelResolver.class)
 public class ItemModelResolverMixin {
 	@Inject(method = "updateForTopItem", at = @At("TAIL"))

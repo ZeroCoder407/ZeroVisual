@@ -20,10 +20,6 @@ import net.minecraft.client.util.InputUtil;
 import net.minecraft.sound.SoundCategory;
 import org.lwjgl.glfw.GLFW;
 
-/**
- * The music player: search Audius and Jamendo (through the relay), play full tracks, listen together with the
- * players on the same server. The work is in com.zerovisual.music; this module holds the settings and the key.
- */
 public class MusicMenu extends Module {
 	private static KeyBinding musicKey;
 
@@ -33,13 +29,13 @@ public class MusicMenu extends Module {
 	public final BooleanSetting share = add(new BooleanSetting("Listen together", true));
 	public final BooleanSetting muteGameMusic = add(new BooleanSetting("Mute game music", true));
 	public final BooleanSetting autoplay = add(new BooleanSetting("Autoplay next", true));
-	/** What plays in Windows (Yandex Music, VK, Spotify, ...) shows and is controlled like a track of the player. */
+
 	public final BooleanSetting systemPlayer = add(new BooleanSetting("System player", true));
 
 	public MusicMenu() {
 		super("MusicMenu", "Music player: search Audius and Jamendo, listen together with friends (M by default)", Category.UTILITIES);
 		setEnabled(true);
-		// -Dzerovisual.noBrowser: tests open the player page by hand
+
 		if (!Boolean.getBoolean("zerovisual.noBrowser")) com.zerovisual.music.YouTubeLink.setOpener(url -> net.minecraft.util.Util.getOperatingSystem().open(url));
 		MusicPlayer.setListener(new MusicPlayer.Listener() {
 			@Override
@@ -59,18 +55,17 @@ public class MusicMenu extends Module {
 			"key.zerovisual.music", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_M, "category.zerovisual"));
 	}
 
-	/** The music key, to close the screen with it too. */
 	public static boolean isMusicKey(int keyCode, int scanCode) {
 		return musicKey != null && musicKey.matchesKey(keyCode, scanCode);
 	}
 
-	/** Whether the relay room is needed for music (EmoteMenu connects when either wants it). */
 	public boolean wantsRoom() {
 		return isEnabled() && share.get();
 	}
 
 	@Override
 	protected void onDisable() {
+		com.zerovisual.music.BrowserMusic.stop();
 		com.zerovisual.music.SystemMedia.tick(false);
 		MusicPlayer.stop();
 		MusicQueue.clear();
@@ -85,7 +80,7 @@ public class MusicMenu extends Module {
 		MusicPlayer.setMuted(muted.get());
 		com.zerovisual.music.YouTubeLink.tick();
 		com.zerovisual.music.SystemMedia.tick(systemPlayer.get());
-		// YouTube charts and search follow the country of the game language
+
 		String language = mc.options.language;
 		com.zerovisual.music.MusicCatalog.setRegion(language.length() >= 5 ? language.substring(3, 5) : "us");
 		while (musicKey.wasPressed()) {
@@ -97,7 +92,7 @@ public class MusicMenu extends Module {
 	}
 
 	private void finished() {
-		// a followed player decides what comes next
+
 		if (MusicRoom.following() != null) return;
 		if (!autoplay.get() || !MusicQueue.next()) MusicPlayer.stop();
 	}

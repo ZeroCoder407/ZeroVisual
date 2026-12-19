@@ -15,7 +15,7 @@ import org.spongepowered.asm.mixin.injection.ModifyArg;
 
 @Mixin(Camera.class)
 public class CameraMixin {
-	/** Uses the freelook angles instead of the player's (the two normal setRotation calls of Camera#alignWithEntity). */
+
 	@WrapOperation(method = "alignWithEntity", at = {
 		@At(value = "INVOKE", target = "Lnet/minecraft/client/Camera;setRotation(FF)V", ordinal = 0),
 		@At(value = "INVOKE", target = "Lnet/minecraft/client/Camera;setRotation(FF)V", ordinal = 1)
@@ -32,7 +32,6 @@ public class CameraMixin {
 		return fov / ZeroVisualClient.get().modules().get(Zoom.class).getDivisor();
 	}
 
-	/** AspectRatio: the projection width is the height times the wanted ratio (the culling frustum too). */
 	@ModifyArg(method = "update", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Camera;setupPerspective(FFFFF)V"), index = 3)
 	private float zerovisual$aspectWidth(float width) {
 		AspectRatio aspectRatio = ZeroVisualClient.get().modules().get(AspectRatio.class);

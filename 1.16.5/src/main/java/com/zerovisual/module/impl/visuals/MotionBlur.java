@@ -14,11 +14,6 @@ import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL14;
 import org.lwjgl.opengl.GL30;
 
-/**
- * Blends the previous frames into the current one after the world is drawn (before the HUD),
- * which leaves a short trail when the camera moves. The blend is scaled by frame time,
- * so the trail looks the same at 60 and at 300 FPS.
- */
 public class MotionBlur extends Module {
 	public final NumberSetting strength = add(new NumberSetting("Strength", 0.5, 0.1, 0.9, 0.05));
 
@@ -30,7 +25,6 @@ public class MotionBlur extends Module {
 		super("MotionBlur", "Motion blur when the camera moves", Category.VISUALS);
 	}
 
-	/** Called from WorldRenderEvents.LAST with the world finished in the main framebuffer. */
 	public void apply() {
 		Framebuffer main = mc.getFramebuffer();
 		int w = main.textureWidth, h = main.textureHeight;
@@ -49,9 +43,9 @@ public class MotionBlur extends Module {
 
 		main.beginWrite(false);
 		if (!fresh) {
-			// share of the previous image that is kept, normalized to a 60 FPS frame
+
 			float keep = (float) Math.pow(strength.get(), frameMs / 16.6f);
-			// in framebuffer pixels: a fraction of a pixel of offset would add up frame after frame
+
 			GlStateManager.matrixMode(GL11.GL_PROJECTION);
 			GlStateManager.pushMatrix();
 			GlStateManager.loadIdentity();
@@ -73,7 +67,6 @@ public class MotionBlur extends Module {
 		main.beginWrite(true);
 	}
 
-	/** The history over the screen with a constant alpha: the alpha channel of the world image means nothing. */
 	private void drawHistory(float alpha, int w, int h) {
 		GlStateManager.disableDepthTest();
 		GlStateManager.depthMask(false);

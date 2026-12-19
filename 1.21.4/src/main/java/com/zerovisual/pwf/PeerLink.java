@@ -25,16 +25,8 @@ import java.util.TreeMap;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 
-/**
- * A direct connection between two players over UDP.
- * <p>
- * Both sides send probes to every address of the other side at the same time ("hole punching"): the outgoing
- * probes open the routers for the incoming ones. The first valid probe that arrives fixes the remote address.
- * On top of that a small reliable, ordered byte stream (sequence numbers, acknowledgements, retransmission and
- * a congestion window) carries the Minecraft connection, which then runs through a local TCP socket as usual.
- */
 public final class PeerLink implements AutoCloseable {
-	/** Reasons passed to {@link Listener#onClosed}: no_direct, network, peer_closed, lost, closed. */
+
 	public interface Listener {
 		void onConnected(PeerLink link);
 
@@ -47,10 +39,10 @@ public final class PeerLink implements AutoCloseable {
 	private static final long PUNCH_TIMEOUT_MS = 120_000;
 	private static final long IDLE_TIMEOUT_MS = 25_000;
 	private static final long KEEPALIVE_MS = 10_000;
-	/** Interface names of VPN clients (TUN/TAP adapters, WireGuard, Xray/V2Ray front ends). */
+
 	private static final java.util.regex.Pattern VPN_NAME = java.util.regex.Pattern.compile(
 		"(?i).*(tun|tap|wintun|wireguard|wg\\d|vpn|happ|v2ray|xray|hiddify|outline|amnezia|nekoray|sing-box|clash|proton|nord).*");
-	/** Test hook: share of outgoing packets to drop (-Dzerovisual.pwf.drop=0.05), 0 in normal use. */
+
 	private static final double TEST_DROP = Double.parseDouble(System.getProperty("zerovisual.pwf.drop", "0"));
 
 	private final DatagramSocket socket;
@@ -59,7 +51,7 @@ public final class PeerLink implements AutoCloseable {
 	private final InetSocketAddress forwardedAddress;
 	private final InviteCode.NetInfo netInfo;
 	private final Upnp upnp;
-	/** Remote address to predict ports from (its router is symmetric), and the port step. */
+
 	private volatile InetSocketAddress predictBase;
 	private volatile int predictDelta;
 
@@ -72,10 +64,9 @@ public final class PeerLink implements AutoCloseable {
 	private volatile long lastReceived = System.currentTimeMillis();
 	private volatile long lastSent;
 	private long punchStarted;
-	/** For the log: probes sent, and packets of this session that arrived (with a wrong proof too). */
+
 	private volatile int probesSent, packetsSeen;
 
-	// ---- reliable stream: sender ----
 	private static final class Segment {
 		final int seq;
 		final byte[] data;
@@ -97,12 +88,11 @@ public final class PeerLink implements AutoCloseable {
 	private long lastLossAt;
 	private int dupAcks, lastCum = -1;
 
-	// ---- reliable stream: receiver ----
 	private final Object recvLock = new Object();
 	private int expected;
 	private final TreeMap<Integer, byte[]> outOfOrder = new TreeMap<>();
 	private static final int MAX_RECEIVE_SEGMENTS = 8192;
-	// One extra slot is reserved for EOF, including when a slow consumer fills the budget.
+
 	private final LinkedBlockingQueue<byte[]> delivered = new LinkedBlockingQueue<>(MAX_RECEIVE_SEGMENTS + 1);
 	private static final byte[] EOF = new byte[0];
 
@@ -116,11 +106,10 @@ public final class PeerLink implements AutoCloseable {
 		this.upnp = upnp;
 	}
 
-	/** Opens a UDP socket and finds the addresses where the other player may reach it (blocking, a few seconds at most). */
 	public static PeerLink open() throws IOException {
 		DatagramSocket socket = new DatagramSocket(new InetSocketAddress(0));
 		int port = socket.getLocalPort();
-		// the router search runs while STUN asks the servers
+
 		java.util.concurrent.CompletableFuture<Upnp> router = java.util.concurrent.CompletableFuture.supplyAsync(Upnp::discover);
 		Stun.Mapping mapping = Stun.mapping(socket);
 		InetSocketAddress pub = mapping != null ? mapping.address() : null;
@@ -129,7 +118,7 @@ public final class PeerLink implements AutoCloseable {
 		boolean cgnat = false;
 		if (upnp != null) {
 			String external = upnp.externalIp();
-			// the router's own internet address is private or differs from what STUN sees: provider NAT
+
 			cgnat = external == null || Upnp.isPrivate(external) || (pub != null && !pub.getAddress().getHostAddress().equals(external));
 			if (!cgnat && upnp.forward(port)) forwarded = new InetSocketAddress(InetAddress.getByName(external), port);
 		}
@@ -140,7 +129,7 @@ public final class PeerLink implements AutoCloseable {
 				if (!ni.isUp() || ni.isLoopback() || ni.isVirtual() || isVpn(ni)) continue;
 				for (InetAddress a : Collections.list(ni.getInetAddresses())) {
 					if (a.isLoopbackAddress() || a.isLinkLocalAddress()) continue;
-					// IPv6 global addresses often work directly, without any NAT
+
 					if (a instanceof Inet4Address || (a instanceof Inet6Address && !a.isSiteLocalAddress())) {
 						local.add(new InetSocketAddress(a, port));
 					}
@@ -159,9 +148,8 @@ public final class PeerLink implements AutoCloseable {
 		return new PeerLink(socket, local, pub, forwarded, info, upnp);
 	}
 
-	/** The interface the internet traffic leaves through, when it looks like a VPN; null otherwise. */
 	private static String vpnName() {
-		// connect() on UDP sends nothing, it only asks the system which source address the route uses
+
 		try (DatagramSocket probe = new DatagramSocket()) {
 			probe.connect(InetAddress.getByName("8.8.8.8"), 53);
 			NetworkInterface ni = NetworkInterface.getByInetAddress(probe.getLocalAddress());
@@ -183,18 +171,15 @@ public final class PeerLink implements AutoCloseable {
 		System.out.println("[ZeroVisual PWF] " + text);
 	}
 
-	/** What kind of network we are on (goes into the code, and on the screen). */
 	public InviteCode.NetInfo netInfo() {
 		return netInfo;
 	}
 
-	/** The other side has a symmetric router: also probe the ports it will probably use next. */
 	public void predictPorts(InetSocketAddress base, int delta) {
 		predictBase = base;
 		predictDelta = delta == 0 || Math.abs(delta) > 64 ? 1 : delta;
 	}
 
-	/** Addresses to put in the code: the public one first, then the local network ones (friends on the same Wi-Fi). */
 	public List<InetSocketAddress> candidates() {
 		List<InetSocketAddress> list = new ArrayList<>();
 		if (forwardedAddress != null) list.add(forwardedAddress);
@@ -215,7 +200,6 @@ public final class PeerLink implements AutoCloseable {
 		return remote != null && !closed;
 	}
 
-	/** Starts listening and probing. The remote candidates may be empty for now and added later ({@link #addRemote}). */
 	public void start(long session, byte[] secret, List<InetSocketAddress> remoteCandidates, Listener listener) {
 		this.session = session;
 		this.secret = secret;
@@ -231,14 +215,11 @@ public final class PeerLink implements AutoCloseable {
 		timer.start();
 	}
 
-	/** The answer code arrived: probe these addresses too. */
 	public void addRemote(List<InetSocketAddress> candidates) {
 		for (InetSocketAddress a : candidates) if (!remoteCandidates.contains(a)) remoteCandidates.add(a);
 		punchStarted = System.currentTimeMillis();
 		log("probing " + remoteCandidates + (predictBase != null ? " + 48 ports after " + predictBase : ""));
 	}
-
-	// ---- packets ----
 
 	private ByteBuffer header(byte type, int extra) {
 		ByteBuffer b = ByteBuffer.allocate(HEADER + extra);
@@ -253,7 +234,7 @@ public final class PeerLink implements AutoCloseable {
 			socket.send(new DatagramPacket(packet.array(), packet.position(), to));
 			lastSent = System.currentTimeMillis();
 		} catch (IOException ignored) {
-			// unreachable candidate addresses fail here, that is fine
+
 		}
 	}
 
@@ -294,7 +275,7 @@ public final class PeerLink implements AutoCloseable {
 			try {
 				handle(ByteBuffer.wrap(p.getData(), 0, p.getLength()), (InetSocketAddress) p.getSocketAddress());
 			} catch (RuntimeException ignored) {
-				// malformed packet
+
 			}
 		}
 	}
@@ -319,7 +300,7 @@ public final class PeerLink implements AutoCloseable {
 			}
 			return;
 		}
-		// everything else only from the confirmed peer
+
 		if (remote == null || !remote.equals(from)) return;
 		lastReceived = System.currentTimeMillis();
 		switch (type) {
@@ -336,7 +317,7 @@ public final class PeerLink implements AutoCloseable {
 		while (!closed) {
 			long now = System.currentTimeMillis();
 			if (remote == null) {
-				// the host waits for the answer code as long as needed; the clock runs once there are addresses to probe
+
 				if (remoteCandidates.isEmpty()) {
 					punchStarted = now;
 					if (now - lastKeepalive >= KEEPALIVE_MS) {
@@ -379,8 +360,6 @@ public final class PeerLink implements AutoCloseable {
 		}
 	}
 
-	// ---- reliable stream ----
-
 	private void sendSegment(Segment s) {
 		ByteBuffer b = header(TYPE_DATA, 4 + s.data.length);
 		b.putInt(s.seq).put(s.data);
@@ -388,7 +367,6 @@ public final class PeerLink implements AutoCloseable {
 		send(b, remote);
 	}
 
-	/** Blocks while the congestion window is full. */
 	private void write(byte[] data, int off, int len) throws IOException {
 		while (len > 0) {
 			int n = Math.min(len, MAX_PAYLOAD);
@@ -429,7 +407,7 @@ public final class PeerLink implements AutoCloseable {
 			}
 			for (int i = 0; i < acked; i++) cwnd += cwnd < ssthresh ? 1 : 1 / cwnd;
 			cwnd = Math.min(cwnd, 1024);
-			// three acks for the same missing packet while later ones arrive: resend it right away
+
 			if (cum == lastCum && bitmap != 0) {
 				if (++dupAcks == 3) {
 					Segment missing = inflight.get(cum);
@@ -459,7 +437,7 @@ public final class PeerLink implements AutoCloseable {
 	}
 
 	private void onLoss(long now) {
-		// at most one window reduction per round trip
+
 		if (now - lastLossAt < Math.max(srtt, 50)) return;
 		lastLossAt = now;
 		ssthresh = Math.max(cwnd / 2, 16);
@@ -513,7 +491,7 @@ public final class PeerLink implements AutoCloseable {
 			}
 		}
 		if (overflow) {
-			// Never acquire sendLock while holding recvLock (shutdown also wakes writers).
+
 			shutdown("receive buffer full", false);
 			return;
 		}
@@ -583,7 +561,7 @@ public final class PeerLink implements AutoCloseable {
 	private void shutdown(String reason, boolean failedToConnect) {
 		if (closed) return;
 		if (remote != null) {
-			// tell the other side, a few times in case one gets lost
+
 			for (int i = 0; i < 3; i++) send(header(TYPE_CLOSE, 0), remote);
 		}
 		closed = true;

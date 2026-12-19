@@ -1,0 +1,46 @@
+{
+  "manifest_version": 3,
+  "name": "ZeroVisual Playlist",
+  "version": "0.8.2",
+  "description": "Автоматический сбор плейлистов и управление веб-плеером из MusicMenu",
+  "permissions": [
+    "activeTab",
+    "scripting",
+    "clipboardWrite"
+  ],
+  "action": {
+    "default_popup": "popup.html"
+  },
+  "host_permissions": [
+    "http://127.0.0.1/*"
+  ],
+  "background": {
+    "service_worker": "worker.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://open.spotify.com/*",
+        "https://soundcloud.com/*",
+        "https://music.youtube.com/*",
+        "https://music.yandex.ru/*",
+        "https://music.yandex.com/*",
+        "https://music.yandex.kz/*",
+        "https://music.yandex.by/*",
+        "https://music.yandex.uz/*",
+        "https://vk.ru/*",
+        "https://vk.com/*",
+        "https://music.vk.ru/*",
+        "https://music.vk.com/*",
+        "https://m.vk.ru/*",
+        "https://m.vk.com/*",
+        "https://www.deezer.com/*",
+        "https://music.apple.com/*"
+      ],
+      "js": [
+        "popup.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ]
+}

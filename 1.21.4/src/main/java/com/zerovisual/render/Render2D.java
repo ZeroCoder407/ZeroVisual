@@ -1,5 +1,6 @@
 package com.zerovisual.render;
 
+import org.lwjgl.opengl.GL11;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.zerovisual.ZeroVisualClient;
 import net.minecraft.client.MinecraftClient;
@@ -22,19 +23,55 @@ import net.minecraft.util.Identifier;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
 
-/**
- * Anti-aliased rounded shapes (SDF shader) and float-positioned text.
- * Shapes are drawn immediately, so the batched DrawContext is flushed first to keep draw order.
- */
 public final class Render2D {
 	private static final ShaderProgramKey ROUNDED_RECT = new ShaderProgramKey(
 		Identifier.of(ZeroVisualClient.MOD_ID, "core/rounded_rect"), VertexFormats.POSITION_TEXTURE_COLOR, Defines.EMPTY);
 
-	/** How far the edges of a sector fade out. */
 	private static final float SECTOR_EDGE = 0.6f;
 
-	/** Global opacity multiplier, used for fade animations. */
 	private static float alpha = 1f;
+
+	private static int glassTexture, glassWidth, glassHeight;
+
+	public static void captureGlass(boolean active, int w, int h) {
+		if (!active || w < 1 || h < 1) {
+			if (glassTexture != 0) GL11.glDeleteTextures(glassTexture);
+			glassTexture = 0;
+			return;
+		}
+		int old = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+		try {
+			if (glassTexture == 0 || w != glassWidth || h != glassHeight) {
+				if (glassTexture == 0) glassTexture = GL11.glGenTextures();
+				GL11.glBindTexture(GL11.GL_TEXTURE_2D, glassTexture);
+				GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_LINEAR);
+				GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_LINEAR);
+				GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_S, org.lwjgl.opengl.GL12.GL_CLAMP_TO_EDGE);
+				GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, org.lwjgl.opengl.GL12.GL_CLAMP_TO_EDGE);
+				GL11.glCopyTexImage2D(GL11.GL_TEXTURE_2D,0,GL11.GL_RGBA8,0,0,w,h,0);
+				glassWidth=w;
+				glassHeight=h;
+			} else {
+				GL11.glBindTexture(GL11.GL_TEXTURE_2D,glassTexture);
+				GL11.glCopyTexSubImage2D(GL11.GL_TEXTURE_2D,0,0,0,0,0,w,h);
+			}
+		} finally {
+			GL11.glBindTexture(GL11.GL_TEXTURE_2D,old);
+		}
+	}
+
+	private static final ShaderProgramKey GLASS = new ShaderProgramKey(
+		Identifier.of(ZeroVisualClient.MOD_ID, "core/glass"), VertexFormats.POSITION_TEXTURE_COLOR, Defines.EMPTY);
+
+	public static boolean glass(DrawContext ctx,float x,float y,float w,float h,float r,float strength,int top,int bottom) {
+		if (glassTexture==0) return false;
+		ctx.draw();
+		int previous = RenderSystem.getShaderTexture(0);
+		try {
+			RenderSystem.setShaderTexture(0,glassTexture);
+			return shape(ctx.getMatrices().peek().getPositionMatrix(),x,y,w,h,r,-strength,0,top,top,bottom,bottom);
+		} finally { RenderSystem.setShaderTexture(0,previous); }
+	}
 
 	private Render2D() {
 	}
@@ -63,7 +100,6 @@ public final class Render2D {
 		draw(ctx, x, y, w, h, radius, thickness, 0, color, color, color, color);
 	}
 
-	/** Soft shadow / glow around a rounded rectangle. */
 	public static void shadow(DrawContext ctx, float x, float y, float w, float h, float radius, float softness, int color) {
 		draw(ctx, x, y, w, h, radius, 0, softness, color, color, color, color);
 	}
@@ -72,7 +108,6 @@ public final class Render2D {
 		rect(ctx, cx - r, cy - r, r * 2, r * 2, r, color);
 	}
 
-	/** A part of a ring: angles in radians, clockwise from the right; the color goes from the inner to the outer edge. */
 	public static void sector(DrawContext ctx, float cx, float cy, float inner, float outer, float from, float to, int innerColor, int outerColor) {
 		if (alpha <= 0) return;
 		ctx.draw();
@@ -96,15 +131,9 @@ public final class Render2D {
 		}
 	}
 
-	/**
-	 * Draws a rounded shape with an arbitrary matrix (also usable in world space).
-	 * The caller is responsible for depth / cull state.
-	 *
-	 * @return false if the shader is unavailable
-	 */
 	public static boolean shape(Matrix4f m, float x, float y, float w, float h, float radius, float thickness, float softness,
 								int topLeft, int topRight, int bottomRight, int bottomLeft) {
-		ShaderProgram shader = RenderSystem.setShader(ROUNDED_RECT);
+		ShaderProgram shader = RenderSystem.setShader(thickness < 0 ? GLASS : ROUNDED_RECT);
 		if (shader == null) return false;
 
 		float hw = w / 2f;
@@ -143,15 +172,10 @@ public final class Render2D {
 		return (a << 24) | (argb & 0x00FFFFFF);
 	}
 
-	/** Where a corner of {@link #sectorMesh} goes. */
 	private interface Corner {
 		void put(float x, float y, int color);
 	}
 
-	/**
-	 * Quads of a part of a ring. The geometry has no anti-aliasing of its own, so every edge fades out over
-	 * {@link #SECTOR_EDGE}; the winding is the one of vanilla GUI quads (the GUI pipeline culls back faces).
-	 */
 	private static void sectorMesh(Corner out, float cx, float cy, float inner, float outer, float from, float to, int innerColor, int outerColor) {
 		float[] radii = {inner - SECTOR_EDGE, inner, outer, outer + SECTOR_EDGE};
 		int steps = Math.max(1, (int) Math.ceil((to - from) * outer / 4));
@@ -174,13 +198,10 @@ public final class Render2D {
 		out.put(cx + (float) Math.cos(angle) * r, cy + (float) Math.sin(angle) * r, edge ? color & 0x00FFFFFF : color);
 	}
 
-	// ---- Text ----
-
 	public static TextRenderer font() {
 		return MinecraftClient.getInstance().textRenderer;
 	}
 
-	/** Font chosen in ClickGUI, or null for the vanilla Minecraft font. */
 	@Nullable
 	private static Identifier currentFont() {
 		ZeroVisualClient client = ZeroVisualClient.get();
@@ -188,7 +209,6 @@ public final class Render2D {
 		return client.modules().get(ClickGui.class).getFontId();
 	}
 
-	/** Wraps the string in the selected font. */
 	public static Text styled(String text) {
 		Identifier font = currentFont();
 		MutableText literal = Text.literal(text);
@@ -205,7 +225,7 @@ public final class Render2D {
 
 	public static void text(DrawContext ctx, String text, float x, float y, int color, boolean shadow) {
 		int c = applyAlpha(color);
-		// TextRenderer treats alpha < 4 as fully opaque, so skip nearly invisible text.
+
 		if (((c >>> 24) & 0xFF) < 5) return;
 		ctx.getMatrices().push();
 		ctx.getMatrices().translate(x, y, 0);

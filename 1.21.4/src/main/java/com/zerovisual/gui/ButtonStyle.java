@@ -12,7 +12,6 @@ import net.minecraft.text.Text;
 import java.util.Map;
 import java.util.WeakHashMap;
 
-/** Dark rounded look for vanilla buttons and sliders (PressableWidgetMixin, SliderWidgetMixin). */
 public final class ButtonStyle {
 	private static final Map<ClickableWidget, Anim> HOVER = new WeakHashMap<>();
 

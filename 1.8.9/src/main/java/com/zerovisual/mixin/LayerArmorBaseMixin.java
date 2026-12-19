@@ -7,7 +7,6 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Redirect;
 
-/** GlintColor on armor: the second color call of renderGlint is the purple tint (0.5, 0.25, 0.8) times a flicker. */
 @Mixin(LayerArmorBase.class)
 public class LayerArmorBaseMixin {
 	@Redirect(method = "renderGlint", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/GlStateManager;color(FFFF)V", ordinal = 1))

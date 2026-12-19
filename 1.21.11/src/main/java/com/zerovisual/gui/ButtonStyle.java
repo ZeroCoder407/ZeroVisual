@@ -11,7 +11,6 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.network.chat.Component;
 
-/** Dark rounded look for vanilla buttons and sliders (PressableWidgetMixin, SliderWidgetMixin). */
 public final class ButtonStyle {
 	private static final Map<AbstractWidget, Anim> HOVER = new WeakHashMap<>();
 

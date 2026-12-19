@@ -23,7 +23,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import java.util.List;
 
-/** ChatHeads: a player head in front of the message plus the sender lookup while the message is wrapped. */
 @Mixin(ChatHud.class)
 public class ChatHudMixin {
 	@Shadow
@@ -35,6 +34,7 @@ public class ChatHudMixin {
 
 	@Inject(method = "addMessage(Lnet/minecraft/text/Text;IIZ)V", at = @At("HEAD"))
 	private void zerovisual$beforeAdd(Text message, int width, int id, boolean flag, CallbackInfo ci) {
+		if (!flag) com.zerovisual.module.impl.minigames.MiniGameHud.announcement(message.getString());
 		this.zerovisual$visibleBefore = this.visibleMessages.size();
 	}
 

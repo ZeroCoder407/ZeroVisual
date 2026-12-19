@@ -11,7 +11,6 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Redirect;
 
-/** Rendering only: a still crystal without its healing beam. */
 @Mixin(EndCrystalEntityRenderer.class)
 public class EndCrystalEntityRendererMixin {
 	private static CrystalOptimizer zerovisual$optimizer() {

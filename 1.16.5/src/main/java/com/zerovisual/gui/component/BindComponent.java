@@ -7,7 +7,6 @@ import com.zerovisual.render.DrawContext;
 import net.minecraft.client.util.InputUtil;
 import org.lwjgl.glfw.GLFW;
 
-/** Click, then press a key. Esc / Delete / Backspace removes the bind. */
 public class BindComponent extends Component {
 	private final Module module;
 	private boolean listening;
@@ -29,10 +28,10 @@ public class BindComponent extends Component {
 		value = fitLabel(value, width - 24);
 		float vw = Render2D.textWidth(value);
 		float bx = x + width - vw - 8;
-		Render2D.text(ctx, fitLabel("Bind", bx - x - 4), x, y + 3, hovered ? Theme.TEXT_MUTED : Theme.TEXT_DIM);
-		Render2D.rect(ctx, bx, y + 1, vw + 8, 12, 4, Theme.TRACK);
-		if (listening) Render2D.outline(ctx, bx, y + 1, vw + 8, 12, 4, 1, Theme.accent());
-		Render2D.text(ctx, value, bx + 4, y + 3, listening ? Theme.accentLight() : Theme.TEXT);
+		Render2D.text(ctx, fitLabel("Bind", bx - x - 4), x, y + 3, hovered ? Theme.menuMuted() : Theme.menuDim());
+		Render2D.rect(ctx, bx, y + 1, vw + 8, 12, 4, Theme.menuTrack());
+		if (listening) Render2D.outline(ctx, bx, y + 1, vw + 8, 12, 4, 1, Theme.menuAccent());
+		Render2D.text(ctx, value, bx + 4, y + 3, listening ? Theme.menuValue() : Theme.menuInk());
 	}
 
 	public static String keyName(int key) {

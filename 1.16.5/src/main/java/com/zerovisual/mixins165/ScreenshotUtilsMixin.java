@@ -20,7 +20,7 @@ public class ScreenshotUtilsMixin {
 	@Inject(method = "saveScreenshot(Ljava/io/File;Ljava/lang/String;IILnet/minecraft/client/gl/Framebuffer;Ljava/util/function/Consumer;)V", at = @At("HEAD"))
 	private static void zerovisual$named(File gameDirectory, String fileName, int width, int height, Framebuffer framebuffer,
 										Consumer<Text> messageReceiver, CallbackInfo ci) {
-		// named screenshots come from our own dev tooling, not from F2
+
 		if (fileName == null) trigger(gameDirectory);
 	}
 

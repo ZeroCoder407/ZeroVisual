@@ -8,11 +8,6 @@ import net.minecraft.client.util.InputUtil;
 
 import java.util.function.Supplier;
 
-/**
- * A hold key (keyboard or mouse button) that is a view of a vanilla KeyBinding:
- * changing it here also changes it in Options → Controls and the other way round.
- * The binding is saved by Minecraft in options.txt, so nothing is stored in our config.
- */
 public class KeySetting extends Setting<String> {
 	private final Supplier<KeyBinding> binding;
 
@@ -58,6 +53,6 @@ public class KeySetting extends Setting<String> {
 
 	@Override
 	public void fromJson(JsonElement json) {
-		// options.txt is the source of truth for vanilla key bindings
+
 	}
 }

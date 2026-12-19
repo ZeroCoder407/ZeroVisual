@@ -12,7 +12,6 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Dark rounded look for vanilla buttons (MainMenu: Rounded buttons). Sliders keep the vanilla look of their knob. */
 @Mixin(GuiButton.class)
 public abstract class GuiButtonMixin {
 	@Shadow

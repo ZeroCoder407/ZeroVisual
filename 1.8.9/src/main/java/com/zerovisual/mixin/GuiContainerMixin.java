@@ -1,5 +1,6 @@
 package com.zerovisual.mixin;
 
+import com.zerovisual.module.impl.minigames.LootCompare;
 import com.zerovisual.ZeroVisualClient;
 import com.zerovisual.module.impl.visuals.ItemZoom;
 import com.zerovisual.module.impl.visuals.SmoothSwap;
@@ -17,7 +18,6 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** SmoothSwap (items glide between slots) and ItemZoom (the hovered item grows around the slot center). */
 @Mixin(GuiContainer.class)
 public abstract class GuiContainerMixin extends GuiScreen {
 	@Shadow
@@ -33,7 +33,6 @@ public abstract class GuiContainerMixin extends GuiScreen {
 		if (swap.isEnabled()) swap.update(inventorySlots);
 	}
 
-	/** After the slots, still in the coordinates of the container. */
 	@Inject(method = "drawScreen", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/inventory/GuiContainer;drawGuiContainerForegroundLayer(II)V"))
 	private void zerovisual$swapRender(int mouseX, int mouseY, float partialTicks, CallbackInfo ci) {
 		SmoothSwap swap = ZeroVisualClient.get().modules().get(SmoothSwap.class);
@@ -47,6 +46,9 @@ public abstract class GuiContainerMixin extends GuiScreen {
 			ci.cancel();
 			return;
 		}
+		if (ZeroVisualClient.get().modules().get(LootCompare.class).highlight(slot)) {
+			net.minecraft.client.gui.Gui.drawRect(slot.xDisplayPosition, slot.yDisplayPosition, slot.xDisplayPosition + 16, slot.yDisplayPosition + 16, 0x8534DC78);
+		}
 		GlStateManager.pushMatrix();
 		ItemZoom zoom = ZeroVisualClient.get().modules().get(ItemZoom.class);
 		if (!zoom.isEnabled()) return;
@@ -57,7 +59,7 @@ public abstract class GuiContainerMixin extends GuiScreen {
 			&& my >= slot.yDisplayPosition - 1 && my < slot.yDisplayPosition + 17;
 		float scale = zoom.scaleFor(slot, hovered);
 		if (scale <= 1.001f) return;
-		// grows around the slot center, above its neighbours
+
 		float cx = slot.xDisplayPosition + 8, cy = slot.yDisplayPosition + 8;
 		GlStateManager.translate(cx, cy, 50);
 		GlStateManager.scale(scale, scale, 1);

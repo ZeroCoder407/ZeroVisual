@@ -11,11 +11,6 @@ import net.minecraft.world.item.ItemStack;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Items glide from slot to slot in inventories (shift click, number keys, double click) instead of jumping.
- * Each frame the slots are compared with the previous frame; a stack that left one slot and showed up in another
- * flies between them, and the target slot is hidden until it lands (AbstractContainerScreenMixin).
- */
 public class SmoothSwap extends Module {
 	public final NumberSetting duration = add(new NumberSetting("Duration ms", 160, 60, 400, 10));
 
@@ -33,7 +28,6 @@ public class SmoothSwap extends Module {
 		super("SmoothSwap", "Items glide between inventory slots", Category.VISUALS);
 	}
 
-	/** Before the slots are drawn: finds the stacks that moved since the last frame. */
 	public void update(AbstractContainerMenu menu) {
 		List<Slot> slots = menu.slots;
 		if (menu != this.menu || last == null || last.length != slots.size()) {
@@ -54,7 +48,7 @@ public class SmoothSwap extends Module {
 				gained.add(new Change(i, now.copyWithCount(same ? now.getCount() - before.getCount() : now.getCount())));
 			}
 		}
-		// a whole new container content (sorting, server resync) is not animated
+
 		if (!gained.isEmpty() && lost.size() + gained.size() <= 24) {
 			long now = System.currentTimeMillis();
 			for (Change g : gained) {
@@ -74,13 +68,11 @@ public class SmoothSwap extends Module {
 		for (int i = 0; i < slots.size(); i++) last[i] = slots.get(i).getItem().copy();
 	}
 
-	/** The target slot of a flight stays empty until the item lands. */
 	public boolean hides(Slot slot) {
 		for (Flight f : flights) if (f.to() == slot) return true;
 		return false;
 	}
 
-	/** After the slots: the flying items, in the slot coordinates of the screen. */
 	public void render(GuiGraphics ctx) {
 		long now = System.currentTimeMillis();
 		float length = duration.getFloat();

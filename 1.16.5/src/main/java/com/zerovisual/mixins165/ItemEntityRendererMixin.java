@@ -16,7 +16,6 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-/** Makes dropped stacks cheaper and gives dropped items grounded and flying poses. */
 @Mixin(ItemEntityRenderer.class)
 public class ItemEntityRendererMixin {
 	@Inject(method = "getRenderedAmount", at = @At("HEAD"), cancellable = true)

@@ -17,12 +17,6 @@ import java.nio.charset.StandardCharsets;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/**
- * Asks the home router to forward a UDP port to us (UPnP IGD), like games and torrent clients do.
- * With a forwarded port the friend reaches us directly, whatever router they have.
- * Only works when the router has the real internet address; behind provider NAT (CGNAT) the
- * router's own "external" address is private and the forward does not help.
- */
 public final class Upnp {
 	private static final String[] SERVICES = {
 		"urn:schemas-upnp-org:service:WANIPConnection:2",
@@ -41,7 +35,6 @@ public final class Upnp {
 		this.localIp = localIp;
 	}
 
-	/** Finds the router, or null when there is none answering within about two seconds. */
 	public static Upnp discover() {
 		try (DatagramSocket socket = new DatagramSocket()) {
 			socket.setSoTimeout(700);
@@ -85,7 +78,7 @@ public final class Upnp {
 				if (!m.find(at)) continue;
 				String control = m.group(1);
 				String full = control.startsWith("http") ? control : URI.create(location).resolve(control).toString();
-				// our address as the router sees it
+
 				String localIp;
 				try (Socket probe = new Socket()) {
 					probe.connect(new InetSocketAddress(url.getHost(), url.getPort() > 0 ? url.getPort() : 80), 1500);
@@ -98,7 +91,6 @@ public final class Upnp {
 		return null;
 	}
 
-	/** The router's internet address, or null. A private or 100.64.x.x address means provider NAT (CGNAT). */
 	public String externalIp() {
 		try {
 			String reply = soap("GetExternalIPAddress", "");
@@ -109,7 +101,6 @@ public final class Upnp {
 		}
 	}
 
-	/** Forwards UDP {@code port} on the router to the same port here, for one hour. */
 	public boolean forward(int port) {
 		try {
 			soap("AddPortMapping", "<NewRemoteHost></NewRemoteHost><NewExternalPort>" + port + "</NewExternalPort>"
@@ -123,7 +114,6 @@ public final class Upnp {
 		}
 	}
 
-	/** Removes the forward again (closing the session). */
 	public void remove() {
 		if (mappedPort < 0) return;
 		try {
@@ -133,7 +123,6 @@ public final class Upnp {
 		mappedPort = -1;
 	}
 
-	/** True for addresses that cannot be the real internet address of a home router. */
 	public static boolean isPrivate(String ip) {
 		try {
 			InetAddress a = InetAddress.getByName(ip);

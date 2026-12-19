@@ -9,20 +9,14 @@ import java.net.URL;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
-/**
- * Jumps into the middle of an MP3 over HTTP: the byte where a time starts (linear in the audio after the ID3 tag,
- * close enough for the constant or near-constant bit rates of Audius and Jamendo), and a stream cut there that
- * javamp3 can decode. No Minecraft classes here.
- */
 final class Mp3Seek {
-	/** Decoded samples to throw away after a jump: the first frames miss their bit reservoir and sound broken. */
+
 	static final int DROP_SAMPLES = 2 * 1152;
-	/** Two frames at most bit rate fit, with room for junk in front. */
+
 	private static final int SEARCH_BYTES = 6 * 1024;
-	/** Services sign the address they redirect to for a while; a few minutes of it saves the redirects on a jump. */
+
 	private static final long RESOLVED_MS = 5 * 60_000;
 
-	/** Per stream address: where the audio starts (after the ID3 tag) and the whole file size. */
 	private static final Map<String, long[]> LAYOUTS = new ConcurrentHashMap<>();
 	private static final Map<String, Resolved> RESOLVED = new ConcurrentHashMap<>();
 
@@ -39,7 +33,6 @@ final class Mp3Seek {
 	private Mp3Seek() {
 	}
 
-	/** The byte to ask for to start at {@code ms}, or -1 when the file layout cannot be found out. */
 	static long offset(String url, long ms, long durationMs) {
 		if (durationMs <= 0) return -1;
 		long[] layout = LAYOUTS.get(url);
@@ -54,23 +47,17 @@ final class Mp3Seek {
 		RESOLVED.remove(url);
 	}
 
-	/** Where the address last led after its redirects, while that is fresh; else the address itself. */
 	static URL address(String url) throws IOException {
 		Resolved r = RESOLVED.get(url);
 		if (r != null && System.currentTimeMillis() < r.until) return r.url;
 		return new URL(url);
 	}
 
-	/** Called with the connection after it answered. */
 	static void remember(String url, HttpURLConnection c) {
 		URL end = c.getURL();
 		if (!end.toString().equals(url) && !RESOLVED.containsKey(url)) RESOLVED.put(url, new Resolved(end));
 	}
 
-	/**
-	 * For a stream read from its start: notes the layout and skips the ID3 tag. javamp3 looks for the first frame
-	 * byte by byte and gets lost in a big tag (a cover picture can look like frames), so it gets the audio only.
-	 */
 	static InputStream learn(String url, InputStream in, long length) throws IOException {
 		if (!in.markSupported()) return in;
 		in.mark(10);
@@ -94,7 +81,6 @@ final class Mp3Seek {
 		return in;
 	}
 
-	/** The first 10 bytes alone: the ID3 header and, in Content-Range, the file size. */
 	private static long[] probe(String url) {
 		try {
 			HttpURLConnection c = (HttpURLConnection) address(url).openConnection();
@@ -125,7 +111,6 @@ final class Mp3Seek {
 		}
 	}
 
-	/** Bytes of the ID3v2 tag in front of the audio, 0 without one. */
 	private static long id3Size(byte[] h) {
 		if (h[0] != 'I' || h[1] != 'D' || h[2] != '3') return 0;
 		long size = ((h[6] & 0x7F) << 21) | ((h[7] & 0x7F) << 14) | ((h[8] & 0x7F) << 7) | (h[9] & 0x7F);
@@ -133,10 +118,6 @@ final class Mp3Seek {
 		return 10 + size + (footer ? 10 : 0);
 	}
 
-	/**
-	 * Starts the stream at the next MPEG-1 Layer III frame (one whose following frame is where it should be) and
-	 * points its bit reservoir at itself, which javamp3 needs to begin there. Null when no frame turns up.
-	 */
 	static InputStream align(InputStream in) throws IOException {
 		byte[] buf = new byte[SEARCH_BYTES];
 		int filled = readFully(in, buf);
@@ -147,7 +128,7 @@ final class Mp3Seek {
 			if (next + 4 <= filled && frameLength(buf, next) <= 0) continue;
 			int side = i + 4 + ((buf[i + 1] & 1) == 0 ? 2 : 0);
 			if (side + 2 > filled) break;
-			// main_data_begin, the first 9 bits of the side information
+
 			buf[side] = 0;
 			buf[side + 1] &= 0x7F;
 			return new SequenceInputStream(new ByteArrayInputStream(buf, i, filled - i), in);
@@ -158,7 +139,6 @@ final class Mp3Seek {
 	private static final int[] BITRATES = {0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320, 0};
 	private static final int[] RATES = {44100, 48000, 32000, 0};
 
-	/** Bytes of the MPEG-1 Layer III frame whose header is at {@code i}, or 0 when it is no such header. */
 	private static int frameLength(byte[] b, int i) {
 		if ((b[i] & 0xFF) != 0xFF || (b[i + 1] & 0xFE) != 0xFA) return 0;
 		int bitrate = BITRATES[(b[i + 2] >> 4) & 0x0F];

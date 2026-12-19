@@ -17,10 +17,6 @@ import net.minecraft.entity.EntityLivingBase;
 import com.zerovisual.util.Vec3d;
 import org.joml.Matrix4f;
 
-/**
- * Marker on the entity you are fighting (the last one you hit).
- * Depth-tested: it does not show through walls.
- */
 public class TargetEsp extends Module implements com.zerovisual.ZeroVisualClient.WorldEffect {
 	public final ModeSetting style = add(new ModeSetting("Style", "Ring", "Ring", "Marker", "Crystals", "Pulse"));
 	public final NumberSetting keepTime = add(new NumberSetting("Keep time", 3, 1, 10, 0.5));
@@ -63,7 +59,7 @@ public class TargetEsp extends Module implements com.zerovisual.ZeroVisualClient
 
 		if (style.is("Ring")) {
 			float radius = shown.width * 0.75f + 0.15f;
-			// the ring travels up and down the body
+
 			float wave = (float) (Math.sin(time * 2.2) * 0.5 + 0.5);
 			float y = (float) (pos.y - cam.y) + 0.05f + wave * (shown.height - 0.1f);
 			Matrix4f m = new Matrix4f()
@@ -99,7 +95,7 @@ public class TargetEsp extends Module implements com.zerovisual.ZeroVisualClient
 			Matrix4f m = new Matrix4f()
 				.translate((float) (pos.x - cam.x), (float) (pos.y - cam.y) + shown.height + 0.42f, (float) (pos.z - cam.z))
 				.rotate(context.camera().getRotation());
-			// the hit: the line swings hard and turns red, then calms down as the hurt time runs out
+
 			float kick = shown.hurtTime / 10f;
 			int color = ColorUtil.withAlpha(ColorUtil.lerp(accent, 0xFFFF3050, kick), v);
 			float t = time;
@@ -108,7 +104,6 @@ public class TargetEsp extends Module implements com.zerovisual.ZeroVisualClient
 		}
 	}
 
-	/** Crystals circling the target, each bobbing at its own pace. */
 	private void renderCrystals(Vec3d pos, Vec3d cam, float time, float v, int accent, int light) {
 		float radius = shown.width * 0.75f + 0.4f;
 		for (int i = 0; i < CRYSTALS; i++) {

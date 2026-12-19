@@ -18,7 +18,6 @@ import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.lwjgl.input.Keyboard;
 
-/** The Forge mod: builds the modules and forwards the game events to them. */
 @Mod(modid = ZeroVisualClient.MOD_ID, name = ZeroVisualClient.NAME, clientSideOnly = true, acceptedMinecraftVersions = "[1.8.9]")
 public class ZeroVisualClient {
 	public static final String MOD_ID = "zerovisual";
@@ -56,7 +55,7 @@ public class ZeroVisualClient {
 		MinecraftForge.EVENT_BUS.register(new com.zerovisual.gui.ScreenHooks());
 		com.zerovisual.util.DevScreenshots.registerIfRequested();
 		MinecraftForge.EVENT_BUS.register(this);
-		// modules with their own event handlers (AutoReconnect...)
+
 		for (com.zerovisual.module.Module module : modules.getModules()) MinecraftForge.EVENT_BUS.register(module);
 		Runtime.getRuntime().addShutdownHook(new Thread(() -> config.save(), "ZeroVisual config"));
 
@@ -65,11 +64,6 @@ public class ZeroVisualClient {
 
 	private boolean glSynced;
 
-	/**
-	 * While the Forge loading screen runs, mods load in a second GL context, and the GlStateManager cache ends up
-	 * saying textures are on when they are off in the window context: every texture would draw as a solid block.
-	 * On the first frame the texture switch is set again for real.
-	 */
 	@SubscribeEvent
 	public void onRenderTick(TickEvent.RenderTickEvent event) {
 		if (glSynced || event.phase != TickEvent.Phase.START) return;
@@ -95,13 +89,17 @@ public class ZeroVisualClient {
 		if (mc.currentScreen == null) modules.onKeyPress(Keyboard.getEventKey());
 	}
 
-	/** Crosshair replaces the vanilla crosshair (the F3 axes stay). */
 	@SubscribeEvent
 	public void onHudPart(RenderGameOverlayEvent.Pre event) {
 		if (event.type == RenderGameOverlayEvent.ElementType.ALL) {
-			// the world is finished in the framebuffer, the HUD is not drawn yet
+
 			com.zerovisual.module.impl.visuals.MotionBlur motionBlur = modules.get(com.zerovisual.module.impl.visuals.MotionBlur.class);
 			if (motionBlur.isEnabled()) motionBlur.apply(event.resolution.getScaledWidth(), event.resolution.getScaledHeight());
+			net.minecraft.client.Minecraft game = net.minecraft.client.Minecraft.getMinecraft();
+			if (game.currentScreen instanceof com.zerovisual.gui.ClickGuiScreen
+					&& modules.get(com.zerovisual.module.impl.hud.HudStyle.class).appearance.is("Liquid Glass")) {
+				com.zerovisual.render.Render2D.captureGlass(true,game.displayWidth,game.displayHeight);
+			}
 			return;
 		}
 		if (event.type != RenderGameOverlayEvent.ElementType.CROSSHAIRS) return;
@@ -113,11 +111,10 @@ public class ZeroVisualClient {
 		GlStateManager.pushMatrix();
 		crosshair.draw(new DrawContext(event.resolution));
 		GlStateManager.popMatrix();
-		// the vanilla crosshair leaves the GUI texture bound; the next HUD parts expect it
+
 		mc.getTextureManager().bindTexture(net.minecraft.client.gui.Gui.icons);
 	}
 
-	/** BlockOutline replaces the black lines around the targeted block. */
 	@SubscribeEvent
 	public void onBlockHighlight(net.minecraftforge.client.event.DrawBlockHighlightEvent event) {
 		com.zerovisual.module.impl.visuals.BlockOutline outline = modules.get(com.zerovisual.module.impl.visuals.BlockOutline.class);
@@ -130,7 +127,7 @@ public class ZeroVisualClient {
 			com.zerovisual.module.impl.hud.Saturation saturation = modules.get(com.zerovisual.module.impl.hud.Saturation.class);
 			Minecraft mc = Minecraft.getMinecraft();
 			if (saturation.isEnabled() && mc.thePlayer != null) {
-				// the food bar was just drawn above the right_height of the bars before it
+
 				int top = event.resolution.getScaledHeight() - net.minecraftforge.client.GuiIngameForge.right_height + 10;
 				saturation.draw(new DrawContext(event.resolution), mc.thePlayer, top, event.resolution.getScaledWidth() / 2 + 91);
 				mc.getTextureManager().bindTexture(net.minecraft.client.gui.Gui.icons);
@@ -151,40 +148,54 @@ public class ZeroVisualClient {
 		GlStateManager.popMatrix();
 	}
 
-	/** The world effects, in the order of the newer versions' AFTER_ENTITIES. */
+	private int effectRevision = -1;
+	private boolean lastSocial;
+	private final java.util.List<WorldEffect> effects = new java.util.ArrayList<>();
+
+	private void refreshEffects(boolean social) {
+		if (modules.revision() == effectRevision && lastSocial == social) return;
+		effectRevision = modules.revision();
+		lastSocial = social;
+		effects.clear();
+		for (com.zerovisual.module.Module module : modules.getModules()) {
+			if (!(module instanceof WorldEffect)) continue;
+			boolean cosmetic = module instanceof com.zerovisual.module.impl.cosmetics.Halo
+				|| module instanceof com.zerovisual.module.impl.cosmetics.Wings
+				|| module instanceof com.zerovisual.module.impl.visuals.ChinaHat;
+			if (module.isEnabled() || (social && cosmetic)) effects.add((WorldEffect) module);
+		}
+	}
+
 	@SubscribeEvent
 	public void onWorldRender(net.minecraftforge.client.event.RenderWorldLastEvent event) {
 		Minecraft mc = Minecraft.getMinecraft();
 		if (mc.theWorld == null || mc.getRenderViewEntity() == null) return;
+		refreshEffects(com.zerovisual.module.impl.cosmetics.Social.showsOthers());
+		boolean badges = com.zerovisual.module.impl.cosmetics.Social.showsBadges();
+		if (effects.isEmpty() && !badges) return;
 		com.zerovisual.render.WorldRenderContext context = new com.zerovisual.render.WorldRenderContext(event.partialTicks);
-		// no pushAttrib here: it restores GL behind the back of the GlStateManager cache, and the game then draws
-		// with the wrong textures and blending. Each effect gets the state it expects, and the game's is set back.
-		boolean social = com.zerovisual.module.impl.cosmetics.Social.showsOthers();
-		for (com.zerovisual.module.Module module : modules.getModules()) {
-			boolean cosmetic = module instanceof com.zerovisual.module.impl.cosmetics.Halo
-				|| module instanceof com.zerovisual.module.impl.cosmetics.Wings
-				|| module instanceof com.zerovisual.module.impl.visuals.ChinaHat;
-			if (!(module instanceof WorldEffect) || (!module.isEnabled() && !(social && cosmetic))) continue;
+
+		for (int i = 0; i < effects.size(); i++) {
 			GlStateManager.pushMatrix();
 			com.zerovisual.render.WorldRenderContext.begin();
-			((WorldEffect) module).render(context);
+			effects.get(i).render(context);
 			com.zerovisual.render.WorldRenderContext.end();
 			GlStateManager.popMatrix();
 		}
-		GlStateManager.pushMatrix();
-		com.zerovisual.render.WorldRenderContext.begin();
-		com.zerovisual.render.Badges.render(context);
-		com.zerovisual.render.WorldRenderContext.end();
-		GlStateManager.popMatrix();
+		if (badges) {
+			GlStateManager.pushMatrix();
+			com.zerovisual.render.WorldRenderContext.begin();
+			com.zerovisual.render.Badges.render(context);
+			com.zerovisual.render.WorldRenderContext.end();
+			GlStateManager.popMatrix();
+		}
 		GlStateManager.color(1, 1, 1, 1);
 	}
 
-	/** A module that draws in the world every frame. */
 	public interface WorldEffect {
 		void render(com.zerovisual.render.WorldRenderContext context);
 	}
 
-	/** Your hits: TargetHUD, TargetESP, HitParticles, HitSound, KillEffect. */
 	@SubscribeEvent
 	public void onAttack(net.minecraftforge.event.entity.player.AttackEntityEvent event) {
 		Minecraft mc = Minecraft.getMinecraft();
@@ -196,7 +207,6 @@ public class ZeroVisualClient {
 		if (hitSound.isEnabled()) hitSound.onAttack(event.target);
 	}
 
-	/** Mouse buttons for the CPS counter, the wheel for Zoom (the hotbar does not change while zooming). */
 	@SubscribeEvent
 	public void onMouse(net.minecraftforge.client.event.MouseEvent event) {
 		if (Minecraft.getMinecraft().currentScreen != null) return;
@@ -204,7 +214,6 @@ public class ZeroVisualClient {
 		if (event.dwheel != 0 && modules.get(com.zerovisual.module.impl.visuals.Zoom.class).onScroll(Math.signum(event.dwheel))) event.setCanceled(true);
 	}
 
-	/** Freelook turns the camera, not the player. */
 	@SubscribeEvent
 	public void onCamera(net.minecraftforge.client.event.EntityViewRenderEvent.CameraSetup event) {
 		com.zerovisual.module.impl.visuals.Freelook freelook = modules.get(com.zerovisual.module.impl.visuals.Freelook.class);
@@ -213,12 +222,11 @@ public class ZeroVisualClient {
 		event.pitch = freelook.getPitch();
 	}
 
-	/** Ambience: the fog color. */
 	@SubscribeEvent
 	public void onFogColor(net.minecraftforge.client.event.EntityViewRenderEvent.FogColors event) {
 		com.zerovisual.module.impl.visuals.CustomSky sky = modules.get(com.zerovisual.module.impl.visuals.CustomSky.class);
 		if (sky.isActive() && Minecraft.getMinecraft().theWorld.provider.getDimensionId() == 0) {
-			// the horizon of the custom sky
+
 			float[] fog = sky.fogColor();
 			event.red = fog[0];
 			event.green = fog[1];

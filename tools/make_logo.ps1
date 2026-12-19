@@ -1,8 +1,4 @@
-﻿# Generates the ZeroVisual logo.
-#   make_logo.ps1 -OutPath icon.png -Size 256            -> star on a black square (mod icon / README)
-#   make_logo.ps1 -OutPath star.png -Size 64 -StarOnly   -> star with glow on a transparent background
-#   add -White for a white star that can be tinted in code
-param([string]$OutPath, [int]$Size = 512, [switch]$StarOnly, [switch]$White)
+﻿param([string]$OutPath, [int]$Size = 512, [switch]$StarOnly, [switch]$White)
 
 Add-Type -AssemblyName System.Drawing
 
@@ -32,11 +28,9 @@ $outer = if ($StarOnly) { $s * 0.40 } else { $s * 0.34 }
 $inner = $outer * 0.40
 
 if (-not $StarOnly) {
-    # Background: near-black square
     $bgBrush = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(255, 8, 8, 12))
     $g.FillRectangle($bgBrush, 0, 0, $s, $s)
 
-    # Soft glow behind the star
     $glowPath = New-Object System.Drawing.Drawing2D.GraphicsPath
     $gr = $s * 0.46
     $glowPath.AddEllipse(($cx - $gr), ($cy - $gr), ($gr * 2), ($gr * 2))
@@ -46,7 +40,6 @@ if (-not $StarOnly) {
     $g.FillPath($glow, $glowPath)
 }
 
-# Blurred halo: the star stroked with wide translucent pens
 $haloSteps = if ($StarOnly) { 4 } else { 6 }
 for ($i = $haloSteps; $i -ge 1; $i--) {
     $halo = StarPath $cx $cy $outer $inner
@@ -57,7 +50,6 @@ for ($i = $haloSteps; $i -ge 1; $i--) {
     $pen.Dispose()
 }
 
-# Star body: horizontal gradient, blue (left) to purple (right)
 $star = StarPath $cx $cy $outer $inner
 $rect = New-Object System.Drawing.RectangleF(($cx - $outer), ($cy - $outer), ($outer * 2), ($outer * 2))
 $fill = New-Object System.Drawing.Drawing2D.LinearGradientBrush($rect,
@@ -76,7 +68,6 @@ if ($White) {
 $g.FillPath($fill, $star)
 
 if (-not $StarOnly) {
-    # Thin light rim on the background edge
     $rimPen = New-Object System.Drawing.Pen([System.Drawing.Color]::FromArgb(40, 140, 120, 255), ($s * 0.008))
     $g.DrawRectangle($rimPen, 1, 1, ($s - 2), ($s - 2))
 }

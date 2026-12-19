@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.8.0
+
+![ZeroVisual 0.8.0](https://raw.githubusercontent.com/ZeroCoder407/ZeroVisual/v0.8.0/docs/banner_0.8.0.png)
+
+**Choose one JAR matching your Minecraft version and loader.**
+
+- **Forge** supports 1.8.9 and 1.12.2 (new).
+- **Fabric** supports 1.16.5, 1.21.4, 1.21.11, 26.2 (new) and 26.3. Install the matching Fabric API.
+
+### What's new
+
+- **ClickGUI** adds Dashboard and Orbit alongside Classic. Pick one of eight themes in HUD → HudStyle, adjust Liquid Glass refraction or animate Aurora gradients.
+- **ForMiniGames** brings 13 modules for BedWars, SkyWars and Duels, including a TNT countdown above each charge, chest armor comparisons and round recaps.
+- **MusicMenu** adds HearThis, Funkwhale and SomaFM. Connect the optional browser extension to view and control playlists on supported sites.
+- **Fight Helper** checks nearby terrain and opponents to suggest a next move.
+- **KillEffect** adds Sakura and reworks Lightning for player eliminations. Hell and ArmsLegs now work on both Forge versions.
+- **Profiles** translate key bindings between game versions. Fixed overlapping controls in compact menus and improved Russian translations.
+
+### Установка
+
+Скачайте один JAR для своей версии Minecraft. Закройте игру, замените старый JAR ZeroVisual в папке `mods` и запустите игру с подходящим загрузчиком. Для Fabric также нужен Fabric API. Перед переносом профиля сохраните его копию.
+
 ## 0.7.0
 
 - **Minecraft 1.16.5 (Fabric)**: ZeroVisual now also comes for 1.16.5, with the same feature set as 1.21.4 where the version allows it: the ClickGUI and HUD editor, the emote wheel with group dances and the relay room, MusicMenu, cosmetics, kill effects, pets and the rest.

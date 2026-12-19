@@ -2,10 +2,6 @@ package com.zerovisual.render;
 
 import net.minecraft.client.render.VertexConsumer;
 
-/**
- * Forces one color onto every vertex: 1.16.5 draws the F3+B box with hardcoded white,
- * so the box is recolored at the vertex-consumer level.
- */
 public final class RecolorVertexConsumer implements VertexConsumer {
 	private final VertexConsumer delegate;
 	private final int red;

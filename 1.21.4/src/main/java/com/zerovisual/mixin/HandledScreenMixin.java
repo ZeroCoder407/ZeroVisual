@@ -1,5 +1,6 @@
 package com.zerovisual.mixin;
 
+import com.zerovisual.module.impl.minigames.LootCompare;
 import com.zerovisual.ZeroVisualClient;
 import com.zerovisual.module.impl.visuals.ItemZoom;
 import com.zerovisual.module.impl.visuals.SmoothSwap;
@@ -14,7 +15,6 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** SmoothSwap (items glide between slots) and ItemZoom (the hovered item grows). */
 @Mixin(HandledScreen.class)
 public abstract class HandledScreenMixin<T extends ScreenHandler> {
 	@Shadow
@@ -43,12 +43,15 @@ public abstract class HandledScreenMixin<T extends ScreenHandler> {
 			ci.cancel();
 			return;
 		}
+		if (modules.get(LootCompare.class).highlight(slot)) {
+			context.fill(slot.x, slot.y, slot.x + 16, slot.y + 16, 0x8534DC78);
+		}
 		context.getMatrices().push();
 		ItemZoom zoom = modules.get(ItemZoom.class);
 		if (!zoom.isEnabled()) return;
 		float s = zoom.scaleFor(slot, slot == focusedSlot && slot.hasStack());
 		if (s <= 1.001f) return;
-		// grows around the slot center, above its neighbours
+
 		context.getMatrices().translate(slot.x + 8, slot.y + 8, 50);
 		context.getMatrices().scale(s, s, 1);
 		context.getMatrices().translate(-(slot.x + 8), -(slot.y + 8), 0);

@@ -7,11 +7,10 @@ import com.zerovisual.render.Render2D;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.util.math.MathHelper;
 
-/** Compass strip: directions and degrees around where you are looking. */
 public class Compass extends HudModule {
 	private static final float W = 190;
 	private static final float H = 20;
-	/** Degrees visible on each side of the center. */
+
 	private static final float RANGE = 90;
 	private static final String[] NAMES = {"N", "NE", "E", "SE", "S", "SW", "W", "NW"};
 
@@ -26,7 +25,7 @@ public class Compass extends HudModule {
 
 	@Override
 	protected float[] defaultPosition(float screenW, float screenH, float w, float h) {
-		// top right: the left column holds the info and effect cards
+
 		return new float[]{screenW - w - 6, 22};
 	}
 
@@ -36,7 +35,7 @@ public class Compass extends HudModule {
 		float[] pos = place(ctx, W, H);
 		float x = pos[0], y = pos[1];
 		float cx = x + W / 2;
-		// Minecraft yaw 0 = south; compass 0 = north
+
 		float heading = MathHelper.floorMod(mc.player.getYaw(tickDelta) + 180f, 360f);
 		int accent = Theme.accent();
 
@@ -58,7 +57,6 @@ public class Compass extends HudModule {
 		}
 		ctx.disableScissor();
 
-		// center marker and the exact heading
 		Render2D.rect(ctx, cx - 0.75f, y + 1, 1.5f, 3, 0.75f, accent);
 		String degrees = Math.round(heading) % 360 + "°";
 		float dw = Render2D.textWidth(degrees) * 0.7f + 6;

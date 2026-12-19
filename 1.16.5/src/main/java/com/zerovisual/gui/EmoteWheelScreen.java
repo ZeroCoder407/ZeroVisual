@@ -15,22 +15,20 @@ import net.minecraft.client.resource.language.I18n;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.text.Text;
 
-/** The emote wheel, in the manner of the weapon wheel of GTA: a translucent ring of sectors over the blurred game, the name in the middle. Stays open while the key is held; letting go (or a click) plays what the mouse points at. */
 public class EmoteWheelScreen extends Screen {
 	private static final float MAX_RADIUS = 120, RING = 0.62f, LINE = 0.004f, LABEL = 0.75f;
 	private static final int SELECTED = 0xC05FA9BC;
 
-	/** DevScreenshots: the wheel stays open without the key. */
 	public static boolean keepOpen;
-	/** DevScreenshots: the sector shown as pointed at. */
+
 	public static int forcedHover = -1;
-	/** DevScreenshots: the page to open on (-1 = first page). */
+
 	public static int forcedPage = -1;
 
 	private final EmoteMenu menu;
 	private final Anim open = new Anim(14f, 0f);
 	private final Anim[] lit = new Anim[24];
-	/** 0 = single dances and gestures, 1 = group dances (B, then 2). */
+
 	private int page = Math.max(0, forcedPage);
 	private int hovered = -1;
 	private boolean centerHovered;
@@ -85,7 +83,6 @@ public class EmoteWheelScreen extends Screen {
 		onClose();
 	}
 
-	/** 2 switches to the group dances, 1 back to the single ones. */
 	@Override
 	public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
 		if (keyCode == GLFW.GLFW_KEY_2 && page == 0 && !Emotes.GROUPS.isEmpty()) {
@@ -142,7 +139,7 @@ public class EmoteWheelScreen extends Screen {
 		for (int i = 0; i < count; i++) {
 			Emote emote = emotes.get(i);
 			float middle = 2 * half * i - (float) Math.PI / 2;
-			// a thin line marks what is playing, the way the wheel of GTA marks the weapon in hand
+
 			if (emote == current) Render2D.sector(ctx, cx, cy, outer - 2.5f, outer, middle - half + LINE, middle + half - LINE, Theme.accent(), Theme.accent());
 			float x = cx + (float) Math.cos(middle) * (inner + outer) / 2, y = cy + (float) Math.sin(middle) * (inner + outer) / 2;
 			drawLabel(ctx, label(emote), x, y, 0xFFFFFFFF);
@@ -160,7 +157,7 @@ public class EmoteWheelScreen extends Screen {
 				: page == 1 ? tr("zerovisual.emote.groups", "Group dances") : title.getString();
 			Render2D.text(ctx, center, cx - Render2D.textWidth(center) / 2f, cy - 4, 0xFFFFFFFF, true);
 		}
-		// page hint under the wheel
+
 		String hint = page == 1
 			? tr("zerovisual.emote.hint_singles", "1 - emotes")
 			: !Emotes.GROUPS.isEmpty() ? tr("zerovisual.emote.hint_group", "2 - group dances") : "";
@@ -170,7 +167,6 @@ public class EmoteWheelScreen extends Screen {
 		Render2D.setAlpha(1);
 	}
 
-	/** Names are small and split at the last space: a sector is narrower than a whole name. */
 	private static void drawLabel(DrawContext ctx, String text, float x, float y, int color) {
 		int space = text.lastIndexOf(' ');
 		if (space < 0) {

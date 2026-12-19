@@ -9,10 +9,6 @@ import org.lwjgl.input.Mouse;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * A 1.8.9 screen with the input and render methods of the newer versions' Screen, so the menus are shared code:
- * fractional mouse coordinates, separate key and char events, drag and scroll events, GLFW-style modifier bits.
- */
 public abstract class ZvScreen extends GuiScreen {
 	public static final int MOD_SHIFT = 1, MOD_CONTROL = 2, MOD_ALT = 4;
 
@@ -37,7 +33,6 @@ public abstract class ZvScreen extends GuiScreen {
 		removed();
 	}
 
-	/** Every client tick while the screen is open. */
 	public void tick() {
 	}
 
@@ -46,7 +41,6 @@ public abstract class ZvScreen extends GuiScreen {
 		tick();
 	}
 
-	/** Called when the screen is left. */
 	protected void removed() {
 	}
 
@@ -58,12 +52,10 @@ public abstract class ZvScreen extends GuiScreen {
 		render(ctx, mx, my, partialTicks);
 	}
 
-	/** Draws the vanilla background: the dirt in menus, the dark gradient over a world. */
 	public void renderBackground(DrawContext ctx, int mouseX, int mouseY, float delta) {
 		drawDefaultBackground();
 	}
 
-	/** The screen content; the default draws the widgets. */
 	public void render(DrawContext ctx, int mouseX, int mouseY, float delta) {
 		for (Widget widget : widgets) widget.render(ctx, mouseX, mouseY);
 	}
@@ -141,7 +133,6 @@ public abstract class ZvScreen extends GuiScreen {
 		return false;
 	}
 
-	/** An LWJGL key code; Esc closes the screen by default. */
 	public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
 		for (Widget widget : widgets) {
 			if (widget.keyPressed(keyCode, modifiers)) return true;
@@ -177,7 +168,6 @@ public abstract class ZvScreen extends GuiScreen {
 		client.displayGuiScreen(null);
 	}
 
-	/** A clickable element of a ZvScreen (buttons and text fields of the menus). */
 	public abstract static class Widget {
 		public float x, y, width, height;
 		public boolean visible = true, active = true;

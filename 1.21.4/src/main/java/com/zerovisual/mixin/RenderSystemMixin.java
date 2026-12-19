@@ -10,7 +10,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(value = RenderSystem.class, remap = false)
 public class RenderSystemMixin {
-	/** The glint texturing phases end with resetTextureMatrix: GlintColor restores the shader color there. */
+
 	@Inject(method = "resetTextureMatrix", at = @At("TAIL"))
 	private static void zerovisual$glintReset(CallbackInfo ci) {
 		ZeroVisualClient client = ZeroVisualClient.get();

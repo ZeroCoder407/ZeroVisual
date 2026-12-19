@@ -20,6 +20,11 @@ public abstract class Module {
 	private final Category category;
 	private final List<Setting<?>> settings = new ArrayList<Setting<?>>();
 	private boolean enabled;
+	private ModuleManager owner;
+
+	final void attach(ModuleManager manager) {
+		owner = manager;
+	}
 	private int key = Keyboard.KEY_NONE;
 
 	protected Module(String name, String description, Category category) {
@@ -33,19 +38,16 @@ public abstract class Module {
 		return setting;
 	}
 
-	/** User toggle (key or menu): also shows a notification. Config loading uses setEnabled instead. */
 	public void toggle() {
 		setEnabled(!enabled);
 		ZeroVisualClient client = ZeroVisualClient.get();
 		if (client != null) client.modules().get(Notifications.class).onToggle(this);
 	}
 
-	/** Modules that are actions rather than on/off features (e.g. opening the GUI). */
 	public boolean isToggleable() {
 		return true;
 	}
 
-	/** Called when the module's bind is pressed in game. */
 	public void onKeyPressed() {
 		toggle();
 	}
@@ -53,6 +55,7 @@ public abstract class Module {
 	public void setEnabled(boolean enabled) {
 		if (this.enabled == enabled) return;
 		this.enabled = enabled;
+		if (owner != null) owner.invalidateActive();
 		if (enabled) onEnable();
 		else onDisable();
 	}
@@ -63,7 +66,6 @@ public abstract class Module {
 	protected void onDisable() {
 	}
 
-	/** Called every client tick while enabled. */
 	public void onTick() {
 	}
 
@@ -75,7 +77,6 @@ public abstract class Module {
 		return name;
 	}
 
-	/** Translated from {@code zerovisual.module.<name>.desc} in the game language, English from the code otherwise. */
 	public String getDescription() {
 		String key = "zerovisual.module." + name.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]", "") + ".desc";
 		return Lang.has(key) ? Lang.get(key) : description;
@@ -89,7 +90,6 @@ public abstract class Module {
 		return Collections.unmodifiableList(settings);
 	}
 
-	/** An LWJGL keyboard code, {@link Keyboard#KEY_NONE} when unbound. */
 	public int getKey() {
 		return key;
 	}

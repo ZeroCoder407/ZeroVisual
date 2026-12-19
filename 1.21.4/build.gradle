@@ -11,7 +11,7 @@ base {
 }
 
 repositories {
-	// Mod Menu
+
 	maven {
 		name = 'TerraformersMC'
 		url = 'https://maven.terraformersmc.com/releases/'
@@ -27,14 +27,11 @@ dependencies {
 	mappings "net.fabricmc:yarn:${project.yarn_mappings}:v2"
 	modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
 
-	// Fabric API (required)
 	modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
 
-	// Mod Menu (optional integration; present in dev runtime)
 	modCompileOnly "com.terraformersmc:modmenu:${project.modmenu_version}"
 	modLocalRuntime "com.terraformersmc:modmenu:${project.modmenu_version}"
 
-	// MP3 decoder for the music player (MIT), packed into the mod jar
 	implementation "fr.delthas:javamp3:1.0.1"
 	include "fr.delthas:javamp3:1.0.1"
 }
@@ -69,9 +66,6 @@ jar {
 	}
 }
 
-// Signs the remapped jar so the client can tell official builds apart (see BuildVerifier and TRADEMARKS.md).
-// The private key comes from ~/.gradle/gradle.properties (zvSigningKey) or the ZV_SIGNING_KEY environment
-// variable (GitHub Actions secret). Without it the jar stays unsigned and shows "Unofficial build" in game.
 tasks.register("signModJar") {
 	group = "zerovisual"
 	description = "Signs the mod jar with the ZeroVisual release key"
@@ -86,7 +80,7 @@ tasks.register("signModJar") {
 			return
 		}
 		def sigEntry = "META-INF/zerovisual.sig"
-		// same digest as BuildVerifier: per file name, zero byte, sha256 of content, sorted by name
+
 		def total = java.security.MessageDigest.getInstance("SHA-256")
 		new java.util.zip.ZipFile(jarFile).withCloseable { zip ->
 			zip.entries().toList()
@@ -100,7 +94,7 @@ tasks.register("signModJar") {
 		}
 		def privateKey = java.security.KeyFactory.getInstance("Ed25519")
 			.generatePrivate(new java.security.spec.PKCS8EncodedKeySpec(Base64.decoder.decode(
-				// also accept the whole "zvSigningKey=..." line pasted as the secret
+
 				key.toString().trim().replaceFirst(/^zvSigningKey\s*=\s*/, ""))))
 		def signer = java.security.Signature.getInstance("Ed25519")
 		signer.initSign(privateKey)
@@ -116,8 +110,6 @@ tasks.register("signModJar") {
 }
 remapJar.finalizedBy signModJar
 
-// Builds the mod and copies it into a launcher instance's mods folder.
-// Default: Lexplosion instance "zerovisual test". Override: -PdeployDir="C:/path/to/mods"
 tasks.register('deployToLauncher') {
 	group = 'zerovisual'
 	description = 'Builds the mod and copies the jar into the launcher mods folder'
@@ -138,3 +130,18 @@ tasks.register('deployToLauncher') {
 		logger.lifecycle("Deployed ${modJar.get().asFile.name} -> ${modsDir}")
 	}
 }
+
+sourceSets.main.java.srcDir('../tools/music-installer/java')
+processResources {
+    from('../tools/playlist-bridge') {
+        include 'manifest.json', 'popup.js', 'popup.html', 'worker.js'
+        into 'assets/zerovisual/playlist-bridge'
+    }
+    from('../tools/music-installer/install.html') {
+        into 'assets/zerovisual/playlist-bridge'
+    }
+}
+
+sourceSets.main.java.srcDir('../tools/lidar/java')
+
+sourceSets.main.java.srcDir('../tools/preview/java')

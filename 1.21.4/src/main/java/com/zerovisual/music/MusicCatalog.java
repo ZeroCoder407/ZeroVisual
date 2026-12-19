@@ -20,13 +20,8 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-/**
- * Searches Audius and Jamendo through the relay (it keeps the service keys and caches the answers). Every call runs
- * in the background; the future fails with a {@link CatalogException} whose message is a reason key:
- * "network", "not_configured" or "upstream". No Minecraft classes here.
- */
 public final class MusicCatalog {
-	/** Every service at once, mixed by the relay. */
+
 	public static final String ALL = "all";
 
 	private static final ExecutorService POOL = Executors.newFixedThreadPool(2, r -> {
@@ -46,22 +41,20 @@ public final class MusicCatalog {
 		}
 	}
 
-	/** An empty query gives what is popular now; {@code svc} is a service or {@link #ALL}. */
 	public static CompletableFuture<List<MusicTrack>> search(String svc, String query) {
 		String q = query == null ? "" : query.trim();
 		return CompletableFuture.supplyAsync(() -> {
-			List<MusicTrack> tracks = request("/music/search?svc=" + svc + "&region=" + region + "&q=" + encode(q));
+			List<MusicTrack> tracks = ("HearThis".equals(svc) || "Funkwhale".equals(svc) || "SomaFM".equals(svc))
+				? ExtraCatalog.search(svc, q) : request("/music/search?svc=" + svc + "&region=" + region + "&q=" + encode(q));
 			for (MusicTrack t : tracks) TRACKS.put(t.svc + ":" + t.id, t);
 			return tracks;
 		}, POOL);
 	}
 
-	/** The country (two letters) for YouTube charts and search. */
 	public static void setRegion(String country) {
 		if (country != null && country.matches("[A-Za-z]{2}")) region = country.toUpperCase(java.util.Locale.ROOT);
 	}
 
-	/** One track by id, for a friend's "listen together"; remembered once known. */
 	public static CompletableFuture<MusicTrack> track(String svc, String id) {
 		MusicTrack known = TRACKS.get(svc + ":" + id);
 		if (known != null) return CompletableFuture.completedFuture(known);
@@ -73,7 +66,6 @@ public final class MusicCatalog {
 		}, POOL);
 	}
 
-	/** A track already seen in a search or fetched, or null. */
 	public static MusicTrack known(String svc, String id) {
 		return TRACKS.get(svc + ":" + id);
 	}
@@ -111,11 +103,10 @@ public final class MusicCatalog {
 
 	@SuppressWarnings("deprecation")
 	private static JsonElement parse(String text) {
-		// the old instance form: the Gson of Minecraft 1.8.9 has no static parseString
+
 		return new JsonParser().parse(text);
 	}
 
-	/** The relay over HTTP(S), from the WebSocket address the emotes use; null when the relay is turned off. */
 	static String httpBase() {
 		String ws = EmoteSync.RELAY_URL;
 		if (ws.isEmpty()) return null;

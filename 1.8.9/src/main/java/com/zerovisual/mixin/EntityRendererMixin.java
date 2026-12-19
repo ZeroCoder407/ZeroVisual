@@ -17,7 +17,6 @@ import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-/** Zoom, AspectRatio, NoHurtCam, CinematicCamera and the camera of Freelook. */
 @Mixin(EntityRenderer.class)
 public class EntityRendererMixin {
 	@Inject(method = "getFOVModifier", at = @At("RETURN"), cancellable = true)
@@ -26,7 +25,6 @@ public class EntityRendererMixin {
 		if (client != null) cir.setReturnValue(cir.getReturnValue() / client.modules().get(Zoom.class).getDivisor());
 	}
 
-	/** Every projection of the world: the camera, the sky and terrain passes, the clouds and the hand. */
 	@ModifyArg(method = {"setupCameraTransform", "renderWorldPass", "renderCloudsCheck", "renderHand"},
 		at = @At(value = "INVOKE", target = "Lorg/lwjgl/util/glu/Project;gluPerspective(FFFF)V", remap = false), index = 1)
 	private float zerovisual$aspectRatio(float aspect) {
@@ -42,18 +40,16 @@ public class EntityRendererMixin {
 		if (client != null && client.modules().get(NoHurtCam.class).isEnabled()) ci.cancel();
 	}
 
-	/** CinematicCamera: the strength of the smoothing. */
 	@ModifyArg(method = "updateRenderer", at = @At(value = "INVOKE", target = "Lnet/minecraft/util/MouseFilter;smooth(FF)F"), index = 1)
 	private float zerovisual$cinematic(float time) {
 		ZeroVisualClient client = ZeroVisualClient.get();
 		return client == null ? time : (float) client.modules().get(CinematicCamera.class).smoothingTime(time);
 	}
 
-	/** Freelook: the mouse turns the camera instead of the player. */
 	@Redirect(method = "updateCameraAndRender", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/entity/EntityPlayerSP;setAngles(FF)V"))
 	private void zerovisual$freelookMouse(EntityPlayerSP player, float yaw, float pitch) {
 		Freelook freelook = freelook();
-		// Entity#setAngles turns the pitch the other way
+
 		if (freelook != null && freelook.isActive()) freelook.rotate(yaw, -pitch);
 		else player.setAngles(yaw, pitch);
 	}

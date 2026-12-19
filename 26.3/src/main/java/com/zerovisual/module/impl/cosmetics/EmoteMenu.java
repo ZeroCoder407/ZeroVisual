@@ -15,10 +15,6 @@ import net.minecraft.client.CameraType;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.multiplayer.ServerData;
 
-/**
- * The emote wheel: hold the key, point at an emote, let go. Moving, jumping, attacking or using an item ends it.
- * Other players with ZeroVisual see the emote through {@link EmoteSync}.
- */
 public class EmoteMenu extends Module {
 	private static KeyMapping emoteKey;
 
@@ -28,7 +24,6 @@ public class EmoteMenu extends Module {
 
 	private static final int INVITE_RANGE = 24;
 
-	/** The camera to go back to after an emote, null when the emote did not change it. */
 	private CameraType savedCamera;
 	private boolean wasPlaying;
 	private final java.util.Set<java.util.UUID> invited = new java.util.HashSet<>();
@@ -48,14 +43,12 @@ public class EmoteMenu extends Module {
 		return bound.getType() == InputConstants.Type.KEYBOARD && InputConstants.isKeyDown(bound.getValue());
 	}
 
-	/** From the wheel. */
 	public void play(Emote emote) {
 		if (mc.player == null) return;
 		EmoteManager.play(mc.player.getUUID(), emote);
 		if (sync.get()) EmoteSync.sendPlay(emote.id());
 	}
 
-	/** Stops the own emote, for this client and everybody else. */
 	public void stop() {
 		if (mc.player == null) return;
 		EmoteManager.stop(mc.player.getUUID());
@@ -94,7 +87,7 @@ public class EmoteMenu extends Module {
 			mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
 		}
 		if (!playing && wasPlaying) {
-			// the player is free again: a finished emote tells the others too
+
 			if (sync.get()) EmoteSync.sendStop();
 			if (savedCamera != null) mc.options.setCameraType(savedCamera);
 			savedCamera = null;
@@ -103,7 +96,6 @@ public class EmoteMenu extends Module {
 		inviteToGroups();
 	}
 
-	/** A card when somebody close by starts a group dance: choosing it in the wheel joins them. */
 	private void inviteToGroups() {
 		Emote mine = EmoteManager.current(mc.player.getUUID());
 		for (var player : mc.level.players()) {
@@ -123,11 +115,10 @@ public class EmoteMenu extends Module {
 			|| o.keyAttack.isDown() || o.keyUse.isDown();
 	}
 
-	/** What identifies this game for everybody in it: the Play With Friends room, or the server address. */
 	public static String place() {
 		String room = PwfManager.room();
 		if (room != null) return "pwf:" + room;
-		// tests of emotes and music together in a singleplayer world
+
 		String dev = System.getProperty("zerovisual.devRoom");
 		if (dev != null) return "dev:" + dev;
 		ServerData server = mc.getCurrentServer();

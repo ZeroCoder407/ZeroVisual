@@ -1,7 +1,4 @@
-﻿# Generates the ZeroVisual cape (also used for the elytra).
-#   make_cape.ps1 -OutPath cape.png
-# Layout follows the vanilla 64x32 cape/elytra UVs, drawn at 4x (256x128) for a sharper look.
-param([string]$OutPath, [int]$Scale = 4)
+﻿param([string]$OutPath, [int]$Scale = 4)
 
 Add-Type -AssemblyName System.Drawing
 
@@ -47,14 +44,11 @@ function StarPath([float]$cx, [float]$cy, [float]$outer, [float]$inner) {
 $darkBrush = New-Object System.Drawing.SolidBrush($dark)
 $edgeBrush = New-Object System.Drawing.SolidBrush($edge)
 
-# ---- Cape: 10x16x1 box at uv (0,0) ----
-# top / bottom strips and sides
 $g.FillRectangle($edgeBrush, (UvRect 1 0 10 1))
 $g.FillRectangle($edgeBrush, (UvRect 11 0 10 1))
 $g.FillRectangle($edgeBrush, (UvRect 0 1 1 16))
 $g.FillRectangle($edgeBrush, (UvRect 11 1 1 16))
 
-# outside face (seen from behind the player): dark base with a gradient frame and the star
 $outside = UvRect 1 1 10 16
 $g.FillRectangle($darkBrush, $outside)
 $frame = Gradient $outside
@@ -79,19 +73,16 @@ $star = StarPath $cx $cy $outer $inner
 $starRect = New-Object System.Drawing.RectangleF(($cx - $outer), ($cy - $outer), ($outer * 2), ($outer * 2))
 $g.FillPath((Gradient $starRect), $star)
 
-# small "ZV" style accent line under the star
 $lineRect = New-Object System.Drawing.RectangleF(($cx - 2.5 * $Scale), ($outside.Y + 12.5 * $Scale), (5 * $Scale), (0.5 * $Scale))
 $g.FillRectangle((Gradient $lineRect), $lineRect)
 $g.ResetClip()
 
-# inside face (towards the player's back): dark with a subtle gradient
 $inside = UvRect 12 1 10 16
 $g.FillRectangle($darkBrush, $inside)
 $insideGlow = New-Object System.Drawing.Drawing2D.LinearGradientBrush($inside,
     [System.Drawing.Color]::FromArgb(60, 56, 140, 255), [System.Drawing.Color]::FromArgb(60, 176, 80, 245), 90.0)
 $g.FillRectangle($insideGlow, $inside)
 
-# ---- Elytra: 10x20x2 box at uv (22,0) ----
 $g.FillRectangle($edgeBrush, (UvRect 24 0 20 2))
 $g.FillRectangle($edgeBrush, (UvRect 22 2 2 20))
 $g.FillRectangle($edgeBrush, (UvRect 34 2 2 20))

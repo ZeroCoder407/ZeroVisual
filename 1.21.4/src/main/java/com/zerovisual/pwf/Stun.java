@@ -10,10 +10,6 @@ import java.nio.ByteBuffer;
 import java.security.SecureRandom;
 import java.util.Arrays;
 
-/**
- * Minimal STUN client (RFC 5389 Binding request): asks a public STUN server which address and port
- * our UDP socket has on the internet. The servers only answer with that address, no traffic goes through them.
- */
 public final class Stun {
 	private static final String[][] SERVERS = {
 		{"stun.l.google.com", "19302"},
@@ -26,15 +22,9 @@ public final class Stun {
 	private Stun() {
 	}
 
-	/** What two STUN servers saw: the public address and how the router picks ports. */
 	public record Mapping(InetSocketAddress address, boolean symmetric, int portDelta) {
 	}
 
-	/**
-	 * Asks two different servers. When both see the same port, the router keeps one public port per socket
-	 * ("cone" NAT, easy to punch). Different ports mean a new port per destination ("symmetric" NAT): the peer
-	 * then also tries the next ports, many routers count them up one by one.
-	 */
 	public static Mapping mapping(DatagramSocket socket) {
 		InetSocketAddress first = null, second = null;
 		int firstIndex = -1;
@@ -55,11 +45,10 @@ public final class Stun {
 		if (first == null) return null;
 		if (second == null) return new Mapping(first, false, 0);
 		int delta = second.getPort() - first.getPort();
-		// the address of the second answer is the newest port: the peer starts predicting from there
+
 		return new Mapping(delta == 0 ? first : second, delta != 0, delta);
 	}
 
-	/** Public address of the socket, or null when no STUN server answered. Call before anything else reads the socket. */
 	public static InetSocketAddress publicAddress(DatagramSocket socket) {
 		int oldTimeout;
 		try {
@@ -73,7 +62,7 @@ public final class Stun {
 					InetSocketAddress result = query(socket, new InetSocketAddress(InetAddress.getByName(server[0]), Integer.parseInt(server[1])));
 					if (result != null) return result;
 				} catch (IOException ignored) {
-					// next server
+
 				}
 			}
 			return null;
@@ -85,11 +74,6 @@ public final class Stun {
 		}
 	}
 
-	/**
-	 * Sends one Binding request without waiting for the answer. Routers forget a silent UDP port after 30-60 seconds,
-	 * so the host keeps it alive this way while the codes travel through the messenger: otherwise the port in the
-	 * invite is already gone when the friend's probes arrive. The answer is ignored by whoever reads the socket.
-	 */
 	public static void keepalive(DatagramSocket socket) {
 		try {
 			InetSocketAddress server = keepaliveServer;
@@ -109,8 +93,8 @@ public final class Stun {
 		byte[] transaction = new byte[12];
 		new SecureRandom().nextBytes(transaction);
 		ByteBuffer request = ByteBuffer.allocate(20);
-		request.putShort((short) 0x0001); // Binding request
-		request.putShort((short) 0);      // no attributes
+		request.putShort((short) 0x0001);
+		request.putShort((short) 0);
 		request.putInt(MAGIC_COOKIE);
 		request.put(transaction);
 		byte[] buffer = new byte[512];
@@ -135,7 +119,7 @@ public final class Stun {
 	private static InetSocketAddress parse(byte[] data, int length, byte[] transaction) {
 		if (length < 20) return null;
 		ByteBuffer buf = ByteBuffer.wrap(data, 0, length);
-		if (buf.getShort() != 0x0101) return null; // Binding success response
+		if (buf.getShort() != 0x0101) return null;
 		int attrLength = buf.getShort() & 0xFFFF;
 		if (buf.getInt() != MAGIC_COOKIE) return null;
 		byte[] id = new byte[12];
@@ -149,13 +133,13 @@ public final class Stun {
 			int start = buf.position();
 			if (start + len > end) break;
 			if ((type == 0x0020 || type == 0x0001) && len >= 8) {
-				buf.get(); // reserved
+				buf.get();
 				int family = buf.get();
 				int port = buf.getShort() & 0xFFFF;
 				byte[] addr = new byte[family == 0x02 ? 16 : 4];
 				buf.get(addr);
 				if (type == 0x0020) {
-					// XOR-MAPPED-ADDRESS
+
 					port ^= MAGIC_COOKIE >>> 16;
 					byte[] key = ByteBuffer.allocate(16).putInt(MAGIC_COOKIE).put(transaction).array();
 					for (int i = 0; i < addr.length; i++) addr[i] ^= key[i];

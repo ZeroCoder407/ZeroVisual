@@ -11,11 +11,6 @@ import net.minecraft.client.util.InputUtil;
 import net.minecraft.util.math.MathHelper;
 import org.lwjgl.glfw.GLFW;
 
-/**
- * While the freelook key is held, the mouse orbits the third-person camera around you
- * and your player keeps looking where it was. Camera only, see CameraMixin / EntityMixin.
- * Note: some servers do not allow freelook.
- */
 public class Freelook extends Module {
 	private static KeyBinding freelookKey;
 
@@ -64,7 +59,6 @@ public class Freelook extends Module {
 		return active && isEnabled();
 	}
 
-	/** Same scaling as Entity#changeLookDirection. */
 	public void rotate(double cursorDeltaX, double cursorDeltaY) {
 		yaw += (float) cursorDeltaX * 0.15f;
 		pitch = MathHelper.clamp(pitch + (float) cursorDeltaY * 0.15f, -90f, 90f);

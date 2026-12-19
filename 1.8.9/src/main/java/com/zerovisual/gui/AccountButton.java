@@ -14,7 +14,6 @@ import net.minecraft.client.resources.DefaultPlayerSkin;
 import java.nio.charset.StandardCharsets;
 import java.util.UUID;
 
-/** The current nickname in the corner of the title screen; opens the account manager (ScreenHooks). */
 public class AccountButton extends GuiButton {
 	public static final int ID = 0x7B10;
 
