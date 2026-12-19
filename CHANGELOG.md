@@ -15,6 +15,7 @@
 - **ForMiniGames** brings 13 modules for BedWars, SkyWars and Duels, including a TNT countdown above each charge, chest armor comparisons and round recaps.
 - **MusicMenu** adds HearThis, Funkwhale and SomaFM. Connect the optional browser extension to view and control playlists on supported sites.
 - **Fight Helper** checks nearby terrain and opponents to suggest a next move.
+- Fixed listen-together across the relay for the new Funkwhale and SomaFM sources: shared tracks from them are resolved on the relay and synced like the rest.
 - **KillEffect** adds Sakura and reworks Lightning for player eliminations. Hell and ArmsLegs now work on both Forge versions.
 - **Profiles** translate key bindings between game versions. Fixed overlapping controls in compact menus and improved Russian translations.
 

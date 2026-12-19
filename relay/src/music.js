@@ -53,6 +53,14 @@ const PROVIDERS = {
 		popular: false,
 		track: openverseTrack,
 	},
+	funkwhale: {
+		search: async () => [],
+		track: funkwhaleTrack,
+	},
+	somafm: {
+		search: async () => [],
+		track: somafmTrack,
+	},
 };
 export const SERVICES = Object.keys(PROVIDERS);
 
@@ -87,7 +95,7 @@ export async function handleMusic(request, env, ctx) {
 	}
 
 	const q = (url.searchParams.get("q") ?? "").trim().slice(0, 80);
-	const key = new Request(`https://cache.zerovisual/v5/${kind}/${svc}/${region}/${encodeURIComponent(kind === "track" ? id : q.toLowerCase())}`);
+	const key = new Request(`https://cache.zerovisual/v6/${kind}/${svc}/${region}/${encodeURIComponent(kind === "track" ? id : q.toLowerCase())}`);
 	const cache = caches.default;
 	const cached = await cache.match(key);
 	if (cached) return cached;
@@ -100,8 +108,9 @@ export async function handleMusic(request, env, ctx) {
 	} catch (e) {
 		return json({ error: e.message === "not_configured" ? "not_configured" : "upstream" }, 502);
 	}
-	const response = json({ tracks: tracks.filter(Boolean) }, 200, kind === "track" ? TRACK_TTL : SEARCH_TTL);
-	ctx.waitUntil(cache.put(key, response.clone()));
+	const list = tracks.filter(Boolean);
+	const response = json({ tracks: list }, 200, kind === "track" ? TRACK_TTL : SEARCH_TTL);
+	if (kind !== "track" || list.length) ctx.waitUntil(cache.put(key, response.clone()));
 	return response;
 }
 
@@ -113,7 +122,7 @@ function ready(env, svc) {
 async function cachedSearch(env, svc, q, region) {
 	const p = PROVIDERS[svc];
 	if (!ready(env, svc)) throw new Error("not_configured");
-	const key = new Request(`https://cache.zerovisual/v5/one/${svc}/${region}/${encodeURIComponent(q.toLowerCase())}`);
+	const key = new Request(`https://cache.zerovisual/v6/one/${svc}/${region}/${encodeURIComponent(q.toLowerCase())}`);
 	const cached = await caches.default.match(key);
 	if (cached) return (await cached.json()).tracks;
 	const tracks = (await p.search(env, q, region)).filter(Boolean);
@@ -492,4 +501,59 @@ function openverseTrackOf(t) {
 	if (!t || !/mp3/i.test(t.filetype ?? "") || !t.url || t.source === "jamendo" || t.source === "ccmixter") return null;
 	const source = t.source_name ?? t.source ?? "";
 	return track("openverse", t.id, source ? `Openverse · ${source}` : "Openverse", t.title, t.creator, (Number(t.duration) || 0) / 1000, t.url, t.foreign_landing_url);
+}
+
+const FUNKWHALE = "https://open.audio";
+const SOMAFM = "https://somafm.com";
+let somaChannels = null;
+let somaUntil = 0;
+
+async function funkwhaleTrack(env, id) {
+	if (!/^[a-z0-9-]{1,64}$/i.test(id)) return [];
+	let t;
+	try {
+		t = await getJson(`${FUNKWHALE}/api/v2/tracks/${encodeURIComponent(id)}/`);
+	} catch (e) {
+		console.error("funkwhale fetch", id, e.message);
+		return [];
+	}
+	if (!t || t.content_category !== "music") {
+		console.error("funkwhale cat", id, t?.content_category);
+		return [];
+	}
+	const path = String(t.listen_url ?? "");
+	const uploads = Array.isArray(t.uploads) ? t.uploads : [];
+	if (!/^\/api\/v2\/listen\/[a-f0-9-]+\/$/i.test(path) || !uploads.length) {
+		console.error("funkwhale shape", id, path, uploads.length);
+		return [];
+	}
+	let artist = "";
+	for (const c of t.artist_credit ?? []) artist += String(c.credit ?? "") + String(c.joinphrase ?? "");
+	const seconds = Number(uploads[0]?.duration ?? 0);
+	return [track("funkwhale", t.id, "Funkwhale", t.title, artist, seconds, `${FUNKWHALE}${path}?to=mp3`, `${FUNKWHALE}/library/tracks/${t.id}`)].filter(Boolean);
+}
+
+async function somafmTrack(env, id) {
+	if (!/^[a-z0-9-]{1,32}$/.test(id)) return [];
+	if (!somaChannels || Date.now() >= somaUntil) {
+		try {
+			const body = await getJson(`${SOMAFM}/channels.json`);
+			somaChannels = Array.isArray(body.channels) ? body.channels : [];
+			somaUntil = Date.now() + 3600_000;
+		} catch {
+			return [];
+		}
+	}
+	const c = somaChannels.find((ch) => ch?.id === id);
+	if (!c) return [];
+	return [{
+		svc: "somafm",
+		id: c.id,
+		label: "SomaFM",
+		title: String(c.title ?? "").trim().slice(0, 120) || c.id,
+		artist: String(c.genre ?? "").trim().slice(0, 80),
+		duration: 0,
+		stream: `https://ice5.somafm.com/${c.id}-128-mp3`,
+		page: `${SOMAFM}/${c.id}/`,
+	}];
 }
